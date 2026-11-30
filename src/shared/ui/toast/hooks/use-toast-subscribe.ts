@@ -1,27 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ToastSubject } from '@/shared/ui/toast/class/toast-subject';
 import type { Toast } from '@/shared/ui/toast/types/toast-types';
 
 export const useToastSubscribe = () => {
   const [toast, setToast] = useState<Toast | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimer = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  };
+
+  const dismissToast = () => {
+    clearTimer();
+    setToast(null);
+  };
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
     const toastSubject = ToastSubject.getInstance();
 
     const toastObserver = (nextToast: Toast) => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-
+      clearTimer();
       setToast(nextToast);
 
-      timer = setTimeout(() => {
+      timerRef.current = setTimeout(() => {
         setToast(null);
-        timer = null;
       }, nextToast.options.duration);
     };
 
@@ -29,11 +34,9 @@ export const useToastSubscribe = () => {
 
     return () => {
       toastSubject.unsubscribe(toastObserver);
-      if (timer) {
-        clearTimeout(timer);
-      }
+      clearTimer();
     };
   }, []);
 
-  return toast;
+  return { toast, dismissToast };
 };
