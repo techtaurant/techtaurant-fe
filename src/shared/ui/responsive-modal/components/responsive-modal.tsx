@@ -18,7 +18,7 @@ export function ResponsiveModal({ id, isOpen, onClose, children }: Props) {
 
   if (isDesktop) {
     return (
-      <Modal id={id} isOpen={isOpen} onClose={onClose} className="max-w-lg rounded-2xl">
+      <Modal id={id} isOpen={isOpen} onClose={onClose} className="flex max-w-lg flex-col rounded-2xl">
         {children}
       </Modal>
     );
