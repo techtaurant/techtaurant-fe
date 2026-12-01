@@ -1,7 +1,13 @@
 export type ToastVariant = 'success' | 'error' | 'blocked';
 
+type ToastAction = {
+  label: string;
+  onClick: () => void;
+};
+
 export type ToastCreateOptions = {
   duration?: number;
+  action?: ToastAction;
 };
 
 export type Toast = {
@@ -9,6 +15,7 @@ export type Toast = {
   options: {
     duration: number;
     variant: ToastVariant;
+    action?: ToastAction;
   };
 };
 

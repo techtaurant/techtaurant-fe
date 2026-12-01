@@ -39,6 +39,7 @@
   --color-comment-author-badge-background: var(--comment-author-badge-background);
   --color-comment-author-badge-foreground: var(--comment-author-badge-foreground);
   --color-toast-surface: var(--toast-surface);
+  --color-toast-cancel-surface: var(--toast-cancel-surface);
   --color-toast-block-icon: var(--toast-block-icon);
   --color-toast-block-badge: var(--toast-block-badge);
   --color-toast-error-icon-surface: var(--toast-error-icon-surface);
@@ -87,6 +88,7 @@
   --comment-author-badge-background: #e8f2ff;
   --comment-author-badge-foreground: #1b64db;
   --toast-surface: #000000;
+  --toast-cancel-surface: #2e333f;
   --toast-block-icon: #b7c0cf;
   --toast-block-badge: #ff5a6d;
   --toast-error-icon-surface: #f24857;
@@ -130,6 +132,7 @@
   --comment-author-badge-background: #1e2d49;
   --comment-author-badge-foreground: #61b0ff;
   --toast-surface: #2c2c35;
+  --toast-cancel-surface: #3f3f4b;
   --floating-shadow-sm: 0 16px 36px rgb(0 0 0 / 0.24);
   --floating-shadow-lg: 0 24px 70px rgb(0 0 0 / 0.28);
   --floating-shadow-top: 0 -6px 20px rgb(0 0 0 / 0.36);

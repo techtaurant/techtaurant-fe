@@ -9,6 +9,7 @@ const publishToast = (message: string, variant: ToastVariant, options?: ToastCre
     options: {
       duration: options?.duration ?? DEFAULT_TOAST_DURATION,
       variant,
+      action: options?.action,
     },
   };
 
