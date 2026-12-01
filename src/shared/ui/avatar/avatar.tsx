@@ -1,7 +1,7 @@
 'use client';
 
+import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
 import Image from 'next/image';
-import { Avatar as AvatarPrimitive } from 'radix-ui';
 import type { ComponentProps, ReactEventHandler } from 'react';
 import { useState } from 'react';
 
@@ -11,7 +11,7 @@ function Avatar({
   className,
   size = 'default',
   ...props
-}: ComponentProps<typeof AvatarPrimitive.Root> & {
+}: AvatarPrimitive.Root.Props & {
   size?: 'default' | 'sm';
 }) {
   return (
@@ -51,7 +51,7 @@ function AvatarImage({ className, alt, src, onError, ...props }: ComponentProps<
   );
 }
 
-function AvatarFallback({ className, ...props }: ComponentProps<typeof AvatarPrimitive.Fallback>) {
+function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props) {
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
