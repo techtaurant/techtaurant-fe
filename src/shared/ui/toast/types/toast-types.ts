@@ -10,13 +10,6 @@ export type ToastCreateOptions = {
   action?: ToastAction;
 };
 
-export type Toast = {
-  message: string;
-  options: {
-    duration: number;
-    variant: ToastVariant;
-    action?: ToastAction;
-  };
+export type ToastData = {
+  variant: ToastVariant;
 };
-
-export type ToastObserver = (toast: Toast) => void;

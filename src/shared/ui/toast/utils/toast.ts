@@ -1,19 +1,22 @@
-import { ToastSubject } from '@/shared/ui/toast/class/toast-subject';
 import { DEFAULT_TOAST_DURATION } from '@/shared/ui/toast/constants/toast-constants';
-import type { Toast, ToastCreateOptions, ToastVariant } from '@/shared/ui/toast/types/toast-types';
+import type { ToastCreateOptions, ToastVariant } from '@/shared/ui/toast/types/toast-types';
+import { toastManager } from '@/shared/ui/toast/utils/toast-manager';
 
 const publishToast = (message: string, variant: ToastVariant, options?: ToastCreateOptions) => {
-  const toastSubject = ToastSubject.getInstance();
-  const nextToast: Toast = {
-    message,
-    options: {
-      duration: options?.duration ?? DEFAULT_TOAST_DURATION,
-      variant,
-      action: options?.action,
-    },
-  };
+  const action = options?.action;
 
-  toastSubject.notify(nextToast);
+  const toastId = toastManager.add({
+    title: message,
+    timeout: options?.duration ?? DEFAULT_TOAST_DURATION,
+    data: { variant },
+    actionProps: action && {
+      children: action.label,
+      onClick: () => {
+        toastManager.close(toastId);
+        action.onClick();
+      },
+    },
+  });
 };
 
 export const toast = {
