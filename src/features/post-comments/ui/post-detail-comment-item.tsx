@@ -80,15 +80,13 @@ export function PostDetailCommentItem({
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className={cn('text-foreground font-semibold', isCompact ? 'text-xs' : 'text-sm')}>{authorName}</span>
+            <span className="text-foreground text-sm font-semibold">{authorName}</span>
             {isPostAuthor && (
               <Badge className="bg-comment-author-badge-background text-comment-author-badge-foreground border-0">
                 {POST_AUTHOR_BADGE_LABEL}
               </Badge>
             )}
-            <span className={cn('text-muted-foreground', isCompact ? 'text-[11px]' : 'text-xs')}>
-              {formatDisplayTime(comment.createdAt)}
-            </span>
+            <span className="text-muted-foreground text-xs">{formatDisplayTime(comment.createdAt)}</span>
           </div>
           {shouldShowCommentActions && (
             <PostDetailCommentActions
@@ -108,7 +106,7 @@ export function PostDetailCommentItem({
             onEditSuccess={handleCloseCommentEditor}
           />
         ) : (
-          <PostContent content={html} className={cn('mb-2 leading-relaxed!', isCompact ? 'text-xs!' : 'text-sm!')} />
+          <PostContent content={html} className="mb-2 text-sm/relaxed!" />
         )}
 
         {shouldShowInteractionRow && !isEditing && (
@@ -124,7 +122,7 @@ export function PostDetailCommentItem({
                 disabled={commentReaction.isPending}
                 onClick={commentReaction.handleLikeComment}
               >
-                <ThumbsUp className={cn(isCompact ? 'size-3' : 'size-3.5')} />
+                <ThumbsUp className="size-3.5" />
               </button>
               <span className="px-0.5 text-[11px] font-semibold">{comment.likeCount}</span>
               <button
@@ -137,7 +135,7 @@ export function PostDetailCommentItem({
                 disabled={commentReaction.isPending}
                 onClick={commentReaction.handleDislikeComment}
               >
-                <ThumbsDown className={cn(isCompact ? 'size-3' : 'size-3.5')} />
+                <ThumbsDown className="size-3.5" />
               </button>
             </div>
             {extraActions}
