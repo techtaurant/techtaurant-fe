@@ -1,0 +1,11 @@
+import { getDraftEditPath, getPostEditPath } from '@/shared/config/navigation';
+
+describe('글쓰기 화면 주소', () => {
+  it('글을 고칠 때는 글 id가 담긴 글쓰기 주소로 간다', () => {
+    expect(getPostEditPath('p1')).toBe('/write?postId=p1');
+  });
+
+  it('임시 저장한 글을 이어 쓸 때는 임시 저장 id가 담긴 글쓰기 주소로 간다', () => {
+    expect(getDraftEditPath('d1')).toBe('/write?draftId=d1');
+  });
+});
