@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, type SyntheticEvent, useState } from 'react';
 
 import { useSearchKeyword } from '@/features/post-search/model/use-search-keyword';
+import { SEARCH_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { SearchInput } from '@/shared/ui/search-input';
 
@@ -23,7 +24,7 @@ export function PostSearchForm({ variant = 'page' }: Props) {
 
     if (!query) return;
 
-    router.push(`/search?query=${encodeURIComponent(query)}`);
+    router.push(`${SEARCH_PATH}?query=${encodeURIComponent(query)}`);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

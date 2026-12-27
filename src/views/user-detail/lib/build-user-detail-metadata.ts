@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import type { PostListFilters } from '@/entities/post-list';
 import { isDefaultPostListFilters } from '@/entities/post-list';
 import type { UserProfileImageResponse } from '@/shared/api/generated';
+import { getProfilePath } from '@/shared/config/navigation';
 
 const HIDDEN_USER_METADATA: Metadata = {
   title: '사용자',
@@ -23,5 +24,5 @@ export const buildUserDetailMetadata = (
     return { title, robots: { index: false, follow: true } };
   }
 
-  return { title, alternates: { canonical: `/users/${profile.userId}` } };
+  return { title, alternates: { canonical: getProfilePath(profile.userId) } };
 };

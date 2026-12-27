@@ -1,0 +1,8 @@
+export const HOME_PATH = '/';
+export const SEARCH_PATH = '/search';
+export const WRITE_PATH = '/write';
+
+export const getPostPath = (postId: string) => `/posts/${postId}`;
+export const getProfilePath = (userId: string) => `/users/${userId}`;
+export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
+export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;

@@ -4,6 +4,7 @@ import { Globe, Lock, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import { useOpenPostDetailDeleteConfirmModal } from '@/features/post-detail-interactions/lib/use-open-post-detail-delete-confirm-modal';
 import { usePostDetailVisibility } from '@/features/post-detail-interactions/model/use-post-detail-visibility';
+import { getPostEditPath } from '@/shared/config/navigation';
 import {
   DropdownContent,
   DropdownItem,
@@ -18,8 +19,6 @@ type Props = {
   postId: string;
 };
 
-const POST_WRITE_PATH = '/write';
-const POST_ID_SEARCH_PARAM_KEY = 'postId';
 const EDIT_POST_LABEL = '수정';
 const MAKE_PRIVATE_LABEL = '비공개';
 const MAKE_PUBLIC_LABEL = '공개';
@@ -37,9 +36,6 @@ export function PostDetailOwnerMenu({ isPrivate, postId }: Props) {
   });
   const openPostDetailDeleteConfirmModal = useOpenPostDetailDeleteConfirmModal({ postId });
 
-  const postEditSearchParams = new URLSearchParams({ [POST_ID_SEARCH_PARAM_KEY]: postId });
-  const postEditPath = `${POST_WRITE_PATH}?${postEditSearchParams.toString()}`;
-
   const handleVisibilityToggleClick = () => {
     if (isVisibilityUpdating) return;
 
@@ -52,7 +48,7 @@ export function PostDetailOwnerMenu({ isPrivate, postId }: Props) {
         <MoreHorizontal className="h-5 w-5" />
       </DropdownTrigger>
       <DropdownContent align="end" className="min-w-36 rounded-xl">
-        <DropdownLinkItem href={postEditPath}>
+        <DropdownLinkItem href={getPostEditPath(postId)}>
           <Pencil className="h-3.5 w-3.5" />
           {EDIT_POST_LABEL}
         </DropdownLinkItem>

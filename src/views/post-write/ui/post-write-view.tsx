@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 
 import { useGetMe } from '@/entities/user';
 import { startGoogleLogin } from '@/features/auth';
+import { HOME_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
@@ -64,7 +65,7 @@ export function PostWriteView() {
       return;
     }
 
-    window.location.replace('/');
+    window.location.replace(HOME_PATH);
   };
 
   useEffect(() => {

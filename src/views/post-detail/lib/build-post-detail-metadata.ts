@@ -2,6 +2,7 @@ import type { Metadata, ResolvedMetadata } from 'next';
 
 import type { PostDetailResponse } from '@/shared/api/generated';
 import { DEFAULT_SHARE_IMAGE_URL } from '@/shared/config';
+import { getPostPath } from '@/shared/config/navigation';
 import { extractPostPlainText } from '@/shared/lib/markdown/extract-post-plain-text';
 import { truncateAtSentenceBoundary } from '@/shared/lib/truncate-at-sentence-boundary';
 
@@ -28,7 +29,7 @@ export const buildPostDetailMetadata = (
   }
 
   const description = truncateAtSentenceBoundary(extractPostPlainText(post.content), DESCRIPTION_LENGTH_RANGE);
-  const canonicalPath = `/posts/${post.id}`;
+  const canonicalPath = getPostPath(post.id);
 
   return {
     title: post.title,

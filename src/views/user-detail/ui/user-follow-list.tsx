@@ -6,6 +6,7 @@ import { UserAvatar } from '@/entities/user';
 import { startGoogleLogin } from '@/features/auth';
 import { UserFollowButton } from '@/features/user-follow';
 import type { UserFollowListItemResponse } from '@/shared/api/generated';
+import { getProfilePath } from '@/shared/config/navigation';
 import { Button } from '@/shared/ui/button';
 
 type Props = {
@@ -40,7 +41,7 @@ export function UserFollowList({ users, isPending, isError, emptyMessage, onRetr
       {users.map((user) => (
         <li key={user.userId} className="flex items-center justify-between gap-3">
           <Link
-            href={`/users/${user.userId}`}
+            href={getProfilePath(user.userId)}
             onClick={onUserClick}
             className="flex min-w-0 items-center gap-3 hover:underline"
           >

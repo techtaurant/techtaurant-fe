@@ -5,14 +5,13 @@ import { useRouter } from 'next/navigation';
 
 import { getPostDetailQueryKey, useDeletePost } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
+import { HOME_PATH } from '@/shared/config/navigation';
 
 type Params = {
   onError: () => void;
   onSuccess: () => void;
   postId: string;
 };
-
-const POST_LIST_PATH = '/posts';
 
 export const useDeletePostDetail = ({ onError, onSuccess, postId }: Params) => {
   const queryClient = useQueryClient();
@@ -28,7 +27,7 @@ export const useDeletePostDetail = ({ onError, onSuccess, postId }: Params) => {
           queryClient.removeQueries({ queryKey: getPostDetailQueryKey(postId) });
           await queryClient.invalidateQueries({ queryKey: getPostListQueryKey() });
           onSuccess();
-          router.replace(POST_LIST_PATH);
+          router.replace(HOME_PATH);
         },
       },
     );
