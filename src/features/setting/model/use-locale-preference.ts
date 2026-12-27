@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-import { LOCALE_COOKIE_KEY, LOCALES, type LocaleValue } from '@/shared/config/locale';
+import { isValidLocale, LOCALE_COOKIE_KEY, type LocaleValue } from '@/shared/config/locale';
 import { getCookie, setCookie } from '@/shared/lib/cookie';
 
 const listeners = new Set<() => void>();
@@ -12,10 +12,6 @@ const subscribe = (onStoreChange: () => void) => {
   return () => {
     listeners.delete(onStoreChange);
   };
-};
-
-const isValidLocale = (value: string | null): value is LocaleValue => {
-  return LOCALES.some((locale) => locale === value);
 };
 
 const handleStoreChange = () => {

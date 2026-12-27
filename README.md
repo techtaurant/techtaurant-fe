@@ -190,6 +190,12 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 - 목록의 끝은 `src/shared/ui/intersection-observer`의 `Observer`로 알아챕니다. 다음 쪽이 없거나 읽는 중이면 부르지
   않습니다.
 
+#### 글자와 시각
+
+- 화면 글자는 번역하지 않습니다. 파일 위쪽에 한국어 상수로 적습니다.
+- 시각 글자는 `src/shared/lib/format-date.ts`의 함수로만 만듭니다. 서버와 브라우저 모두 한국 시간으로 계산합니다.
+- "3분 전"처럼 지금 시각에 따라 바뀌는 글자는 `<time dateTime={…} suppressHydrationWarning>` 안에 둡니다.
+
 #### 파일 위치
 
 - 한 화면에서만 쓰는 부품은 `src/views/<화면>/ui`에 둡니다. 두 화면 이상이 쓰면 아래층으로 내립니다. 위층과 같은 층의
