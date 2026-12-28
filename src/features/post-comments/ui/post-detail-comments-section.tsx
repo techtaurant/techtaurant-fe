@@ -48,7 +48,7 @@ export function PostDetailCommentsSection({
   }, [commentList.isCommentsLoading, onCommentsLoaded, postId]);
 
   return (
-    <section ref={ref} className="scroll-mt-20">
+    <section ref={ref} className="scroll-mt-below-app-header">
       <PostDetailCommentComposer focusRequestKey={focusRequestKey} onRequireLogin={onRequireLogin} postId={postId} />
 
       <div className="flex flex-col gap-6">

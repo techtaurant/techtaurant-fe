@@ -1,4 +1,5 @@
 export const HOME_PATH = '/';
+export const POST_LIST_PATH = '/posts';
 export const SEARCH_PATH = '/search';
 export const WRITE_PATH = '/write';
 

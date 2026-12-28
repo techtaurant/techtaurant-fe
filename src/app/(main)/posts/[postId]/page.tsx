@@ -7,7 +7,6 @@ import { fetchPostDetail } from '@/entities/post-detail';
 import type { CustomFetchInit } from '@/shared/api/custom-fetch';
 import { getPostDetailApi } from '@/shared/api/generated';
 import { buildPostDetailMetadata, PostDetailView } from '@/views/post-detail';
-import { Header } from '@/widgets/header';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,7 +53,6 @@ export default async function Page({ params }: Props) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Header />
       <PostDetailView postId={postId} />
     </HydrationBoundary>
   );

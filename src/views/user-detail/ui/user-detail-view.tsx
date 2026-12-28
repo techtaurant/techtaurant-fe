@@ -1,5 +1,6 @@
 'use client';
 
+import { ListTree } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { overlay } from 'overlay-kit';
 import { useEffect, useRef } from 'react';
@@ -12,10 +13,10 @@ import {
   PostSortFilter,
   usePostListFilters,
 } from '@/features/post-list-filter';
+import { Button } from '@/shared/ui/button';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
-import { Header } from '@/widgets/header';
 
 type Props = {
   userId: string;
@@ -54,21 +55,27 @@ export function UserDetailView({ userId }: Props) {
   if (!profile) return null;
 
   return (
-    <>
-      <Header onMenuClick={openCategorySidebar} />
-      <div className="mx-auto flex max-w-350">
-        <aside className="scrollbar-hidden border-border bg-sidebar sticky top-16 hidden h-[calc(100dvh-4rem)] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] md:block">
-          <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
-        </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-6">
-          <UserProfileHeader userId={userId} profile={profile} />
-          <div className="border-border mb-4 flex flex-col gap-3 border-b py-3 md:flex-row md:items-center md:justify-between">
-            <PostPeriodFilter />
-            <PostSortFilter />
-          </div>
-          <UserPostList userId={userId} categoryId={categoryId} />
-        </main>
+    <div className="mx-auto flex w-full max-w-350">
+      <aside className="scrollbar-hidden border-border bg-sidebar top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height))] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] md:block">
+        <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
+      </aside>
+      <div className="min-w-0 flex-1 px-4 py-6 md:px-6">
+        <UserProfileHeader userId={userId} profile={profile} />
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={openCategorySidebar}
+          className="text-foreground mb-4 rounded-full text-sm font-bold md:hidden"
+        >
+          <ListTree className="size-4" aria-hidden />
+          카테고리 보기
+        </Button>
+        <div className="border-border mb-4 flex flex-col gap-3 border-b py-3 md:flex-row md:items-center md:justify-between">
+          <PostPeriodFilter />
+          <PostSortFilter />
+        </div>
+        <UserPostList userId={userId} categoryId={categoryId} />
       </div>
-    </>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ export function PostDetailTocList({ headings, onNavigate }: Props) {
   };
 
   return (
-    <nav className="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain pr-4">
+    <nav className="max-h-[calc(100dvh-var(--app-header-height)-2rem)] overflow-y-auto overscroll-contain pr-4">
       <ul className="space-y-2 py-2">
         {headings.map(({ id, text, level }) => (
           <li key={id}>

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
 
+import { ModalProvider } from '@/shared/ui/modal';
 import { UserDetailView } from '@/views/user-detail/ui/user-detail-view';
 
 const mockPush = jest.fn();
@@ -24,13 +25,14 @@ jest.mock('@/entities/category', () => ({
   }),
 }));
 jest.mock('@/views/user-detail/ui/user-profile-header', () => ({ UserProfileHeader: () => null }));
-jest.mock('@/widgets/header', () => ({ Header: () => null }));
 jest.mock('@/features/post-list-filter', () => ({
   ...jest.requireActual('@/features/post-list-filter'),
   PostPeriodFilter: () => null,
   PostSortFilter: () => null,
 }));
-jest.mock('@/views/user-detail/ui/user-category-sidebar', () => ({ UserCategorySidebar: () => null }));
+jest.mock('@/views/user-detail/ui/user-category-sidebar', () => ({
+  UserCategorySidebar: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div aria-label="카테고리 서랍" /> : null),
+}));
 jest.mock('@/views/user-detail/ui/user-post-list', () => ({
   UserPostList: ({ userId, categoryId }: { userId: string; categoryId?: string }) => (
     <div aria-label="게시물 필터">{`${userId}:${categoryId ?? 'all'}`}</div>
@@ -84,4 +86,20 @@ describe('사용자 카테고리 URL 선택', () => {
       );
     },
   );
+});
+
+describe('좁은 화면의 카테고리 서랍', () => {
+  it('"카테고리 보기"를 누르면 카테고리 서랍이 열린다', async () => {
+    setSearchParams('');
+    render(
+      <ModalProvider>
+        <UserDetailView userId="author-id" />
+      </ModalProvider>,
+    );
+    expect(screen.queryByLabelText('카테고리 서랍')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '카테고리 보기' }));
+
+    expect(await screen.findByLabelText('카테고리 서랍')).toBeInTheDocument();
+  });
 });

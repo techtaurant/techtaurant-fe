@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @theme inline {
+  --spacing-app-header: var(--app-header-height);
+  --spacing-below-app-header: calc(var(--app-header-height) + 1rem);
   --font-brand: var(--font-montserrat);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -50,6 +52,8 @@
 }
 
 :root {
+  /* 화면 위에 붙은 머리의 높이. 이 높이에 맞추는 화면은 모두 이 변수를 쓴다. */
+  --app-header-height: 4rem;
   --background: #f8f9fa;
   --foreground: #202124;
   --primary: var(--foreground);
