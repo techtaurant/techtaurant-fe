@@ -82,3 +82,26 @@ describe('게시물 상세 카테고리 이동', () => {
     expect(screen.getAllByRole('link').every((link) => !link.getAttribute('href')?.includes('categoryId'))).toBe(true);
   });
 });
+
+describe('글을 불러오는 중인 화면', () => {
+  it('조회가 끝나지 않으면 글 대신 글 모양의 뼈대를 보인다', () => {
+    jest
+      .mocked(useGetPostDetail)
+      .mockReturnValue({ data: undefined, isPending: true, isLoading: true } as ReturnType<typeof useGetPostDetail>);
+
+    render(<PostDetailView postId={post.id} />);
+
+    expect(screen.getByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('조회에 실패하면 뼈대를 보이지 않는다', () => {
+    jest
+      .mocked(useGetPostDetail)
+      .mockReturnValue({ data: undefined, isPending: false, isError: true } as ReturnType<typeof useGetPostDetail>);
+
+    render(<PostDetailView postId={post.id} />);
+
+    expect(screen.queryByRole('status', { name: '글을 불러오는 중' })).not.toBeInTheDocument();
+  });
+});
