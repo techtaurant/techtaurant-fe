@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { CreatePostRequestStatus } from '@/shared/api/generated';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { Modal } from '@/shared/ui/modal';
 import type { PostDraft } from '@/views/post-write/model/post-draft';
 import type { PostVisibility } from '@/views/post-write/model/post-visibility';

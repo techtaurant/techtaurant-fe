@@ -3,7 +3,7 @@
 import { ListTree } from 'lucide-react';
 
 import type { PostHeading } from '@/shared/lib/markdown/render-post-markdown';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { useOpenPostDetailTocModal } from '@/views/post-detail/lib/use-open-post-detail-toc-modal';
 import { PostDetailTocList } from '@/views/post-detail/ui/post-detail-toc-list';
 

@@ -13,7 +13,7 @@ import {
   PostSortFilter,
   usePostListFilters,
 } from '@/features/post-list-filter';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';

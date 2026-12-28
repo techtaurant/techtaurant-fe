@@ -1,7 +1,7 @@
 'use client';
 
 import { UserAvatar } from '@/entities/user';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   name: string;

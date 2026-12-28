@@ -16,7 +16,7 @@ import type { CategoryResponse, PostListTagResponse } from '@/shared/api/generat
 import { PostDetailResponseStatus } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { formatAbsoluteDate } from '@/shared/lib/format-date';
-import { Badge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/legacy-badge';
 import { toast } from '@/shared/ui/toast';
 import { PostDetailHeaderActions } from '@/views/post-detail/ui/post-detail-header-actions';
 

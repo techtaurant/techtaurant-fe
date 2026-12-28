@@ -16,7 +16,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
-import { Badge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/legacy-badge';
 import { PostContent } from '@/shared/ui/post-content';
 
 type Props = {

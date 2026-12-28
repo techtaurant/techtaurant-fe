@@ -2,7 +2,7 @@
 
 import { useUserFollow } from '@/features/user-follow/model/use-user-follow';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { toast } from '@/shared/ui/toast';
 
 type Props = {

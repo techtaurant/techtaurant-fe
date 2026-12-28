@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { PostWriteDraftActions } from '@/views/post-write/ui/post-write-draft-actions';
 
 type Props = {

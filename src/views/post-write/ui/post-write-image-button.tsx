@@ -6,7 +6,7 @@ import { useId } from 'react';
 
 import { ATTACHMENT_ACCEPTED_MIME_TYPES } from '@/entities/attachment';
 import { cn } from '@/shared/lib/cn';
-import { buttonVariants } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/legacy-button';
 
 type Props = {
   isUploading: boolean;

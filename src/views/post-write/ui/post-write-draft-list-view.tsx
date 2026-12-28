@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 
 import { useGetDraftList } from '@/entities/post-write';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 import { Observer } from '@/shared/ui/intersection-observer';
+import { Button } from '@/shared/ui/legacy-button';
 import { PostWriteDraftListItem } from '@/views/post-write/ui/post-write-draft-list-item';
 
 const DRAFT_LIST_TITLE = '내 임시저장 목록';

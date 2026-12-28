@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { useGetUserFollowCounts, useGetUserFollowers, useGetUserFollowings } from '@/entities/user';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { Modal, ModalHeader } from '@/shared/ui/modal';
 import { UserFollowList } from '@/views/user-detail/ui/user-follow-list';
 

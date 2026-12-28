@@ -109,7 +109,7 @@
       "count": 4
     }
   },
-  "src/shared/ui/badge/badge.tsx": {
+  "src/shared/ui/legacy-badge/legacy-badge.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 1
     }

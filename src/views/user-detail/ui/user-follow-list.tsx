@@ -7,7 +7,7 @@ import { startGoogleLogin } from '@/features/auth';
 import { UserFollowButton } from '@/features/user-follow';
 import type { UserFollowListItemResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   users: UserFollowListItemResponse[];

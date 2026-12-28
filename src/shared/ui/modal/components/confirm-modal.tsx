@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { Modal } from '@/shared/ui/modal/components/modal';
 
 type Props = {

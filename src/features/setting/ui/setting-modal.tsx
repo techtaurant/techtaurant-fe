@@ -8,7 +8,7 @@ import { LanguageSection } from '@/features/setting/ui/language-section';
 import { ManagementPanel } from '@/features/setting/ui/management-panel';
 import { SettingTabNav } from '@/features/setting/ui/setting-tab-nav';
 import { ThemeSection } from '@/features/setting/ui/theme-section';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { Modal } from '@/shared/ui/modal';
 
 type Props = {
