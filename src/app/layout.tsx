@@ -1,15 +1,16 @@
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@/app/globals.css';
 
 import type { Metadata } from 'next';
-import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 
 import { ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { DEFAULT_SHARE_IMAGE_URL, IS_PRODUCTION, SITE_NAME, SITE_URL } from '@/shared/config';
-import { montserrat, pretendard } from '@/shared/config/fonts';
+import { jetBrainsMono, montserrat, notoSerifKr } from '@/shared/config/fonts';
 import { cn } from '@/shared/lib/cn';
 import { GoogleAnalytics } from '@/shared/ui/analytics';
 import { ModalProvider } from '@/shared/ui/modal';
+import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { ToastsRoot } from '@/shared/ui/toast';
 
 // 공개 페이지는 robots를 따로 지정하지 않고 이 값을 상속한다. 상용이 아닌 환경은 검색에서 제외한다.
@@ -37,9 +38,9 @@ type Props = {
 
 export default function RootLayout({ children }: Props) {
   return (
-    <html lang="ko" suppressHydrationWarning>
-      <body className={cn('bg-background text-foreground antialiased', pretendard.className, montserrat.variable)}>
-        <ThemeProvider attribute="class">
+    <html lang="ko" className={cn(jetBrainsMono.variable, notoSerifKr.variable)} suppressHydrationWarning>
+      <body className={cn('bg-background text-foreground antialiased', montserrat.variable)}>
+        <ThemeProvider>
           <ReactQueryProvider>
             <ModalProvider>
               {children}
