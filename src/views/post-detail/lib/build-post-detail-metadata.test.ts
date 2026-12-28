@@ -6,8 +6,8 @@ import { buildPostDetailMetadata } from '@/views/post-detail/lib/build-post-deta
 
 const PARENT_OPEN_GRAPH: ResolvedMetadata['openGraph'] = {
   type: 'website',
-  title: { absolute: '테크토랑', template: null },
-  siteName: '테크토랑',
+  title: { absolute: 'Buzzet', template: null },
+  siteName: 'Buzzet',
   locale: 'ko_KR',
   images: [{ url: DEFAULT_SHARE_IMAGE_URL }],
   url: null,
@@ -39,7 +39,7 @@ describe('buildPostDetailMetadata', () => {
     const metadata = buildPostDetailMetadata(createPost(), PARENT_OPEN_GRAPH);
 
     expect(metadata.description).toBe('제목 첫 문장입니다. 두 번째 문장입니다.');
-    expect(metadata.openGraph).toMatchObject({ type: 'article', siteName: '테크토랑' });
+    expect(metadata.openGraph).toMatchObject({ type: 'article', siteName: 'Buzzet' });
     expect(metadata.robots).toBeUndefined();
   });
 
