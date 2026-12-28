@@ -1,6 +1,5 @@
 /* 새 디자인으로 바뀌기 전 화면만 쓰는 토큰이다. 새 화면에서는 쓰지 않는다. */
 @theme inline {
-  --font-brand: var(--font-montserrat);
   --color-post-write-preview-surface: var(--post-write-preview-surface);
   --color-button-primary: var(--button-primary);
   --color-button-primary-hover: var(--button-primary-hover);

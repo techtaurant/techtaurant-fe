@@ -1,11 +1,4 @@
-import { JetBrains_Mono, Montserrat, Noto_Serif_KR } from 'next/font/google';
-
-export const montserrat = Montserrat({
-  subsets: ['latin'],
-  display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-montserrat',
-});
+import { JetBrains_Mono, Noto_Serif_KR } from 'next/font/google';
 
 export const jetBrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono',
