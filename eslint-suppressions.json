@@ -85,7 +85,7 @@
   },
   "src/features/post-search/ui/post-search-form.tsx": {
     "shadcn/no-restyle": {
-      "count": 10
+      "count": 7
     }
   },
   "src/features/setting/ui/setting-modal.tsx": {
@@ -241,11 +241,6 @@
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
-    }
-  },
-  "src/views/search/ui/search-view.tsx": {
-    "design-system/page-layout": {
-      "count": 4
     }
   },
   "src/views/user-detail/ui/user-detail-view.tsx": {

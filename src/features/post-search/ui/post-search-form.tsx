@@ -5,18 +5,12 @@ import { type KeyboardEvent, type SyntheticEvent, useState } from 'react';
 
 import { useSearchKeyword } from '@/features/post-search/model/use-search-keyword';
 import { SEARCH_PATH } from '@/shared/config/navigation';
-import { cn } from '@/shared/lib/cn';
 import { SearchInput } from '@/shared/ui/search-input';
 
-type Props = {
-  variant?: 'header' | 'page';
-};
-
-export function PostSearchForm({ variant = 'page' }: Props) {
+export function PostSearchForm() {
   const router = useRouter();
   const keyword = useSearchKeyword();
   const [value, setValue] = useState(keyword);
-  const isHeader = variant === 'header';
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement, SubmitEvent>) => {
     event.preventDefault();
@@ -32,10 +26,10 @@ export function PostSearchForm({ variant = 'page' }: Props) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className={isHeader ? 'mx-8 hidden w-full max-w-150 md:block' : 'mb-6'}>
+    <form onSubmit={handleSubmit} className="mx-8 hidden w-full max-w-150 md:block">
       <SearchInput
         name="query"
-        placeholder={isHeader ? '검색' : '검색어를 입력하세요'}
+        placeholder="검색"
         value={value}
         onValueChange={setValue}
         hasClearButton={false}
@@ -43,12 +37,7 @@ export function PostSearchForm({ variant = 'page' }: Props) {
         maxLength={100}
         required
         onKeyDown={handleKeyDown}
-        className={cn(
-          'bg-muted w-full focus-within:ring-2 focus-within:ring-current/20 focus-within:ring-inset',
-          isHeader
-            ? 'h-9 rounded-lg px-3 [&>svg]:mr-2 [&>svg]:size-5'
-            : 'h-11 rounded-full px-4 [&>svg]:mr-2 [&>svg]:size-5',
-        )}
+        className="bg-muted h-9 w-full rounded-lg px-3 focus-within:ring-2 focus-within:ring-current/20 focus-within:ring-inset [&>svg]:mr-2 [&>svg]:size-5"
       />
     </form>
   );
