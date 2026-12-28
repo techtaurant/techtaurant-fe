@@ -7,7 +7,6 @@ import { SETTING_TABS, type SettingTab } from '@/features/setting/config/setting
 import { LanguageSection } from '@/features/setting/ui/language-section';
 import { ManagementPanel } from '@/features/setting/ui/management-panel';
 import { SettingTabNav } from '@/features/setting/ui/setting-tab-nav';
-import { ThemeSection } from '@/features/setting/ui/theme-section';
 import { Button } from '@/shared/ui/legacy-button';
 import { Modal } from '@/shared/ui/modal';
 
@@ -33,14 +32,7 @@ export function SettingModal({ overlayId, isOpen, onClose }: Props) {
               <X className="h-5 w-5" />
             </Button>
           </div>
-          {activeTab === 'general' ? (
-            <div>
-              <ThemeSection />
-              <LanguageSection />
-            </div>
-          ) : (
-            <ManagementPanel />
-          )}
+          {activeTab === 'general' ? <LanguageSection /> : <ManagementPanel />}
         </section>
       </div>
     </Modal>

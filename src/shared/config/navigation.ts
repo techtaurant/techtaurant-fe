@@ -1,6 +1,7 @@
 export const HOME_PATH = '/';
 export const POST_LIST_PATH = '/posts';
 export const SEARCH_PATH = '/search';
+export const DRAFT_LIST_PATH = '/write/drafts';
 export const WRITE_PATH = '/write';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
