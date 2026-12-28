@@ -1,4 +1,6 @@
 import { API_BASE_URL, IS_SERVER } from '@/shared/config';
+import { DEFAULT_LOCALE, isValidLocale, LOCALE_COOKIE_KEY } from '@/shared/config/locale';
+import { getCookie } from '@/shared/lib/cookie';
 
 export type CustomFetchInit = RequestInit & {
   cookieHeader?: string;
@@ -6,13 +8,20 @@ export type CustomFetchInit = RequestInit & {
 
 let isRefreshing: Promise<boolean> | null = null;
 
-const createHeaders = (headers: HeadersInit | undefined, cookieHeader: string | undefined) => {
-  if (!IS_SERVER || !cookieHeader) {
-    return headers;
+const getSelectedLocale = () => {
+  const localeCookieValue = getCookie(LOCALE_COOKIE_KEY);
+  return isValidLocale(localeCookieValue) ? localeCookieValue : DEFAULT_LOCALE;
+};
+
+const createHeaders = (headers?: HeadersInit, cookieHeader?: string) => {
+  const requestHeaders = new Headers(headers);
+
+  if (!IS_SERVER) {
+    requestHeaders.set('Accept-Language', getSelectedLocale());
+  } else if (cookieHeader) {
+    requestHeaders.set('Cookie', cookieHeader);
   }
 
-  const requestHeaders = new Headers(headers);
-  requestHeaders.set('Cookie', cookieHeader);
   return requestHeaders;
 };
 
@@ -50,6 +59,7 @@ export const customFetch = async <T>(url: string, init: CustomFetchInit = {}): P
         isRefreshing = fetch(`${API_BASE_URL}/open-api/auth/refresh`, {
           method: 'POST',
           credentials: 'include',
+          headers: createHeaders(),
         })
           .then((refreshResponse) => refreshResponse.ok)
           .finally(() => {

@@ -3,6 +3,16 @@ const MILLISECONDS_PER_HOUR = 60 * MILLISECONDS_PER_MINUTE;
 const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR;
 const RELATIVE_DAY_THRESHOLD_MS = 7 * MILLISECONDS_PER_DAY;
 
+const KOREA_DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export const formatDisplayTime = (value: string) => {
   const date = new Date(value);
 
@@ -30,10 +40,27 @@ export const formatAbsoluteDate = (value: string) => {
   return formatDateToYmd(date);
 };
 
+export const formatAbsoluteTime = (value: string) => {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  const { month, day, hour, minute } = getKoreaDateTime(date);
+  const time = `${hour}:${minute}`;
+  const isToday = formatDateToYmd(date) === formatDateToYmd(new Date());
+
+  return isToday ? time : `${Number(month)}월 ${Number(day)}일 ${time}`;
+};
+
+const getKoreaDateTime = (date: Date) => {
+  const parts = KOREA_DATE_TIME_FORMAT.formatToParts(date);
+  const { year, month, day, hour, minute } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+
+  return { year, month, day, hour, minute };
+};
+
 const formatDateToYmd = (date: Date) => {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
+  const { year, month, day } = getKoreaDateTime(date);
 
   return `${year}-${month}-${day}`;
 };
