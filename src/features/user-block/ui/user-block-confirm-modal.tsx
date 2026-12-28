@@ -1,5 +1,7 @@
 'use client';
 
+import { UserX } from 'lucide-react';
+
 import { useUserBlock } from '@/features/user-block/model/use-user-block';
 import { ConfirmModal } from '@/shared/ui/modal';
 import { toast } from '@/shared/ui/toast';
@@ -17,7 +19,7 @@ export function UserBlockConfirmModal({ userId, userName, id, isOpen, onClose, o
   const { blockUser, isPending } = useUserBlock({
     userId,
     onSuccess: () => {
-      toast.blocked(`${userName}님을 차단했어요`);
+      toast(`${userName}님을 차단했어요`, { icon: <UserX aria-hidden className="size-4" /> });
       onClose();
       onSuccess();
     },

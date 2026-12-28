@@ -137,16 +137,6 @@
       "count": 1
     }
   },
-  "src/shared/ui/toast/components/toast-item.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
-  "src/shared/ui/toast/components/toasts-root.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
   "src/views/post-detail/ui/post-detail-article-header.tsx": {
     "design-system/type-scale": {
       "count": 1
