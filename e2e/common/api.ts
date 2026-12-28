@@ -9,6 +9,19 @@ export function readRequiredEnvironmentVariable(name: string): string {
   return value;
 }
 
+// 테스트가 만든 데이터는 지울 방법이 없으므로, 이 컴퓨터와 샌드박스의 BE에만 요청한다.
+function assertLocalApiUrl(apiUrl: string): void {
+  const hostname = URL.canParse(apiUrl) ? new URL(apiUrl).hostname : '';
+  if (!hostname) {
+    throw new Error('API_URL을 주소로 읽을 수 없습니다. 예: http://localhost:8080');
+  }
+  if (hostname !== 'localhost' && !hostname.endsWith('.localhost')) {
+    throw new Error(
+      `API_URL의 호스트가 localhost나 <이름>.localhost가 아닙니다: ${hostname}. 다른 서버에 테스트 데이터를 만들지 않도록 멈춥니다.`,
+    );
+  }
+}
+
 // 브라우저의 쿠키로 BE를 부르고 응답의 data를 돌려준다.
 export async function requestApi<Data>(
   context: BrowserContext,
@@ -17,6 +30,7 @@ export async function requestApi<Data>(
   body?: object,
 ): Promise<Data> {
   const apiUrl = readRequiredEnvironmentVariable('API_URL');
+  assertLocalApiUrl(apiUrl);
   const response = await context.request.fetch(`${apiUrl}${apiPath}`, { method, data: body });
   if (!response.ok()) {
     throw new Error(`${method} ${apiPath} 응답 상태 ${response.status()}: ${await response.text()}`);
