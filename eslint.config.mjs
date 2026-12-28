@@ -20,7 +20,15 @@ const eslintConfig = defineConfig([
   namedExportOnlyConfig,
   tailwindConfig,
   prettierConfig,
-  globalIgnores(['.next/**', '.open-next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    '.open-next/**',
+    'out/**',
+    'build/**',
+    'test-results/**',
+    'playwright-report/**',
+    'next-env.d.ts',
+  ]),
 ]);
 
 export default eslintConfig;
