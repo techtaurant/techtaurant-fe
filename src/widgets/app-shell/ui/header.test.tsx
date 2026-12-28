@@ -23,3 +23,12 @@ describe('헤더 검색칸', () => {
     expect(screen.getByPlaceholderText('검색')).toHaveValue('');
   });
 });
+
+describe('헤더 로고', () => {
+  it('"Buzzet 홈" 링크를 누르면 첫 화면(/)으로 간다', () => {
+    jest.mocked(usePathname).mockReturnValue('/posts');
+    render(<Header />);
+
+    expect(screen.getByRole('link', { name: 'Buzzet 홈' })).toHaveAttribute('href', '/');
+  });
+});
