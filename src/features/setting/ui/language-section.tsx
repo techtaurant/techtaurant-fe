@@ -8,7 +8,7 @@ export function LanguageSection() {
   const { locale, setLocale } = useLocalePreference();
 
   return (
-    <section className="border-border mt-6 border-t pt-6">
+    <section>
       <h3 className="text-base font-semibold">언어</h3>
       <p className="text-muted-foreground mt-1 text-sm">앱에 표시할 언어를 선택하세요.</p>
       <div className="mt-4 flex flex-wrap gap-2">

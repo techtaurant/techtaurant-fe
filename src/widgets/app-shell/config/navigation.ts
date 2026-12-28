@@ -1,6 +1,6 @@
 import { FileText, type LucideIcon, Search, SquarePen, UserRound } from 'lucide-react';
 
-import { getProfilePath, POST_LIST_PATH, SEARCH_PATH, WRITE_PATH } from '@/shared/config/navigation';
+import { DRAFT_LIST_PATH, getProfilePath, POST_LIST_PATH, SEARCH_PATH, WRITE_PATH } from '@/shared/config/navigation';
 
 export type ShellNavItem = {
   label: string;
@@ -21,3 +21,11 @@ export const getMyProfileTabItem = (userId: string): ShellNavItem => ({
   href: getProfilePath(userId),
   icon: UserRound,
 });
+
+export const getProfileMenuContentItems = (userId: string): ShellNavItem[] => [
+  { label: '내 프로필', href: getProfilePath(userId), icon: UserRound },
+  { label: '임시 저장 글', href: DRAFT_LIST_PATH, icon: FileText },
+];
+
+// 화면을 만드는 이슈가 한 줄씩 더한다. 비어 있는 동안에는 "도구" 묶음을 그리지 않는다.
+export const PROFILE_MENU_TOOL_ITEMS: ShellNavItem[] = [];

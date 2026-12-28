@@ -1,12 +1,12 @@
 'use client';
 
-import { useGetMe } from '@/entities/user';
+import { useGetMe, UserAvatar } from '@/entities/user';
 import { LoginButton } from '@/features/auth/ui/login-button';
 import { cn } from '@/shared/lib/cn';
 import { HeaderAuthSkeleton } from '@/widgets/app-shell/ui/header-auth-skeleton';
 import { NotificationDropdown } from '@/widgets/app-shell/ui/notification-dropdown';
 import { PostWriteLink } from '@/widgets/app-shell/ui/post-write-link';
-import { UserMenu } from '@/widgets/app-shell/ui/user-menu';
+import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
 
 export function AuthSection() {
   const { data: me, isFetched } = useGetMe();
@@ -24,7 +24,23 @@ export function AuthSection() {
     <div className={cn('flex items-center gap-4')}>
       <PostWriteLink />
       <NotificationDropdown />
-      <UserMenu user={me} />
+      <ProfileMenu
+        user={me}
+        side="bottom"
+        align="end"
+        trigger={
+          <button
+            type="button"
+            aria-label={`${me.name} 내 프로필`}
+            className="flex shrink-0 items-center gap-2 transition-opacity duration-200 hover:opacity-80"
+          >
+            <span aria-hidden>
+              <UserAvatar userId={me.id} name={me.name} profileImageUrl={me.profileImageUrl} className="size-8" />
+            </span>
+            <span className="hidden text-sm font-medium md:inline">{me.name}</span>
+          </button>
+        }
+      />
     </div>
   );
 }

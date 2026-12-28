@@ -288,11 +288,6 @@
       "count": 1
     }
   },
-  "src/widgets/app-shell/ui/user-menu.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
-    }
-  },
   "src/widgets/post-list-sidebar/ui/post-list-sidebar.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 3
