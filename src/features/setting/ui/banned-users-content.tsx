@@ -7,36 +7,51 @@ import { getCommentsQueryKey } from '@/entities/comment';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { useDeleteMyBannedUser, useGetMyBannedUsers } from '@/entities/user';
 import { BannedUserItem } from '@/features/setting/ui/banned-user-item';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
+import { toast } from '@/shared/ui/toast';
 
 const BANNED_USERS_LOADING_MESSAGE = '차단한 계정을 불러오는 중입니다.';
 const EMPTY_BANNED_USERS_MESSAGE = '차단한 계정이 없어요';
+const LOAD_ERROR_TITLE = '차단한 계정을 불러오지 못했어요.';
+const UNBAN_FAILED_MESSAGE = '차단을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export function BannedUsersContent() {
   const queryClient = useQueryClient();
-  const { data: bannedUsers = [], isPending } = useGetMyBannedUsers();
+  const { data: bannedUsers, isPending, refetch: refetchBannedUsers } = useGetMyBannedUsers();
 
   const deleteMyBannedUser = useDeleteMyBannedUser();
 
   const unbanningUserId = deleteMyBannedUser.isPending ? deleteMyBannedUser.variables?.targetUserId : null;
 
-  const handleUnbanClick = (targetUserId: string) => {
+  const handleUnbanClick = async (targetUserId: string) => {
     if (deleteMyBannedUser.isPending) return;
-    deleteMyBannedUser.mutate(
-      { targetUserId },
-      {
-        onSuccess: () =>
-          Promise.all([
-            queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
-            queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
-          ]),
-      },
-    );
+
+    try {
+      // mutate에 넘긴 콜백은 응답 전에 창을 닫으면 불리지 않는다.
+      await deleteMyBannedUser.mutateAsync({ targetUserId });
+    } catch {
+      toast.error(UNBAN_FAILED_MESSAGE);
+      return;
+    }
+
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
+    ]);
   };
 
   if (isPending) {
     return (
       <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
         {BANNED_USERS_LOADING_MESSAGE}
+      </div>
+    );
+  }
+
+  if (!bannedUsers) {
+    return (
+      <div className="flex h-full">
+        <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchBannedUsers} />
       </div>
     );
   }
@@ -57,6 +72,7 @@ export function BannedUsersContent() {
       {bannedUsers.map((user) => (
         <BannedUserItem
           key={user.userId}
+          userId={user.userId}
           name={user.name}
           profileImageUrl={user.profileImageUrl ?? ''}
           isUnbanning={unbanningUserId === user.userId}
