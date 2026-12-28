@@ -1,0 +1,54 @@
+name: Setup project
+description: Node.js와 패키지를 갖추고 API 클라이언트를 만든다. 저장소를 체크아웃한 뒤에 쓴다.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24.11.0'
+        cache: 'pnpm'
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Verify backend commit
+      id: backend
+      if: hashFiles('.github/backend-commit') != ''
+      shell: bash
+      run: |
+        commit=$(.github/scripts/backend-openapi.sh commit)
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+    - name: Restore backend OpenAPI
+      id: backend-openapi
+      if: steps.backend.outputs.commit
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/backend-openapi.json
+        key: backend-openapi-${{ steps.backend.outputs.commit }}-${{ hashFiles('.github/scripts/backend-openapi.sh') }}
+    - name: Setup JDK
+      if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+    # composite action의 단계에는 timeout-minutes를 쓸 수 없어 명령으로 제한한다.
+    - name: Generate backend OpenAPI
+      if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+      shell: bash
+      run: timeout 10m .github/scripts/backend-openapi.sh generate "$RUNNER_TEMP/backend-openapi.json"
+    - name: Save backend OpenAPI
+      if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/backend-openapi.json
+        key: ${{ steps.backend-openapi.outputs.cache-primary-key }}
+    - name: Generate API client
+      shell: bash
+      env:
+        ORVAL_OPENAPI_URL:
+          ${{ hashFiles('.github/backend-commit') != '' && format('{0}/backend-openapi.json', runner.temp) ||
+          env.ORVAL_OPENAPI_URL }}
+      run: pnpm api:generate
