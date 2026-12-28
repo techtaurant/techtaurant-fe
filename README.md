@@ -69,6 +69,35 @@ pnpm setup:https # mkcert로 local.techtaurant.com 인증서 등록
 pnpm dev:https # https://local.techtaurant.com:3010 개발 서버 실행
 ```
 
+### PR 화면 캡처
+
+화면을 바꾸는 PR에는 1440px과 390px 캡처를 붙입니다. 색이 바뀌면 다크와 라이트를 모두 붙입니다. 아래 명령은 경로마다 두
+폭과 두 테마로 네 장을 찍습니다.
+
+```bash
+pnpm install # 패키지 설치
+pnpm api:generate # API codegen
+pnpm exec playwright install chromium # 캡처에 쓰는 브라우저. 처음 한 번만
+pnpm shots /search # 빌드해서 띄우고 네 장을 찍은 뒤 서버를 닫는다
+```
+
+그림은 `screenshots/<경로 이름>-<너비>-<테마>.png`에 남고 커밋되지 않습니다. 예를 들어 `/search`는
+`search-1440-dark.png`, `/`는 `home-1440-dark.png`입니다. PR 본문의 「스크린샷 / 영상」 칸에 끌어다 놓습니다.
+
+| 명령                                              | 하는 일                                  |
+| ------------------------------------------------- | ---------------------------------------- |
+| `pnpm shots /search /posts`                       | 여러 경로를 한 번에 찍습니다             |
+| `PORT=3100 pnpm shots /posts`                     | 3000번을 다른 서버가 쓰고 있을 때 씁니다 |
+| `WEB_URL=http://localhost:3000 pnpm shots /posts` | 빌드하지 않고 이미 떠 있는 FE를 찍습니다 |
+
+붙이기 전에 그림을 열어 봅니다.
+
+- 덜 그려진 채 찍혀도 명령은 성공합니다. 빠진 부분이 있으면 다시 찍습니다.
+- 데이터는 `http://localhost:8080`의 BE에서 읽습니다. BE를 띄우지 않으면 오류 없이 빈 목록이 찍힙니다. `WEB_URL`을 주면
+  그 FE가 쓰는 BE에서 읽습니다.
+- 390px 그림은 페이지 전체를 찍으므로 하단 메뉴가 중간에 보입니다.
+- 공개 저장소입니다. 개발 서버의 데이터로 찍었으면 다른 사람의 이메일 같은 개인 정보가 없는지 봅니다.
+
 ### 게시글 본문 렌더링
 
 게시글 상세와 글쓰기 미리보기는 `src/shared/ui/post-content/post-content.tsx`의 `PostContent`를 사용합니다.

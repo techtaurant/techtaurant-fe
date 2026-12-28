@@ -26,6 +26,7 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:e2e": "playwright test",
+    "shots": "node e2e/shots/run-shots.mjs",
     "test:eslint": "node --test \"eslint/**/*.test.mjs\"",
     "prepare": "husky"
   },
