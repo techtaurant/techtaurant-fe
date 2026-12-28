@@ -62,6 +62,13 @@ export const designSystemConfigs = [
     },
   },
   {
+    files: ['src/widgets/owner-page/ui/owner-header.tsx'],
+    rules: {
+      // 프로필과 조직의 머리는 위 여백이 24px이고, 좌우 여백은 768px부터 24px로 넓어진다.
+      'design-system/page-layout': ['error', { allow: ['pt-6', 'md:px-6'] }],
+    },
+  },
+  {
     files: ['src/shared/ui/drawer/drawer.tsx'],
     rules: {
       // Base UI가 제공하는 드래그, 방향, 스냅 지점과 겹친 드로어의 위치를 계산한다.
