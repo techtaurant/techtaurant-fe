@@ -10,7 +10,15 @@
   margin-top: 1rem;
 }
 
-.postContent :is(li, blockquote, details) > * + * {
+/*
+ * 줄 표시 <span>은 글자를 감쌀 뿐이라, 간격은 여기와 제목에서 <span>이 없을 때처럼 센다.
+ * <span>만 있으면 앞에 요소가 없는 것으로 보고, <span> 안의 요소는 목록 항목 바로 아래에 있는 것으로 본다.
+ */
+.postContent
+  :is(li, blockquote, details, :where(li > span[data-source-line]))
+  > *
+  + :not(:where(li > span[data-source-line]:first-child:not(:has(*)) + *)),
+.postContent li > :where(span[data-source-line]:not(:first-child)) > * {
   margin-top: 0.5rem;
 }
 
@@ -22,7 +30,9 @@
   margin-top: 2.5rem;
 }
 
-.postContent :is(h1, h2, h3, h4, h5, h6) + * {
+.postContent :is(h1, h2, h3, h4, h5, h6) + *,
+.postContent :is(h1, h2, h3, h4, h5, h6) + :where(span[data-source-line]:not(:has(*))) + *,
+.postContent :is(h1, h2, h3, h4, h5, h6) + :where(span[data-source-line]) > :where(:first-child) {
   margin-top: 0.75rem;
 }
 

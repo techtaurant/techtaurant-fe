@@ -8,7 +8,7 @@ import { startGoogleLogin } from '@/features/auth';
 import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar } from '@/features/post-detail-interactions';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
-import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
+import { renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
 import { PostContent } from '@/shared/ui/post-content';
 import { useRecordPostViewOnce } from '@/views/post-detail/model/use-record-post-view-once';
 import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-article-header';
@@ -62,7 +62,11 @@ export function PostDetailView({ postId }: Props) {
   }
 
   const authorId = post.author.id;
-  const { html, headings } = renderPostMarkdown(post.content, post.attachmentPresignedUrls, highlightCode);
+  const { html, headings } = renderPostMarkdownWithSourceLines(
+    post.content,
+    post.attachmentPresignedUrls,
+    highlightCode,
+  );
 
   return (
     <PostDetailContainer>
