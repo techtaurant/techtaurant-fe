@@ -39,7 +39,7 @@ export default function RootLayout({ children }: Props) {
   return (
     <html lang="ko" suppressHydrationWarning>
       <body className={cn('bg-background text-foreground antialiased', pretendard.className, montserrat.variable)}>
-        <ThemeProvider attribute="data-mode">
+        <ThemeProvider attribute="class">
           <ReactQueryProvider>
             <ModalProvider>
               {children}
