@@ -8,6 +8,11 @@
 @theme inline {
   --spacing-app-header: var(--app-header-height);
   --spacing-below-app-header: calc(var(--app-header-height) + 1rem);
+  /* 화면 글자는 Pretendard, 코드는 JetBrains Mono, 긴 글은 Noto Serif KR이다. */
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --font-reading: var(--font-noto-serif-kr), 'Pretendard Variable', Pretendard, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-secondary-hover: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
@@ -343,6 +348,10 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  html {
+    @apply font-sans;
   }
 
   button {
