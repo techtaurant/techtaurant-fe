@@ -26,6 +26,8 @@ jobs:
         run: pnpm format:check
       - name: Lint
         run: pnpm lint
+      - name: Test ESLint rules
+        run: pnpm test:eslint
       - name: Type check
         run: pnpm type-check
       - name: Test
