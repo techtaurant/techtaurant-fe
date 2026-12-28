@@ -6,7 +6,7 @@ import type { MouseEvent, ReactNode, SyntheticEvent } from 'react';
 import { useState } from 'react';
 
 import { Button } from '@/shared/ui/legacy-button';
-import { useSidebarDialog } from '@/shared/ui/sidebar/hooks/use-sidebar-dialog';
+import { useSidebarDialog } from '@/shared/ui/sidebar-drawer/hooks/use-sidebar-dialog';
 
 type Props = {
   isOpen: boolean;
