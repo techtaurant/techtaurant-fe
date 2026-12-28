@@ -69,6 +69,112 @@ pnpm setup:https # mkcert로 local.techtaurant.com 인증서 등록
 pnpm dev:https # https://local.techtaurant.com:3010 개발 서버 실행
 ```
 
+### E2E
+
+`e2e/`의 Playwright 테스트는 실제 화면을 브라우저로 열어 봅니다. BE가 필요한 테스트는 로컬에 BE를 띄워 돌립니다. CI는 BE
+없이 도는 `@no-api` 테스트만 돌리므로, 화면을 바꾸는 PR은 로컬에서 돌린 명령과 결과를 본문에 적습니다.
+
+개발 서버를 향해 돌리지 않습니다. 다른 사람의 데이터와 섞이고, 만든 데이터를 지울 방법이 없습니다.
+
+#### 로컬에서 돌리기
+
+Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트가 비어 있어야 합니다.
+
+1. [BE 저장소](https://github.com/techtaurant/be)의 `dev`를 받아, 그 폴더에서 `.env`를 만듭니다.
+
+   ```bash
+   cp -n .env.example .env # 이미 있는 .env는 덮어쓰지 않는다
+   ```
+
+   `.env`에서 네 값을 고칩니다. 나머지는 그대로 둡니다.
+
+   | 이름                   | 값                                                       |
+   | ---------------------- | -------------------------------------------------------- |
+   | `DB_HOST`              | `db`                                                     |
+   | `JWT_SECRET`           | 32자 이상의 아무 글자. `openssl rand -hex 32`로 만듭니다 |
+   | `GOOGLE_CLIENT_ID`     | 비어 있지 않은 아무 글자                                 |
+   | `GOOGLE_CLIENT_SECRET` | 비어 있지 않은 아무 글자                                 |
+
+2. 같은 폴더에서 BE를 띄웁니다. 처음에는 이미지를 만드느라 몇 분 걸립니다.
+
+   ```bash
+   docker compose ps # 이미 떠 있으면 아래 줄은 건너뛴다. up은 떠 있는 컨테이너를 새로 만들 수 있다
+   docker compose up -d db app
+   curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8080/v3/api-docs # 다 뜰 때까지 기다린다
+   ```
+
+3. 이 저장소에서 띄운 BE의 명세로 API 클라이언트를 만들고 테스트를 돌립니다.
+
+   ```bash
+   pnpm install # 패키지 설치
+   pnpm exec playwright install chromium # 테스트에 쓰는 브라우저. 처음 한 번만
+   ORVAL_OPENAPI_URL=http://localhost:8080/v3/api-docs NEXT_PUBLIC_API_BASE_URL=http://localhost:8080 pnpm api:generate
+   API_URL=http://localhost:8080 DEV_TEST_LOGIN_PASSWORD=<팀에서 받은 값> pnpm test:e2e
+   ```
+
+   한 파일만 돌리려면 `pnpm test:e2e e2e/post-read.spec.ts`처럼 뒤에 경로를 붙입니다.
+
+끝나면 BE 폴더에서 `docker compose down`으로 내립니다. 만든 데이터는 남고, 비우지 않아도 테스트를 다시 돌릴 수 있습니다.
+
+- 테스트가 개발용 로그인의 400으로 실패하면 `DEV_TEST_LOGIN_PASSWORD`의 값이 맞는지 봅니다.
+- 화면이 BE의 `dev`에 아직 없는 API를 쓰면 1번에서 그 API가 있는 BE 브랜치를 받습니다.
+- BE의 코드를 새로 받았으면 `docker compose up -d --build app`으로 이미지를 다시 만듭니다.
+- BE의 `.env`에서 `DB_PORT`와 `SERVER_PORT`는 바꾸지 않습니다. 컨테이너 안의 포트까지 함께 바뀌어 연결되지 않습니다.
+- 전달 하네스(`techtaurant-total`)를 쓸 수 있으면 그 저장소의 루트에서
+  `.claude/skills/techtaurant-harness-skill/scripts/sandbox.sh e2e techtaurant-fe`를 실행합니다. FE, BE, DB를 한 번에
+  띄워 돌립니다.
+
+#### 환경 변수
+
+| 이름                      | 뜻                                                                | 없으면                                                |
+| ------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------- |
+| `API_URL`                 | 테스트가 데이터를 만들 때 부르는 BE. `http://localhost:8080`      | BE가 필요한 테스트가 빠진 이름을 알려 주고 실패합니다 |
+| `DEV_TEST_LOGIN_PASSWORD` | 개발용 로그인에 보내는 값. 팀에 물어 받습니다                     | 위와 같습니다                                         |
+| `WEB_URL`                 | 이미 떠 있는 FE. 로컬 BE를 보도록 빌드한 FE만 씁니다              | FE를 빌드해 띄우고, 테스트가 끝나면 닫습니다          |
+| `PORT`                    | 빌드한 FE를 띄울 포트. BE의 `CORS_ORIGINS`에도 그 주소를 더합니다 | 3000번에 띄웁니다                                     |
+
+- `API_URL`에 `127.0.0.1`을 쓰지 않습니다. 로그인 쿠키가 `localhost`에 띄운 FE로 전해지지 않습니다.
+- 로그인 값은 저장소와 PR에 적지 않습니다. 실패 기록(`test-results`의 trace)에도 그 값이 들어 있으므로 PR에 올리지
+  않습니다.
+
+#### 테스트 쓰기
+
+| 함수                                                | 하는 일                                                               |
+| --------------------------------------------------- | --------------------------------------------------------------------- |
+| `createUniqueName(label)`                           | 이름과 제목 뒤에 고유한 글자를 붙입니다                               |
+| `loginAsMember(context, name)`                      | 그 이름의 회원으로 로그인합니다. 없는 회원이면 만듭니다               |
+| `getMyUserId(context)`                              | 로그인한 회원의 id를 돌려줍니다                                       |
+| `publishPost(context, { title, content, tags, … })` | 글을 발행하고 id를 돌려줍니다. `createdAt`을 주면 그때 쓴 글이 됩니다 |
+| `waitForAppReady(page)`                             | 로그인 확인이 끝나 로그인 버튼이나 내 메뉴가 보일 때까지 기다립니다   |
+
+- 함수는 `e2e/common`에 있습니다. 새 준비 함수는 그 API를 처음 쓰는 화면의 PR이 `e2e/common/<대상>.ts`에 만들고,
+  `api.ts`의 `requestApi`로 BE를 부릅니다. 이미 있으면 그것을 씁니다.
+- 테스트는 자기가 만든 데이터만 봅니다. 이름과 제목에 `createUniqueName`을 쓰고, 목록 전체의 개수 대신 그 글자가 든 줄만
+  셉니다.
+- 글에는 태그를 하나 이상 넣습니다. 태그가 곧 방이 됩니다. 태그 이름에도 `createUniqueName`을 씁니다. 처음 쓰는 태그를
+  두 테스트가 동시에 만들면 한쪽의 발행이 실패합니다.
+- `e2e/` 안의 파일은 `@playwright/test`와 `e2e/` 안의 파일만 가져옵니다. 이 폴더만 떼어 돌리는 환경이 있습니다.
+- BE 없이 도는 테스트에만 `@no-api` 태그를 붙입니다.
+
+#### 목업 테스트 옮기기
+
+1. spec을 같은 파일 이름과 테스트 제목으로 `e2e/`에 옮깁니다. `test.use`와 도우미 함수도 함께 옮깁니다.
+2. 주소를 [화면 주소](#화면-주소) 표대로 바꾸고, 시드 id는 준비 함수가 돌려준 id로 바꿉니다.
+3. `loginAsMember`와 준비 함수로 데이터를 만듭니다.
+4. `techtaurantMockStore`를 기다리던 줄은 `waitForAppReady`로, 저장소를 읽던 확인은 새로고침한 화면의 확인으로 바꿉니다.
+5. 로컬에 BE를 띄워 돌리고 명령, 결과, 옮기지 못한 테스트와 까닭을 PR 본문에 적습니다.
+
+아래 테스트는 옮기지 않습니다.
+
+| 옮기지 않는 테스트                           | 까닭                                          | 대신                                                       |
+| -------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
+| `mock-store.spec.ts`, `publish-post.spec.ts` | 목업의 저장소를 확인합니다                    | 없음                                                       |
+| 앱 스크립트가 돌기 전의 스켈레톤             | 서버가 첫 데이터를 HTML에 넣습니다            | 컴포넌트 테스트                                            |
+| 옛 `?msg=` 주소                              | 상용에 나간 적이 없습니다                     | 없음                                                       |
+| 이미지 올리기                                | 이미지 저장소가 없는 로컬에서는 되지 않습니다 | 컴포넌트 테스트. 전달 하네스를 쓸 수 있으면 E2E도 옮깁니다 |
+| "어제", "7일 전" 같은 글자                   | 메시지는 과거 시각으로 만들 수 없습니다       | `format-date.ts`의 단위 테스트                             |
+| DB 전체에 기대는 순위                        | 여러 테스트가 DB 하나를 함께 씁니다           | 순서는 BE 통합 테스트, 화면은 컴포넌트 테스트              |
+
 ### PR 화면 캡처
 
 화면을 바꾸는 PR에는 1440px과 390px 캡처를 붙입니다. 색이 바뀌면 다크와 라이트를 모두 붙입니다. 아래 명령은 경로마다 두
