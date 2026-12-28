@@ -1,0 +1,50 @@
+import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+
+import { fetchOrganization } from '@/entities/organization';
+import { getOrganizationApi } from '@/shared/api/generated';
+import { isUuid } from '@/shared/lib/is-uuid';
+import { buildOrganizationDetailMetadata, OrganizationDetailView } from '@/views/organization-detail';
+
+export const dynamic = 'force-dynamic';
+
+type Props = {
+  params: Promise<{ orgId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const { orgId } = await params;
+  if (!isUuid(orgId)) notFound();
+
+  const organizationSearchParams = await searchParams;
+
+  try {
+    const response = await getOrganizationApi(orgId, { cache: 'no-store' });
+
+    return buildOrganizationDetailMetadata(response.data, organizationSearchParams);
+  } catch {
+    return buildOrganizationDetailMetadata(undefined, organizationSearchParams);
+  }
+}
+
+export default async function Page({ params }: Props) {
+  const { orgId } = await params;
+  if (!isUuid(orgId)) notFound();
+
+  const queryClient = new QueryClient();
+  const cookieHeader = (await cookies()).toString();
+
+  await fetchOrganization(queryClient, {
+    organizationId: orgId,
+    options: { cache: 'no-store', cookieHeader },
+  });
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <OrganizationDetailView organizationId={orgId} />
+    </HydrationBoundary>
+  );
+}
