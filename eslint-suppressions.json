@@ -88,17 +88,6 @@
       "count": 7
     }
   },
-  "src/features/setting/ui/setting-modal.tsx": {
-    "design-system/type-scale": {
-      "count": 1
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 2
-    }
-  },
   "src/features/user-block/ui/user-block-button.tsx": {
     "shadcn/no-restyle": {
       "count": 3

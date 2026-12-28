@@ -1,13 +1,13 @@
 'use client';
 
-import { LogOut, Settings } from 'lucide-react';
+import { Ban, Languages, LogOut, UserPen } from 'lucide-react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import { UserAvatar } from '@/entities/user';
 import { requestLogout } from '@/features/auth/lib/logout';
-import { THEME_OPTIONS, useOpenSettingModal } from '@/features/setting';
+import { BannedUsersDialog, LanguageDialog, THEME_OPTIONS, useOpenProfileEditModal } from '@/features/setting';
 import type { UserResponse } from '@/shared/api/generated';
 import {
   DropdownMenu,
@@ -37,25 +37,35 @@ type Props = {
 };
 
 export function ProfileMenu({ user, trigger, side, align }: Props) {
+  const [isLanguageDialogOpen, setIsLanguageDialogOpen] = useState(false);
+  const [isBannedUsersDialogOpen, setIsBannedUsersDialogOpen] = useState(false);
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent side={side} align={align} className="w-64">
-        <ProfileMenuHeader user={user} />
-        <DropdownMenuSeparator />
-        <LinkGroup label="내 콘텐츠" navItems={getProfileMenuContentItems(user.id)} />
-        <DropdownMenuSeparator />
-        {PROFILE_MENU_TOOL_ITEMS.length > 0 && (
-          <>
-            <LinkGroup label="도구" navItems={PROFILE_MENU_TOOL_ITEMS} />
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <ThemeGroup />
-        <DropdownMenuSeparator />
-        <AccountGroup />
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={trigger} />
+        <DropdownMenuContent side={side} align={align} className="w-64">
+          <ProfileMenuHeader user={user} />
+          <DropdownMenuSeparator />
+          <LinkGroup label="내 콘텐츠" navItems={getProfileMenuContentItems(user.id)} />
+          <DropdownMenuSeparator />
+          {PROFILE_MENU_TOOL_ITEMS.length > 0 && (
+            <>
+              <LinkGroup label="도구" navItems={PROFILE_MENU_TOOL_ITEMS} />
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <ThemeGroup />
+          <DropdownMenuSeparator />
+          <AccountGroup
+            onLanguageClick={() => setIsLanguageDialogOpen(true)}
+            onBannedUsersClick={() => setIsBannedUsersDialogOpen(true)}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <LanguageDialog open={isLanguageDialogOpen} onOpenChange={setIsLanguageDialogOpen} />
+      <BannedUsersDialog open={isBannedUsersDialogOpen} onOpenChange={setIsBannedUsersDialogOpen} />
+    </>
   );
 }
 
@@ -105,8 +115,13 @@ function ThemeGroup() {
   );
 }
 
-function AccountGroup() {
-  const openSettingModal = useOpenSettingModal();
+type AccountGroupProps = {
+  onLanguageClick: () => void;
+  onBannedUsersClick: () => void;
+};
+
+function AccountGroup({ onLanguageClick, onBannedUsersClick }: AccountGroupProps) {
+  const openProfileEditModal = useOpenProfileEditModal();
 
   const handleLogout = async () => {
     try {
@@ -120,9 +135,17 @@ function AccountGroup() {
   return (
     <DropdownMenuGroup>
       <DropdownMenuLabel>계정</DropdownMenuLabel>
-      <DropdownMenuItem onClick={openSettingModal}>
-        <Settings aria-hidden />
-        설정
+      <DropdownMenuItem onClick={openProfileEditModal}>
+        <UserPen aria-hidden />
+        프로필 편집
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={onLanguageClick}>
+        <Languages aria-hidden />
+        언어
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={onBannedUsersClick}>
+        <Ban aria-hidden />
+        차단한 계정
       </DropdownMenuItem>
       <DropdownMenuItem onClick={handleLogout}>
         <LogOut aria-hidden />
