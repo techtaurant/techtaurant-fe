@@ -2,7 +2,7 @@ import type { Options } from 'markdown-it';
 
 import type { PostDetailAttachmentPresignedUrlResponse } from '@/shared/api/generated';
 import { extractPostPlainText } from '@/shared/lib/markdown/extract-post-plain-text';
-import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
+import { renderPostMarkdown, renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
 
 function renderHtml(
   markdown: string,
@@ -398,6 +398,22 @@ describe('게시물 마크다운 렌더러', () => {
 
       expect(container).toHaveTextContent('Array<string> 과 <div class="fixed inset-0">덮개</div>');
       expect(container.querySelector('[class~="fixed"]')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('원문 줄 표시', () => {
+    it.each([
+      ['댓글', '1'],
+      ['글쓰기 미리보기', undefined],
+    ])('글 화면을 그린 뒤에도 %s의 HTML에는 표시가 없다', (_, commentId) => {
+      const source = '첫 줄\n둘째 줄\n\n- 항목\n\n```js\nconst done = true;\n```';
+      renderPostMarkdownWithSourceLines(source, []);
+      const container = document.createElement('div');
+      container.innerHTML = renderPostMarkdown(source, [], undefined, commentId).html;
+
+      expect(container.querySelector('li')).toHaveTextContent('항목');
+      expect(container.querySelector('pre code')?.children).toHaveLength(0);
+      expect(container.querySelector('[data-source-line]')).toBeNull();
     });
   });
 
