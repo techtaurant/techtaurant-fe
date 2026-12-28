@@ -1,7 +1,7 @@
 import { Eye, MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 const COUNT_TEN_THOUSAND_UNIT = 10000;
 const COUNT_THOUSAND_UNIT = 1000;

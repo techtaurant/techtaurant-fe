@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { TagResponse } from '@/entities/tag';
 import { MAX_COLLAPSED_TAG_FILTER_ITEMS } from '@/features/post-list-filter/config/constants';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 const TAG_POSITION_TRANSITION_DURATION_SECONDS = 0.34;
 const TAG_POSITION_TRANSITION_EASE: [number, number, number, number] = [0.2, 0, 0, 1];

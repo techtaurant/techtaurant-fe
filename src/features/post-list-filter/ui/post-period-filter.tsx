@@ -3,7 +3,7 @@
 import { POST_PERIOD_OPTIONS } from '@/features/post-list-filter/config/post-period-options';
 import { usePostListFilters } from '@/features/post-list-filter/model/use-post-list-filters';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 export function PostPeriodFilter() {
   const { filters, setPeriodFilter } = usePostListFilters();

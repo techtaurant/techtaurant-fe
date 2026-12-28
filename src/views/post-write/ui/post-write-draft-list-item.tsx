@@ -7,7 +7,7 @@ import { getDraftEditPath } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
 import { extractPostPlainText } from '@/shared/lib/markdown/extract-post-plain-text';
-import { Button, buttonVariants } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/legacy-button';
 import { useOpenPostWriteDraftDeleteConfirmModal } from '@/views/post-write/lib/use-open-post-write-draft-delete-confirm-modal';
 
 type Props = {

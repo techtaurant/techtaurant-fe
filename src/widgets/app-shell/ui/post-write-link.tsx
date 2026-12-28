@@ -1,7 +1,7 @@
 import { PenLine } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
-import { buttonVariants } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/legacy-button';
 
 export function PostWriteLink() {
   return (

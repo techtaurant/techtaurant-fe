@@ -4,7 +4,7 @@ import { MoreHorizontal, UserX } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { useOutsideClick } from '@/shared/lib/use-outside-click';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   isAuthPending: boolean;

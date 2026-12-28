@@ -10,7 +10,7 @@ import { usePostListFilters } from '@/features/post-list-filter/model/use-post-l
 import { UserSearchResultList } from '@/features/post-list-filter/ui/user-search-result-list';
 import { cn } from '@/shared/lib/cn';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { SearchInput } from '@/shared/ui/search-input';
 
 export function PostUserSearchFilter() {

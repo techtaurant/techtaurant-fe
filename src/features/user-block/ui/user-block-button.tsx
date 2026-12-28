@@ -4,7 +4,7 @@ import { UserX } from 'lucide-react';
 
 import { useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block/lib/use-open-user-block-confirm-modal';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   userId: string;

@@ -6,7 +6,7 @@ import { useId, useRef, useState } from 'react';
 import { useGetTags } from '@/entities/tag';
 import { cn } from '@/shared/lib/cn';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import {
   POST_WRITE_SUGGESTION_MAX_COUNT,
   POST_WRITE_SUGGESTION_SEARCH_DEBOUNCE_MS,

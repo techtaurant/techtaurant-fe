@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { MouseEvent, ReactNode, SyntheticEvent } from 'react';
 import { useState } from 'react';
 
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { useSidebarDialog } from '@/shared/ui/sidebar/hooks/use-sidebar-dialog';
 
 type Props = {

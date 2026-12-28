@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useUpdateProfile } from '@/features/setting/model/use-update-profile';
 import { ProfileImageField } from '@/features/setting/ui/profile-image-field';
 import { ProfileNameField } from '@/features/setting/ui/profile-name-field';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { Modal, ModalHeader } from '@/shared/ui/modal';
 
 type Props = {

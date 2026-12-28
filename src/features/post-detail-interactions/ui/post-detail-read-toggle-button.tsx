@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { usePostDetailReadToggleFeedback } from '@/features/post-detail-interactions/model/use-post-detail-read-toggle-feedback';
 import readCheckAnimation from '@/shared/assets/read-check-success.json';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 const READ_TOGGLE_GUIDE_TEXT = '해당 아이콘을 눌러 읽음 상태를 바꿔보세요!';
 

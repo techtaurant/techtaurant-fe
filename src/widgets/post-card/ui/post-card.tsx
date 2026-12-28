@@ -6,7 +6,7 @@ import type { PostListItemResponse } from '@/shared/api/generated';
 import { PostListItemResponseStatus } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
-import { Badge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/legacy-badge';
 
 type Props = {
   post: PostListItemResponse;

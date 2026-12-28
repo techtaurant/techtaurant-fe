@@ -2,7 +2,7 @@ import { UserRound } from 'lucide-react';
 
 import { startGoogleLogin } from '@/features/auth/lib/login';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 export function LoginButton() {
   return (
