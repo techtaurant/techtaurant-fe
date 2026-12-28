@@ -1,21 +1,27 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 
 import { getSearchPath } from '@/shared/config/navigation';
 
 const SEARCH_DELAY_MS = 300;
 
+const readKeyword = (searchParams: Pick<URLSearchParams, 'get'>) => (searchParams.get('query') ?? '').trim();
+
 export const useSearchState = () => {
   const searchParams = useSearchParams();
-  const keyword = (searchParams.get('query') ?? '').trim();
+  const keyword = readKeyword(searchParams);
   const [inputValue, setInputValue] = useState(keyword);
+  const [writtenKeyword, setWrittenKeyword] = useState(keyword);
   const lastWrittenKeywordRef = useRef(keyword);
   const pendingSearchRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const writeKeyword = (nextKeyword: string) => {
-    lastWrittenKeywordRef.current = nextKeyword.trim();
+    const trimmedKeyword = nextKeyword.trim();
+    lastWrittenKeywordRef.current = trimmedKeyword;
+    // Next.js도 주소를 transition으로 알린다. 함께 바꾸면 늦게 알려진 주소를 그 주소와 함께 적은 검색어와 견줄 수 있다.
+    startTransition(() => setWrittenKeyword(trimmedKeyword));
     window.history.replaceState(null, '', getSearchPath({ keyword: nextKeyword }));
   };
 
@@ -35,12 +41,15 @@ export const useSearchState = () => {
 
   useEffect(() => {
     // 스스로 바꾼 주소까지 입력칸에 되돌려 쓰면 그사이 이어 쓴 글자가 지워지고 조합하던 한글이 깨진다.
-    if (keyword === lastWrittenKeywordRef.current) return;
+    if (keyword === writtenKeyword) return;
+    // 적은 주소가 아직 알려지지 않은 때도 밖에서 바뀐 것이 아니다.
+    if (readKeyword(new URLSearchParams(window.location.search)) === lastWrittenKeywordRef.current) return;
 
+    setWrittenKeyword(keyword);
     lastWrittenKeywordRef.current = keyword;
     clearTimeout(pendingSearchRef.current);
     setInputValue(keyword);
-  }, [keyword]);
+  }, [keyword, writtenKeyword]);
 
   useEffect(() => {
     const cancelPendingSearch = () => {
