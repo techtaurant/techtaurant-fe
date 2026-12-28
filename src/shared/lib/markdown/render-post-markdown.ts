@@ -131,6 +131,9 @@ const ALLOWED_ATTRIBUTES = [
   'type',
 ];
 
+// 렌더러가 코드 강조와 수식에 붙이는 값만 둔다. 렌더러가 새 class를 붙이면 여기에도 더해야 화면에 남는다.
+const ALLOWED_CLASSES = ['language-*', 'hljs', 'hljs-*', 'math-inline', 'math-block'];
+
 const IMAGE_TOKEN_TYPE = 'image';
 const HEADING_TAGS = ['h1', 'h2', 'h3'];
 
@@ -185,6 +188,7 @@ const sanitizePostHtml = (renderedHtml: string, headingPrefix = '') => {
 
   const html = sanitizeHtml(renderedHtml, {
     allowedAttributes: { '*': ALLOWED_ATTRIBUTES, h1: ['id'], h2: ['id'], h3: ['id'] },
+    allowedClasses: { '*': ALLOWED_CLASSES },
     transformTags: { h1: addHeadingId, h2: addHeadingId, h3: addHeadingId },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedTags: ALLOWED_TAGS,
