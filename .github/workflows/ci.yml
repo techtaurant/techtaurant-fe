@@ -30,7 +30,41 @@ jobs:
           cache: 'pnpm'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Verify backend commit
+        id: backend
+        if: hashFiles('.github/backend-commit') != ''
+        run: |
+          commit=$(.github/scripts/backend-openapi.sh commit)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Restore backend OpenAPI
+        id: backend-openapi
+        if: steps.backend.outputs.commit
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/backend-openapi.json
+          key:
+            backend-openapi-${{ steps.backend.outputs.commit }}-${{ hashFiles('.github/scripts/backend-openapi.sh') }}
+      - name: Setup JDK
+        if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Generate backend OpenAPI
+        if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        run: .github/scripts/backend-openapi.sh generate "$RUNNER_TEMP/backend-openapi.json"
+      - name: Save backend OpenAPI
+        if: steps.backend.outputs.commit && steps.backend-openapi.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/backend-openapi.json
+          key: ${{ steps.backend-openapi.outputs.cache-primary-key }}
       - name: Generate API client
+        env:
+          ORVAL_OPENAPI_URL:
+            ${{ hashFiles('.github/backend-commit') != '' && format('{0}/backend-openapi.json', runner.temp) ||
+            vars.ORVAL_OPENAPI_URL }}
         run: pnpm api:generate
       - name: Format check
         run: pnpm format:check

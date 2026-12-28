@@ -17,6 +17,18 @@ NEXT_PUBLIC_ENV = local | development | production
 환경 변수에 등록해주세요. CI는 GitHub 환경에 등록된 값을 읽습니다. Cloudflare 런타임 변수가 아닌 빌드 변수로 등록해야
 합니다.
 
+#### 테스트 서버에 없는 API를 쓰는 PR
+
+새 API가 BE의 `integration/buzzet-refactoring`에만 있으면 `.github/backend-commit`에 그 브랜치에 합쳐진 BE 커밋의 SHA
+40자를 적어 커밋합니다. CI는 `ORVAL_OPENAPI_URL` 대신 그 커밋의 BE를 직접 띄워 받은 명세로 API 클라이언트를 만듭니다.
+Cloudflare 빌드에는 적용되지 않습니다.
+
+- 더 새로운 API가 필요하면 SHA를 바꿉니다. 브랜치의 마지막 커밋은
+  `git ls-remote https://github.com/techtaurant/be integration/buzzet-refactoring`으로 봅니다.
+- 필요한 BE가 테스트 서버에 배포되면, `dev`에 합치기 전에 파일을 지웁니다.
+- 같은 명세를 로컬에서 만들 때는 `.github/scripts/backend-openapi.sh generate <저장소 밖의 파일>`을 실행하고, 그 파일의
+  경로를 `ORVAL_OPENAPI_URL`에 넣어 `pnpm api:generate`를 돌립니다. Docker, JDK 17, `jq`, `python3`이 필요합니다.
+
 ### Cloudflare 배포
 
 `techtaurant` Worker 하나에서 `main`은 Production, `dev`와 작업 브랜치는 Preview로 배포합니다.
