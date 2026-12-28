@@ -65,7 +65,7 @@
   text-underline-offset: 0.2em;
 }
 
-:global([data-mode='dark']) .postContent a {
+:global(.dark) .postContent a {
   color: var(--color-blue-400);
 }
 
