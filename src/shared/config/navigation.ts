@@ -6,6 +6,7 @@ export const WRITE_PATH = '/write';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
+export const getOrganizationPath = (organizationId: string) => `/orgs/${organizationId}`;
 export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
 export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;
 export const getSearchPath = ({ keyword }: { keyword: string }) => {

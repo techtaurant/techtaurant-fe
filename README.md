@@ -145,6 +145,7 @@ Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트
 | `loginAsMember(context, name)`                      | 그 이름의 회원으로 로그인합니다. 없는 회원이면 만듭니다               |
 | `getMyUserId(context)`                              | 로그인한 회원의 id를 돌려줍니다                                       |
 | `publishPost(context, { title, content, tags, … })` | 글을 발행하고 id를 돌려줍니다. `createdAt`을 주면 그때 쓴 글이 됩니다 |
+| `createOrganization(context, { name, … })`          | 조직을 만들고 id를 돌려줍니다. 만든 회원이 관리자가 됩니다            |
 | `waitForAppReady(page)`                             | 로그인 확인이 끝나 로그인 버튼이나 내 메뉴가 보일 때까지 기다립니다   |
 
 - 함수는 `e2e/common`에 있습니다. 새 준비 함수는 그 API를 처음 쓰는 화면의 PR이 `e2e/common/<대상>.ts`에 만들고,
