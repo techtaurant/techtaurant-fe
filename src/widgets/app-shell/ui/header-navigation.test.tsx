@@ -111,15 +111,15 @@ describe('화면을 옮겨도 남아 있는 헤더', () => {
     expect(screen.getByRole('button', { name: '알림' })).toBeInTheDocument();
   });
 
-  it('사용자 메뉴를 연 채 화면을 옮기면 메뉴만 닫히고 내 이름은 그대로 보인다', async () => {
+  it('프로필 메뉴를 연 채 화면을 옮기면 메뉴만 닫히고 메뉴를 여는 버튼은 그대로 보인다', async () => {
     const { moveToSearch } = await renderLoggedInHeaderOnPostList();
-    fireEvent.click(screen.getByText('압록희'));
-    expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '압록희 내 프로필' }));
+    expect(await screen.findByRole('menuitem', { name: '로그아웃' })).toBeInTheDocument();
 
     moveToSearch();
 
-    expect(screen.queryByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
-    expect(screen.getByText('압록희')).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '로그아웃' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '압록희 내 프로필' })).toBeInTheDocument();
   });
 
   it('로그아웃한 방문자가 화면을 옮겨도 로그인 버튼이 그대로 보인다', async () => {
