@@ -16,7 +16,7 @@
 
 /* 제목 */
 .postContent :is(h1, h2, h3, h4, h5, h6) {
-  scroll-margin-top: 4rem;
+  scroll-margin-top: var(--app-header-height);
   font-weight: 700;
   line-height: 1.4;
   margin-top: 2.5rem;

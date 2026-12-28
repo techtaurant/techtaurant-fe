@@ -15,7 +15,7 @@ export function ToastsRoot() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed top-20 left-1/2 z-430 w-[min(400px,92vw)] -translate-x-1/2"
+      className="top-below-app-header pointer-events-none fixed left-1/2 z-430 w-[min(400px,92vw)] -translate-x-1/2"
     >
       <ToastItem message={toast.message} options={toast.options} />
     </div>

@@ -7,8 +7,8 @@ import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { DropdownContent } from '@/shared/ui/dropdown';
 import { useDropdownContext } from '@/shared/ui/dropdown/providers/dropdown-provider';
-import { getNotificationDestination } from '@/widgets/header/lib/get-notification-destination';
-import { NotificationDropdownItem } from '@/widgets/header/ui/notification-dropdown-item';
+import { getNotificationDestination } from '@/widgets/app-shell/lib/get-notification-destination';
+import { NotificationDropdownItem } from '@/widgets/app-shell/ui/notification-dropdown-item';
 
 type Props = {
   unreadCount: number;

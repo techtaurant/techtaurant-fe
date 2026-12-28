@@ -5,7 +5,7 @@ import { Bell } from 'lucide-react';
 import { useGetMyUnreadNotificationCount } from '@/entities/notification';
 import { cn } from '@/shared/lib/cn';
 import { DropdownProvider, DropdownTrigger } from '@/shared/ui/dropdown';
-import { NotificationDropdownContent } from '@/widgets/header/ui/notification-dropdown-content';
+import { NotificationDropdownContent } from '@/widgets/app-shell/ui/notification-dropdown-content';
 
 export function NotificationDropdown() {
   const { data: unreadCount = 0 } = useGetMyUnreadNotificationCount();

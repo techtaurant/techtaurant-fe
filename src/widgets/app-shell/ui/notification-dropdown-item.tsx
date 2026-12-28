@@ -4,7 +4,7 @@ import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
 import { DropdownItem } from '@/shared/ui/dropdown';
-import { sanitizeNotificationPayload } from '@/widgets/header/lib/sanitize-notification-payload';
+import { sanitizeNotificationPayload } from '@/widgets/app-shell/lib/sanitize-notification-payload';
 
 type Props = {
   notification: NotificationListItemResponse;

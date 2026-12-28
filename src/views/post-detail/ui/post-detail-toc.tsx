@@ -19,14 +19,14 @@ export function PostDetailToc({ headings }: Props) {
   return (
     <>
       <aside className="absolute inset-y-0 left-full hidden w-[min(20rem,calc((100vw-48rem)/2))] pl-6 xl:block">
-        <div className="border-border sticky top-20 border-l pl-6">
+        <div className="border-border top-below-app-header sticky border-l pl-6">
           <PostDetailTocList headings={headings} />
         </div>
       </aside>
       <Button
         variant="outline"
         onClick={openTocModal}
-        className="bg-background/95 fixed top-20 right-4 z-40 size-11 rounded-full p-0 shadow-lg backdrop-blur md:right-6 xl:hidden"
+        className="bg-background/95 top-below-app-header fixed right-4 z-40 size-11 rounded-full p-0 shadow-lg backdrop-blur md:right-6 xl:hidden"
       >
         <ListTree className="size-5" />
       </Button>
