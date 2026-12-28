@@ -67,7 +67,7 @@ importers:
         version: 3.6.0
     devDependencies:
       '@next/env':
-        specifier: ^16.5.3
+        specifier: 16.5.3
         version: 16.5.3
       '@tailwindcss/postcss':
         specifier: ^4
@@ -154,7 +154,7 @@ importers:
         specifier: ^5
         version: 5.9.3
       wrangler:
-        specifier: ^4.160.1
+        specifier: 4.160.1
         version: 4.160.1(@types/node@20.19.40)
 
 packages:
