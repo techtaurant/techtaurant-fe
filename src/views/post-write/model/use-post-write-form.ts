@@ -22,19 +22,20 @@ import { useSaveDraftAction } from '@/views/post-write/model/use-save-draft-acti
 import { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { useUnsavedChangesWarning } from '@/views/post-write/model/use-unsaved-changes-warning';
 
-type PostWriteFormRefs = {
+type Params = {
   categoryRef: RefObject<HTMLInputElement | null>;
   contentRef: RefObject<HTMLTextAreaElement | null>;
+  keepEditorOnAddressChange: (nextPostId?: string) => void;
   titleRef: RefObject<HTMLInputElement | null>;
 };
 
-export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWriteFormRefs) => {
+export const usePostWriteForm = ({ categoryRef, contentRef, keepEditorOnAddressChange, titleRef }: Params) => {
   const [editedDraft, setEditedDraft] = useState<PostDraft | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const { clearDraftId } = useDraftIdSearchParam();
   const { editPostId, savedDraft, shouldResetToNewPost } = useSavedDraft();
-  const { isDraftSaving, saveDraft, saveDraftSilentlyOrThrow } = useSaveDraftAction();
+  const { isDraftSaving, saveDraft, saveDraftSilentlyOrThrow } = useSaveDraftAction({ keepEditorOnAddressChange });
   const openPostWritePublishConfirmModal = useOpenPostWritePublishConfirmModal();
   const { editPost, isPostEditing } = usePostEditAction();
 
@@ -127,8 +128,10 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
   useEffect(() => {
     if (!shouldResetToNewPost) return;
 
+    // 사용자가 다른 글로 옮긴 것이 아니라 열던 글이 없어진 것이므로 쓰던 내용을 남긴다.
+    keepEditorOnAddressChange();
     clearDraftId();
-  }, [clearDraftId, shouldResetToNewPost]);
+  }, [clearDraftId, keepEditorOnAddressChange, shouldResetToNewPost]);
 
   return {
     categoryPath,

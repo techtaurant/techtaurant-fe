@@ -12,7 +12,9 @@ import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
 import { PostContent } from '@/shared/ui/post-content';
 import { usePostAttachmentPreviews } from '@/views/post-write/model/use-post-attachment-previews';
 import { usePostImageUpload } from '@/views/post-write/model/use-post-image-upload';
+import { usePostWriteEditorKey } from '@/views/post-write/model/use-post-write-editor-key';
 import { usePostWriteForm } from '@/views/post-write/model/use-post-write-form';
+import { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { PostWriteCategoryField } from '@/views/post-write/ui/post-write-category-field';
 import { PostWriteCreateActions } from '@/views/post-write/ui/post-write-create-actions';
 import { PostWriteEditActions } from '@/views/post-write/ui/post-write-edit-actions';
@@ -23,6 +25,17 @@ import { PostWriteThumbnailField } from '@/views/post-write/ui/post-write-thumbn
 const TITLE_MAX_LENGTH = 200;
 
 export function PostWriteView() {
+  const { postId } = useSavedDraft();
+  const { editorKey, keepEditorOnAddressChange } = usePostWriteEditorKey(postId);
+
+  return <PostWriteEditor key={editorKey} keepEditorOnAddressChange={keepEditorOnAddressChange} />;
+}
+
+type PostWriteEditorProps = {
+  keepEditorOnAddressChange: (nextPostId?: string) => void;
+};
+
+function PostWriteEditor({ keepEditorOnAddressChange }: PostWriteEditorProps) {
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
@@ -48,7 +61,7 @@ export function PostWriteView() {
     tags,
     thumbnailAttachmentId,
     title,
-  } = usePostWriteForm({ categoryRef, contentRef, titleRef });
+  } = usePostWriteForm({ categoryRef, contentRef, keepEditorOnAddressChange, titleRef });
 
   const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({ content, thumbnailAttachmentId });
   const { handleImageSelect, isUploading } = usePostImageUpload({

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey, getDraftListQueryKey, useSaveDraft } from '@/entities/post-write';
@@ -14,16 +15,30 @@ const DRAFT_SAVE_SUCCESS_MESSAGE = '임시저장했어요.';
 const DRAFT_SAVE_FAILED_MESSAGE = '임시저장하지 못했어요. 잠시 후 다시 시도해주세요.';
 const DRAFT_EMPTY_MESSAGE = '제목이나 본문을 입력해주세요.';
 
-export const useSaveDraftAction = () => {
+type Params = {
+  keepEditorOnAddressChange: (nextPostId?: string) => void;
+};
+
+export const useSaveDraftAction = ({ keepEditorOnAddressChange }: Params) => {
   const queryClient = useQueryClient();
+  const isEditorOpenRef = useRef(false);
 
   const { draftId, replaceDraftId } = useDraftIdSearchParam();
   const saveDraftMutation = useSaveDraft();
 
   const isDraftSaving = saveDraftMutation.isPending;
 
+  useEffect(() => {
+    isEditorOpenRef.current = true;
+    return () => {
+      isEditorOpenRef.current = false;
+    };
+  }, []);
+
   const applyDraftSaveResult = async (savedDraftId?: string) => {
-    if (savedDraftId && !draftId) {
+    // 저장이 끝나기 전에 다른 화면이나 다른 글로 옮겼으면 그 주소를 바꾸지 않는다.
+    if (savedDraftId && !draftId && isEditorOpenRef.current) {
+      keepEditorOnAddressChange(savedDraftId);
       replaceDraftId(savedDraftId);
     }
 

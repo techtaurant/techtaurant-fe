@@ -16,14 +16,16 @@ export const useSavedDraft = () => {
   const editPostId = getSearchParamValue(searchParams, EDIT_POST_ID_SEARCH_PARAM_KEY);
 
   const { draftId } = useDraftIdSearchParam();
+  const postId = editPostId ?? draftId;
   const { data: me } = useGetMe();
-  const { data: loadedDraft, error: draftDetailError } = useGetDraftDetail({ postId: editPostId ?? draftId });
+  const { data: loadedDraft, error: draftDetailError } = useGetDraftDetail({ postId });
 
   const isDraftNotFound = draftDetailError instanceof ApiError && draftDetailError.httpStatus === 404;
   const isOtherAuthorPost = !!loadedDraft && !!me && loadedDraft.author.id !== me.id;
 
   return {
     editPostId,
+    postId,
     savedDraft: isOtherAuthorPost ? undefined : loadedDraft,
     shouldResetToNewPost: isDraftNotFound || isOtherAuthorPost,
   };
