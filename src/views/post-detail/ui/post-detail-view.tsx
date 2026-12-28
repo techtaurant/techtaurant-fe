@@ -9,10 +9,12 @@ import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar } from '@/features/post-detail-interactions';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
+import { PageColumn } from '@/shared/ui/page-column';
 import { PostContent } from '@/shared/ui/post-content';
 import { useRecordPostViewOnce } from '@/views/post-detail/model/use-record-post-view-once';
 import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-article-header';
-import { PostDetailContainer } from '@/views/post-detail/ui/post-detail-container';
+import { PostDetailCover } from '@/views/post-detail/ui/post-detail-cover';
+import { PostDetailSkeleton } from '@/views/post-detail/ui/post-detail-skeleton';
 import { PostDetailToc } from '@/views/post-detail/ui/post-detail-toc';
 
 type Props = {
@@ -23,7 +25,7 @@ export function PostDetailView({ postId }: Props) {
   const commentsRef = useRef<HTMLElement>(null);
   const [commentFocusRequestKey, setCommentFocusRequestKey] = useState(0);
   const [isCommentsLoaded, setIsCommentsLoaded] = useState(false);
-  const { data: post } = useGetPostDetail(postId);
+  const { data: post, isPending } = useGetPostDetail(postId);
 
   const target = useSearchParams().get('target');
 
@@ -58,7 +60,7 @@ export function PostDetailView({ postId }: Props) {
   };
 
   if (!post) {
-    return null;
+    return isPending ? <PostDetailSkeleton /> : null;
   }
 
   const authorId = post.author.id;
@@ -67,47 +69,57 @@ export function PostDetailView({ postId }: Props) {
     post.attachmentPresignedUrls,
     highlightCode,
   );
+  const coverImageUrl = post.attachmentPresignedUrls.find(
+    ({ attachmentId }) => attachmentId === post.thumbnailAttachmentId,
+  )?.presignedUrl;
 
   return (
-    <PostDetailContainer>
-      <article>
-        <PostDetailArticleHeader
-          authorId={authorId}
-          authorName={post.author.name}
-          category={post.category}
-          createdAt={post.createdAt}
-          postId={postId}
-          profileImageUrl={post.author.profileImageUrl}
-          status={post.status}
-          tags={post.tags}
-          title={post.title}
-          updatedAt={post.updatedAt}
-        />
-        <div className="relative">
-          <PostContent content={html} className="mb-12" />
-          <PostDetailActionBar
+    <div className="flex w-full flex-col">
+      <PostDetailCover owner={post.organization ?? post.author} imageUrl={coverImageUrl} />
+      <article aria-labelledby="post-title" className="@container/article w-full min-w-0">
+        <PageColumn inset="gutter">
+          <PostDetailArticleHeader
             authorId={authorId}
-            commentCount={post.commentCount}
-            isRead={post.isRead}
-            likeCount={post.likeCount}
-            likeStatus={post.likeStatus}
-            onRequireLogin={startGoogleLogin}
-            viewCount={post.viewCount}
-            onCommentClick={handleCommentButtonClick}
+            authorName={post.author.name}
+            category={post.category}
+            createdAt={post.createdAt}
             postId={postId}
+            profileImageUrl={post.author.profileImageUrl}
+            status={post.status}
+            tags={post.tags}
+            title={post.title}
+            updatedAt={post.updatedAt}
           />
-          <PostDetailCommentsSection
-            ref={commentsRef}
-            commentCount={post.commentCount}
-            focusRequestKey={commentFocusRequestKey}
-            onCommentsLoaded={handleCommentsLoaded}
-            onRequireLogin={startGoogleLogin}
-            postAuthorId={authorId}
-            postId={postId}
-          />
-          <PostDetailToc headings={headings} />
-        </div>
+          <div className="relative flex flex-col gap-12 pb-8 md:pb-12">
+            <div className="flex flex-col gap-5">
+              <PostDetailActionBar
+                authorId={authorId}
+                commentCount={post.commentCount}
+                isRead={post.isRead}
+                likeCount={post.likeCount}
+                likeStatus={post.likeStatus}
+                onRequireLogin={startGoogleLogin}
+                viewCount={post.viewCount}
+                onCommentClick={handleCommentButtonClick}
+                postId={postId}
+              />
+              <div data-testid="post-body">
+                <PostContent content={html} />
+              </div>
+            </div>
+            <PostDetailCommentsSection
+              ref={commentsRef}
+              commentCount={post.commentCount}
+              focusRequestKey={commentFocusRequestKey}
+              onCommentsLoaded={handleCommentsLoaded}
+              onRequireLogin={startGoogleLogin}
+              postAuthorId={authorId}
+              postId={postId}
+            />
+            <PostDetailToc headings={headings} />
+          </div>
+        </PageColumn>
       </article>
-    </PostDetailContainer>
+    </div>
   );
 }

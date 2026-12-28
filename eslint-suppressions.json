@@ -171,11 +171,6 @@
       "count": 5
     }
   },
-  "src/views/post-detail/ui/post-detail-view.tsx": {
-    "shadcn/no-restyle": {
-      "count": 1
-    }
-  },
   "src/views/post-list/ui/post-list-view.tsx": {
     "design-system/page-layout": {
       "count": 5
