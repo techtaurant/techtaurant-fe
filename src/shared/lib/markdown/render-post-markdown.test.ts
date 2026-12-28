@@ -333,6 +333,26 @@ describe('게시물 마크다운 렌더러', () => {
     });
   });
 
+  describe('본문 HTML의 class', () => {
+    it('목록에 없는 class는 지우고 태그와 글자는 남긴다', () => {
+      const container = renderHtml(
+        '<h2 class="hidden">제목</h2><div class="fixed inset-0"><span class="badge">덮개</span></div>',
+      );
+
+      expect(container.querySelector('h2')).toHaveTextContent('제목');
+      expect(container.querySelector('div > span')).toHaveTextContent('덮개');
+      expect(container.querySelectorAll('[class]')).toHaveLength(0);
+    });
+
+    it('한 요소에 여러 class가 있으면 목록에 있는 것만 남긴다', () => {
+      const highlight = jest.fn().mockReturnValue('<span class="hljs-title function_">greet</span>()\n');
+      const container = renderHtml('```js\ngreet()\n```', [], highlight);
+
+      expect(container.querySelector('pre code span')).toHaveTextContent('greet');
+      expect(container.querySelector('pre code span')).toHaveAttribute('class', 'hljs-title');
+    });
+  });
+
   describe('XSS 방지', () => {
     it('다양한 XSS payload가 섞인 본문에서 안전한 서식만 남긴다', () => {
       const container = renderHtml(mixedXssContent);
@@ -342,7 +362,8 @@ describe('게시물 마크다운 렌더러', () => {
       expect(container.querySelector('a[href="https://techtaurant.com/ko"]')).toHaveTextContent('안전한 링크');
       expect(container.querySelector('details')).toHaveAttribute('open');
       expect(container.querySelector('summary')).toHaveTextContent('안전한 상세');
-      expect(container.querySelector('span')).toHaveClass('badge');
+      expect(container.querySelector('span')).toHaveTextContent('내용');
+      expect(container.querySelector('span')).not.toHaveAttribute('class');
       expect(container.querySelector('table')).toBeInTheDocument();
       expect(container.querySelector('img[src="https://example.com/safe.png"]')).toHaveAttribute(
         'alt',
@@ -396,7 +417,8 @@ describe('게시물 마크다운 렌더러', () => {
 
       expect(container.querySelector('details')).toHaveAttribute('open');
       expect(container.querySelector('summary')).toHaveTextContent('추가 설명');
-      expect(container.querySelector('span')).toHaveClass('badge');
+      expect(container.querySelector('span')).toHaveTextContent('안전한 raw HTML');
+      expect(container.querySelector('span')).not.toHaveAttribute('class');
       expect(hasCodeBlock(container, 'http', 'GET /posts HTTP/1.1')).toBe(true);
       expect(hasCodeBlock(container, 'js', 'process.nextTick')).toBe(true);
       expect(hasCodeBlock(container, 'java', '@GetMapping')).toBe(true);
