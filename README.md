@@ -112,7 +112,8 @@ Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트
    API_URL=http://localhost:8080 DEV_TEST_LOGIN_PASSWORD=<팀에서 받은 값> pnpm test:e2e
    ```
 
-   한 파일만 돌리려면 `pnpm test:e2e e2e/post-read.spec.ts`처럼 뒤에 경로를 붙입니다.
+   한 파일만 돌리려면 `pnpm test:e2e e2e/post-read.spec.ts`처럼 뒤에 경로를 붙입니다. BE 없이 도는 테스트만 돌리려면
+   `pnpm test:e2e --grep @no-api`를 실행합니다.
 
 끝나면 BE 폴더에서 `docker compose down`으로 내립니다. 만든 데이터는 남고, 비우지 않아도 테스트를 다시 돌릴 수 있습니다.
 
@@ -133,7 +134,9 @@ Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트
 | `WEB_URL`                 | 이미 떠 있는 FE. 로컬 BE를 보도록 빌드한 FE만 씁니다              | FE를 빌드해 띄우고, 테스트가 끝나면 닫습니다          |
 | `PORT`                    | 빌드한 FE를 띄울 포트. BE의 `CORS_ORIGINS`에도 그 주소를 더합니다 | 3000번에 띄웁니다                                     |
 
-- `API_URL`에 `127.0.0.1`을 쓰지 않습니다. 로그인 쿠키가 `localhost`에 띄운 FE로 전해지지 않습니다.
+- `API_URL`에는 `http://localhost:<포트>`와 전달 하네스의 `http://<이름>.localhost:<포트>`만 쓸 수 있습니다. 다른 주소면
+  테스트가 요청을 보내지 않고 실패합니다. `127.0.0.1`도 쓰지 않습니다. 로그인 쿠키가 `localhost`에 띄운 FE로 전해지지
+  않습니다.
 - 로그인 값은 저장소와 PR에 적지 않습니다. 실패 기록(`test-results`의 trace)에도 그 값이 들어 있으므로 PR에 올리지
   않습니다.
 
