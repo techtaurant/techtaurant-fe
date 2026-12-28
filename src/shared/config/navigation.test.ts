@@ -1,4 +1,4 @@
-import { getDraftEditPath, getPostEditPath } from '@/shared/config/navigation';
+import { getDraftEditPath, getPostEditPath, getSearchPath } from '@/shared/config/navigation';
 
 describe('글쓰기 화면 주소', () => {
   it('글을 고칠 때는 글 id가 담긴 글쓰기 주소로 간다', () => {
@@ -7,5 +7,12 @@ describe('글쓰기 화면 주소', () => {
 
   it('임시 저장한 글을 이어 쓸 때는 임시 저장 id가 담긴 글쓰기 주소로 간다', () => {
     expect(getDraftEditPath('d1')).toBe('/write?draftId=d1');
+  });
+});
+
+describe('검색 화면 주소', () => {
+  it('검색어는 앞뒤 공백을 떼어 담고, 남는 글자가 없으면 값 없는 주소로 간다', () => {
+    expect(getSearchPath({ keyword: ' a&b ' })).toBe('/search?query=a%26b');
+    expect(getSearchPath({ keyword: '  ' })).toBe('/search');
   });
 });

@@ -1,12 +1,20 @@
 'use client';
 
+import { Search } from 'lucide-react';
+
 import { useGetPostList } from '@/entities/post-list';
-import { useSearchKeyword } from '@/features/post-search';
+import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
 import { SearchResultsStatus } from '@/views/search/ui/search-results-status';
 import { PostCardList } from '@/widgets/post-card';
 
-export function SearchResults() {
-  const keyword = useSearchKeyword();
+const EMPTY_KEYWORD_TITLE = '무엇을 찾고 있나요?';
+const EMPTY_KEYWORD_DESCRIPTION = '제목이나 본문에 든 낱말로 글을 찾아요.';
+
+type Props = {
+  keyword: string;
+};
+
+export function SearchResults({ keyword }: Props) {
   const isValidKeyword = keyword.length >= 2 && keyword.length <= 100;
 
   const {
@@ -25,7 +33,7 @@ export function SearchResults() {
   });
 
   if (!keyword) {
-    return <p className="text-muted-foreground py-20 text-center text-sm">검색어를 입력하세요.</p>;
+    return <SearchEmptyState icon={Search} title={EMPTY_KEYWORD_TITLE} description={EMPTY_KEYWORD_DESCRIPTION} />;
   }
 
   if (!isValidKeyword) {

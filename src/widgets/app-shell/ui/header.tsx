@@ -21,7 +21,7 @@ export function Header() {
         </Link>
         {/* 헤더는 화면을 옮겨도 남으므로 key로 새로 만들어 검색칸을 비우고, 알림 수를 다시 읽고, 열린 창을 닫는다. */}
         <Suspense>
-          <PostSearchForm key={pathname} variant="header" />
+          <PostSearchForm key={pathname} />
         </Suspense>
         <AuthSection key={pathname} />
       </div>
