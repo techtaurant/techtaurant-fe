@@ -39,14 +39,14 @@ const buttonVariants = cva(
         'icon-sm': 'size-7 text-sm in-data-[slot=button-group]:rounded-lg',
         'input-xs': cn(
           defaultButtonSize,
-          "rounded-input-addon-button h-6 gap-1 px-1.5 shadow-none [&>svg:not([class*='size-'])]:size-3.5",
+          "rounded-input-addon-button h-6 gap-1 px-1.5 shadow-none md:h-6 [&>svg:not([class*='size-'])]:size-3.5",
         ),
         'input-sm': cn(defaultButtonSize, 'gap-2 shadow-none'),
         'input-icon-xs': cn(
           defaultButtonSize,
-          'rounded-input-addon-button size-6 gap-2 p-0 shadow-none has-[>svg]:p-0',
+          'rounded-input-addon-button size-6 gap-2 p-0 shadow-none has-[>svg]:p-0 md:size-6',
         ),
-        'input-icon-sm': cn(defaultButtonSize, 'size-8 gap-2 p-0 shadow-none has-[>svg]:p-0'),
+        'input-icon-sm': cn(defaultButtonSize, 'size-8 gap-2 p-0 shadow-none has-[>svg]:p-0 md:size-8'),
         'input-composer': cn(
           defaultButtonSize,
           "size-11 gap-2 p-0 shadow-none has-[>svg]:p-0 md:size-10 [&>svg:not([class*='size-'])]:size-5",
