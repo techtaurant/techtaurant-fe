@@ -8,6 +8,7 @@ const PAGE_FILE_PATH = 'src/views/example/ui/example-view.tsx';
 const SCREEN_FILE_PATH = 'src/views/example/ui/example-content.tsx';
 const FEATURE_FILE_PATH = 'src/features/example/ui/example-form.tsx';
 const SHARED_UI_FILE_PATH = 'src/shared/ui/example/example.tsx';
+const DRAWER_FILE_PATH = 'src/shared/ui/drawer/drawer.tsx';
 
 const eslint = new ESLint();
 
@@ -64,6 +65,19 @@ test('화면과 공용 컴포넌트 모두 임의 값을 쓰지 못한다', asyn
   const arbitraryPaddingError = { ruleId: 'shadcn/no-arbitrary-values', className: 'p-[13px]' };
   assert.deepEqual(screenErrors, [arbitraryPaddingError]);
   assert.deepEqual(sharedUiErrors, [arbitraryPaddingError]);
+});
+
+test('끌어내리는 시트의 스와이프 수식은 drawer.tsx에서만 쓰고 다른 임의 값은 그 파일에서도 쓰지 못한다', async () => {
+  const swipeDurationClassName = 'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)]';
+  const jsx = `<div className="${swipeDurationClassName} p-[13px]" />`;
+
+  const drawerErrors = await findDesignErrors(jsx, DRAWER_FILE_PATH);
+  const sharedUiErrors = await findDesignErrors(jsx, SHARED_UI_FILE_PATH);
+
+  const swipeDurationError = { ruleId: 'shadcn/no-arbitrary-values', className: swipeDurationClassName };
+  const arbitraryPaddingError = { ruleId: 'shadcn/no-arbitrary-values', className: 'p-[13px]' };
+  assert.deepEqual(drawerErrors, [arbitraryPaddingError]);
+  assert.deepEqual(sharedUiErrors, [swipeDurationError, arbitraryPaddingError]);
 });
 
 test('화면은 공용 버튼의 너비만 정하고 배경색과 바깥 여백은 바꾸지 못한다', async () => {
