@@ -216,7 +216,8 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 - 본문 열에 처음 보이는 첫 쪽만 서버에서 읽습니다. 옆 열, 다음 쪽, 로그인한 사람만 보는 것은 브라우저에서 읽습니다. 지금
   `src/app/(main)/posts/page.tsx`가 하는 방법과 같습니다.
 - 서버에서 읽을 때는 `cache: 'no-store'`와 `cookieHeader`를 넘깁니다. 쿠키가 없으면 내가 차단한 사람의 글이 섞입니다.
-- 상세는 404만 없는 화면으로 보내고, 로그인 만료(401)와 다른 실패는 브라우저가 다시 읽습니다.
+- 상세는 `prefetchDetailQuery`로 읽습니다. 404만 없는 화면으로 보내고, 로그인 만료(401)와 다른 실패는 브라우저가 다시
+  읽습니다.
 - `generateMetadata`는 쿠키 없이 읽습니다. 제목에는 공개된 내용만 씁니다.
 - 페이지 파일마다 `export const dynamic = 'force-dynamic'`을 직접 적습니다.
 - `loading.tsx`는 방 상세에만 둡니다. 다른 공개 화면에 두면 없는 대상도 200으로 응답할 수 있습니다.
@@ -229,6 +230,20 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 - 이어 보기(cursor) 목록은 `orval.config.ts`의 `operations`에 메서드 이름을 더합니다(`useInfinite: true`,
   `useInfiniteQueryParam: 'cursor'`).
 - 목록의 끝은 `src/shared/ui/intersection-observer`의 `Observer`로 알아챕니다. 다음 쪽이 없거나 읽는 중이면 부르지
+  않습니다.
+
+#### 상태 화면
+
+- **읽는 중**: 데이터가 없으면 그 화면 모양의 스켈레톤을 보입니다. `role="status"`와 "피드를 불러오는 중" 같은 이름을
+  붙입니다.
+- **실패**: 데이터가 없으면 `LoadErrorState`를 보입니다. 문구는 "피드를 불러오지 못했어요.", 버튼은 "다시 시도"입니다.
+  이미 보이는 데이터는 다시 읽기가 실패해도 지우지 않습니다.
+- **비었음**: 결과가 0개일 때만 보입니다. 실패를 빈 상태로 보이지 않습니다.
+- **행동 실패**: 토스트로 "추천하지 못했어요. 잠시 후 다시 시도해 주세요."처럼 알립니다. 까닭에 따라 문구가 다르면
+  `ApiError`의 `customStatusCode`로 고릅니다. 까닭이 너무 많아 FE가 다 적을 수 없는 곳만 서버가 준 `message`를 보입니다.
+- **권한 없음**: 볼 수 없는 탭과 버튼은 숨깁니다. 화면 전체를 볼 수 없으면 까닭과 돌아갈 버튼 하나를 보입니다.
+- **로그인 필요**: 행동 앞에서 `useEnsureLoggedIn`으로 확인합니다. 로그인해야 보는 화면은 `LoginRequired`로
+  감쌉니다([BZ-F018 #217](https://github.com/techtaurant/techtaurant-fe/issues/217)). 화면을 열자마자 로그인으로 보내지
   않습니다.
 
 #### 글자와 시각

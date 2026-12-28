@@ -6,18 +6,18 @@ import {
   getUserProfileImagesApi,
   useGetUserProfileImagesApi,
 } from '@/shared/api/generated';
+import { prefetchDetailQuery } from '@/shared/api/prefetch-detail-query';
 
 type Params = {
   options?: CustomFetchInit;
   userId?: string;
 };
 
-export const fetchUserProfileImage = async (queryClient: QueryClient, { userId, options }: Params) => {
-  const response = await queryClient.fetchQuery({
+export const fetchUserProfileImage = (queryClient: QueryClient, { userId, options }: Params) => {
+  return prefetchDetailQuery(queryClient, {
     queryKey: getUserProfileImageQueryKey(userId),
     queryFn: () => getUserProfileImagesApi(toUserProfileImageParams(userId), options),
   });
-  return response.data?.[0];
 };
 
 const toUserProfileImageParams = (userId?: string) => {

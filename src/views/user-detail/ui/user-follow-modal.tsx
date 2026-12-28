@@ -26,7 +26,7 @@ export function UserFollowModal({ overlayId, isOpen, onClose, userId, initialTab
 
   const followers = useGetUserFollowers({ userId, enabled: isOpen && activeTab === 'followers' });
   const followings = useGetUserFollowings({ userId, enabled: isOpen && activeTab === 'followings' });
-  const { data: users = [], isPending, isError, refetch } = activeTab === 'followers' ? followers : followings;
+  const { data: users = [], isPending, isLoadingError, refetch } = activeTab === 'followers' ? followers : followings;
 
   const label = activeTab === 'followers' ? '팔로워' : '팔로잉';
 
@@ -61,7 +61,7 @@ export function UserFollowModal({ overlayId, isOpen, onClose, userId, initialTab
         <UserFollowList
           users={users}
           isPending={isPending}
-          isError={isError}
+          isError={isLoadingError}
           emptyMessage={activeTab === 'followers' ? '팔로워가 없습니다.' : '팔로잉이 없습니다.'}
           onRetry={() => refetch()}
           onUserClick={onClose}
