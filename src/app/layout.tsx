@@ -12,6 +12,7 @@ import { GoogleAnalytics } from '@/shared/ui/analytics';
 import { ModalProvider } from '@/shared/ui/modal';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { Toaster } from '@/shared/ui/toast';
+import { TooltipProvider } from '@/shared/ui/tooltip';
 
 // 공개 페이지는 robots를 따로 지정하지 않고 이 값을 상속한다. 상용이 아닌 환경은 검색에서 제외한다.
 export const metadata: Metadata = {
@@ -42,10 +43,12 @@ export default function RootLayout({ children }: Props) {
       <body className="bg-background text-foreground antialiased">
         <ThemeProvider>
           <ReactQueryProvider>
-            <ModalProvider>
-              {children}
-              <Toaster />
-            </ModalProvider>
+            <TooltipProvider>
+              <ModalProvider>
+                {children}
+                <Toaster />
+              </ModalProvider>
+            </TooltipProvider>
           </ReactQueryProvider>
         </ThemeProvider>
         {IS_PRODUCTION && <GoogleAnalytics />}
