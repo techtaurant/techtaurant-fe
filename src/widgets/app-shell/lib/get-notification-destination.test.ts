@@ -1,5 +1,5 @@
 import type { NotificationListItemResponse } from '@/shared/api/generated';
-import { getNotificationDestination } from '@/widgets/header/lib/get-notification-destination';
+import { getNotificationDestination } from '@/widgets/app-shell/lib/get-notification-destination';
 
 const POST_ID = '0b9f5c1e-3d2a-4c77-9a41-6f0e2d8b7c15';
 
