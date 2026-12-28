@@ -14,9 +14,12 @@ import {
   usePostListFilters,
 } from '@/features/post-list-filter';
 import { Button } from '@/shared/ui/legacy-button';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
+
+const LOAD_ERROR_TITLE = '프로필을 불러오지 못했어요.';
 
 type Props = {
   userId: string;
@@ -24,7 +27,12 @@ type Props = {
 
 export function UserDetailView({ userId }: Props) {
   const { filters, setCategoryFilter } = usePostListFilters();
-  const { data: profile, isPending: isProfilePending, isError: isProfileError } = useGetUserProfileImage({ userId });
+  const {
+    data: profile,
+    isPending: isProfilePending,
+    isError: isProfileError,
+    refetch: refetchProfile,
+  } = useGetUserProfileImage({ userId });
   const { data: categories } = useSearchCategories({ userId, path: '' });
   const categoryId = filters.categoryId;
   const sidebarIdRef = useRef<string | null>(null);
@@ -52,7 +60,7 @@ export function UserDetailView({ userId }: Props) {
 
   if (isProfilePending) return null;
   if (!isProfileError && !profile) notFound();
-  if (!profile) return null;
+  if (!profile) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchProfile} />;
 
   return (
     <div className="mx-auto flex w-full max-w-350">

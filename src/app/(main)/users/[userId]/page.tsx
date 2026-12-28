@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation';
 
 import { parsePostListFilters, prefetchGetPostList, toPostListApiParams } from '@/entities/post-list';
 import { fetchUserProfileImage, prefetchUserFollowCounts } from '@/entities/user';
-import type { CustomFetchInit } from '@/shared/api/custom-fetch';
 import { getUserProfileImagesApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
 import { buildUserDetailMetadata, UserDetailView } from '@/views/user-detail';
@@ -20,10 +19,9 @@ type Props = {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { userId } = await params;
   const filters = parsePostListFilters(await searchParams);
-  const options: CustomFetchInit = { cache: 'no-store', cookieHeader: (await cookies()).toString() };
 
   try {
-    const response = await getUserProfileImagesApi({ userIds: [userId] }, options);
+    const response = await getUserProfileImagesApi({ userIds: [userId] }, { cache: 'no-store' });
 
     return buildUserDetailMetadata(response.data?.[0], filters);
   } catch {
@@ -41,13 +39,13 @@ export default async function Page({ params, searchParams }: Props) {
   const filters = parsePostListFilters(await searchParams);
   const options = { cache: 'no-store', cookieHeader: (await cookies()).toString() } as const;
 
-  const [profile] = await Promise.all([
+  const [profileResponse] = await Promise.all([
     fetchUserProfileImage(queryClient, { userId, options }),
     prefetchUserFollowCounts(queryClient, userId, options),
   ]);
 
-  // 조회 결과에 사용자가 없는 경우 404 처리
-  if (!profile) notFound();
+  // 읽지 못한 것은 사용자가 없는 것이 아니므로 응답을 받았을 때만 없는 화면으로 보낸다.
+  if (profileResponse && !profileResponse.data?.[0]) notFound();
 
   if (!filters.categoryId) {
     await prefetchGetPostList(queryClient, {

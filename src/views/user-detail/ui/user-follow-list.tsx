@@ -7,7 +7,9 @@ import { startGoogleLogin } from '@/features/auth';
 import { UserFollowButton } from '@/features/user-follow';
 import type { UserFollowListItemResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
-import { Button } from '@/shared/ui/legacy-button';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
+
+const LOAD_ERROR_TITLE = '목록을 불러오지 못했어요.';
 
 type Props = {
   users: UserFollowListItemResponse[];
@@ -25,9 +27,8 @@ export function UserFollowList({ users, isPending, isError, emptyMessage, onRetr
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center gap-3 py-12">
-        <p className="text-muted-foreground text-sm">목록을 불러오지 못했어요.</p>
-        <Button onClick={onRetry}>다시 시도</Button>
+      <div className="py-6">
+        <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={onRetry} />
       </div>
     );
   }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { Button } from '@/shared/ui/legacy-button';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
+
+const LOAD_ERROR_TITLE = '검색 결과를 불러오지 못했어요.';
 
 type Props = {
   children: ReactNode;
@@ -13,9 +15,8 @@ type Props = {
 export function SearchResultsStatus({ children, isError, isLoading, isEmpty, onRetry }: Props) {
   if (isError) {
     return (
-      <div className="flex flex-col items-center gap-3 py-20">
-        <p className="text-muted-foreground text-sm">검색 결과를 불러오지 못했습니다.</p>
-        <Button onClick={onRetry}>다시 시도</Button>
+      <div className="py-14">
+        <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={onRetry} />
       </div>
     );
   }
