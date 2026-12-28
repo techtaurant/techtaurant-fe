@@ -9,9 +9,10 @@ import { PostWriteLink } from '@/widgets/app-shell/ui/post-write-link';
 import { UserMenu } from '@/widgets/app-shell/ui/user-menu';
 
 export function AuthSection() {
-  const { data: me, isPending } = useGetMe();
+  const { data: me, isFetched } = useGetMe();
 
-  if (isPending) {
+  // 로그아웃한 방문자는 다시 읽을 때마다 isPending이 되므로, 로그인 버튼이 깜빡이지 않게 첫 응답 전인지만 본다.
+  if (!isFetched) {
     return <HeaderAuthSkeleton />;
   }
 

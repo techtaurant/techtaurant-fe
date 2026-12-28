@@ -23,11 +23,11 @@ export function Header() {
         >
           Techtaurant
         </Link>
-        {/* 헤더는 화면을 옮겨도 남으므로 검색칸만 새로 만들어 앞 화면에서 쓰던 글자를 비운다. */}
+        {/* 헤더는 화면을 옮겨도 남으므로 key로 새로 만들어 검색칸을 비우고, 알림 수를 다시 읽고, 열린 창을 닫는다. */}
         <Suspense>
           <PostSearchForm key={pathname} variant="header" />
         </Suspense>
-        <AuthSection />
+        <AuthSection key={pathname} />
       </div>
     </header>
   );
