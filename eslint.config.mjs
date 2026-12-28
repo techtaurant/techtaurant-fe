@@ -3,6 +3,7 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import prettierConfig from 'eslint-config-prettier';
 
+import { designSystemConfigs } from './eslint/design-system.mjs';
 import { fsdImportBoundaryConfig } from './eslint/fsd-boundaries.mjs';
 import { importSortConfig } from './eslint/import-sort.mjs';
 import { namedExportOnlyConfig } from './eslint/named-export-only.mjs';
@@ -19,6 +20,7 @@ const eslintConfig = defineConfig([
   fsdImportBoundaryConfig,
   namedExportOnlyConfig,
   tailwindConfig,
+  ...designSystemConfigs,
   prettierConfig,
   globalIgnores([
     '.next/**',
