@@ -107,7 +107,12 @@ export function PostDetailArticleHeader({
           {category.path}
         </Link>
       )}
-      <h1 className={cn('text-foreground mb-6 text-2xl/tight font-bold wrap-break-word', 'md:text-4xl')}>{title}</h1>
+      <h1
+        id="post-title"
+        className={cn('text-foreground mb-6 text-2xl/tight font-bold wrap-break-word', 'md:text-4xl')}
+      >
+        {title}
+      </h1>
       <div className="mb-1 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Link href={`/users/${authorId}`}>

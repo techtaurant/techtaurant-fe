@@ -72,7 +72,7 @@ export function PostDetailReadToggleButton({ isRead, onRequireLogin, postId }: P
   return (
     <div className="relative">
       {isReadGuideVisible && (
-        <p className="border-border bg-background text-foreground absolute -top-8 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] whitespace-nowrap shadow-sm">
+        <p className="border-border bg-background text-foreground absolute -top-8 right-0 z-10 rounded-full border px-3 py-1 text-[11px] whitespace-nowrap shadow-sm md:right-auto md:left-1/2 md:-translate-x-1/2">
           {READ_TOGGLE_GUIDE_TEXT}
         </p>
       )}
