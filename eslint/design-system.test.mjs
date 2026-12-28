@@ -15,6 +15,7 @@ const eslint = new ESLint();
 function findDesignErrors(jsx, filePath) {
   return findDesignErrorsInSource(
     `import { Button } from '@/shared/ui/button';
+import { ItemDescription, ItemTitle } from '@/shared/ui/item';
 import { PageColumn } from '@/shared/ui/page-column';
 
 export function Example() {
@@ -96,6 +97,27 @@ test('화면은 가운데 열이 남는 높이를 채우게만 하고 최대 너
   );
 
   assert.deepEqual(errors, [{ ruleId: 'shadcn/no-restyle', className: 'max-w-lg' }]);
+});
+
+test('화면은 목록 줄의 제목을 한 줄로 줄이고 너비를 정할 수 있지만 글자 크기와 바깥 여백은 바꾸지 못한다', async () => {
+  const errors = await findDesignErrors(
+    '<ItemTitle className="line-clamp-1 w-full text-lg mt-2">제목</ItemTitle>',
+    SCREEN_FILE_PATH,
+  );
+
+  assert.deepEqual(errors, [
+    { ruleId: 'shadcn/no-restyle', className: 'text-lg' },
+    { ruleId: 'shadcn/no-restyle', className: 'mt-2' },
+  ]);
+});
+
+test('한 줄로 줄이는 클래스는 목록 줄의 제목에만 붙일 수 있다', async () => {
+  const errors = await findDesignErrors(
+    '<ItemDescription className="line-clamp-1">설명</ItemDescription>',
+    SCREEN_FILE_PATH,
+  );
+
+  assert.deepEqual(errors, [{ ruleId: 'shadcn/no-restyle', className: 'line-clamp-1' }]);
 });
 
 test('페이지 가장자리 여백은 페이지 틀 토큰으로만 정한다', async () => {

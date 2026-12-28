@@ -36,6 +36,8 @@ export const designSystemConfigs = [
               message:
                 '"{{className}}"은 <PageColumn>에 붙일 수 없습니다. 너비와 여백은 PageColumn이 정합니다. 남는 높이를 채울 때만 flex-1을 쓰세요.',
             },
+            // 줄의 제목은 길면 줄을 바꾼다. 한 줄로 줄일지는 목록이 놓인 자리에 따라 화면이 고른다.
+            { pattern: '^ItemTitle$', allow: ['layout', 'line-clamp-1'] },
           ],
         },
       ],
