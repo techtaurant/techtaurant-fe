@@ -129,7 +129,7 @@
       "count": 1
     }
   },
-  "src/shared/ui/sidebar/components/sidebar-drawer.tsx": {
+  "src/shared/ui/sidebar-drawer/components/sidebar-drawer.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 1
     },

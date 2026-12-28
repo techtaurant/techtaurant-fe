@@ -2,7 +2,7 @@
 
 import { useSearchCategories } from '@/entities/category';
 import { PostCategoryFilterList } from '@/features/post-list-filter';
-import { SidebarDrawer } from '@/shared/ui/sidebar';
+import { SidebarDrawer } from '@/shared/ui/sidebar-drawer';
 
 type Props = {
   isOpen: boolean;
