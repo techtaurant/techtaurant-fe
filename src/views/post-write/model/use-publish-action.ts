@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey, useSaveDraft } from '@/entities/post-write';
+import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
 import { buildCreatePostRequest } from '@/views/post-write/lib/build-create-post-request';
 import type { PostDraft } from '@/views/post-write/model/post-draft';
@@ -33,7 +34,7 @@ export const usePublishAction = () => {
 
     if (!publishedPostId) return;
 
-    router.push(`/posts/${publishedPostId}`);
+    router.push(getPostPath(publishedPostId));
   };
 
   const publish = (draft: PostDraft, status: PostVisibility, { onSuccess }: { onSuccess?: () => void } = {}) => {

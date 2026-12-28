@@ -119,3 +119,79 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 - **model**: DTO 타입, 데이터 구조 변환 함수, 커스텀 훅 등
 - **lib**: 유틸 함수 등
 - **config**: 설정 파일, 상수, 객체 등
+
+### 화면 만들기 규칙
+
+새 화면을 만들 때 여러 화면이 함께 지키는 규칙입니다. 표에는 아직 만들지 않은 화면의 주소도 미리 정해 두었습니다. 작업
+순서와 배경은 [상위 이슈 #163](https://github.com/techtaurant/techtaurant-fe/issues/163)에 있습니다.
+
+#### 화면 주소
+
+| 화면           | 주소                                                                                                                          | 지금 주소의 처리                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 홈             | `/`. 거르는 값은 `?feed=following`, `?type=message`(여러 번), `?sort=LIKE`, `?period=WEEK`. 입력창은 `?compose=`, `?mention=` | 홈이 나오기 전까지 `/posts`로 보냅니다(307)                                                                                                          |
+| 글 목록        | `/posts`도 홈과 같은 화면입니다(200)                                                                                          | `authorId`, `tagIds`, `sort`, `period`가 붙은 옛 주소는 새 주소로 잇습니다([BZ-F051 #250](https://github.com/techtaurant/techtaurant-fe/issues/250)) |
+| 글             | `/posts/[postId]?line=`                                                                                                       | `?target=comment`도 계속 엽니다                                                                                                                      |
+| 프로필         | `/users/[userId]?tab=&category=<경로>`                                                                                        | 옛 `?categoryId=`도 엽니다([BZ-F109 #308](https://github.com/techtaurant/techtaurant-fe/issues/308)). 목업의 `/profile/…`은 만들지 않습니다          |
+| 임시 저장      | `/users/<내 id>?tab=drafts`                                                                                                   | `/write/drafts`를 새 주소로 잇습니다([BZ-F111 #310](https://github.com/techtaurant/techtaurant-fe/issues/310))                                       |
+| 글쓰기         | `/write`. 이어 쓰기는 `?draftId=`, 고치기는 `?postId=`                                                                        | 그대로입니다. 목업의 `?draft=`, `?edit=`는 쓰지 않습니다                                                                                             |
+| 검색           | `/search?query=&tab=`                                                                                                         | 그대로 두고 `tab`만 더합니다. 목업의 `?q=`는 쓰지 않습니다                                                                                           |
+| 방             | `/rooms`, `/rooms/[roomId]?filter=&focus=`                                                                                    | 새 주소입니다. 목업의 `?msg=`는 만들지 않습니다                                                                                                      |
+| 링크           | `/links/[linkId]`                                                                                                             | 새 주소입니다                                                                                                                                        |
+| 조직           | `/orgs/[orgId]?tab=&category=<경로>`, `/orgs/new`, `/orgs/[orgId]/edit`                                                       | 새 주소입니다                                                                                                                                        |
+| 활동, 에이전트 | `/activity?tab=`, `/agents`                                                                                                   | 새 주소입니다                                                                                                                                        |
+
+- 화면 주소는 `src/shared/config/navigation.ts`의 함수로만 만듭니다. 새 화면을 만드는 PR이 그 화면의 함수를 같은 파일에
+  더합니다. 이름은 목업의 `navigation.ts`를, 값은 위 표를 따릅니다.
+- 페이지 파일은 `src/app/(main)/<주소>/page.tsx`에 둡니다.
+- 옛 주소를 새 주소로 보낼 때는 `redirect`(307)를 씁니다. `permanentRedirect`(308)는 브라우저가 기억해서 되돌릴 수
+  없으므로 쓰지 않습니다.
+- `/posts`를 `/`로 보내지 않습니다. 옛 308을 기억한 브라우저가 두 주소를 끝없이 오갑니다.
+- 주소의 id가 UUID가 아니면 API를 부르지 않고 `notFound()`로 보냅니다.
+- 모르는 값은 기본값으로 읽습니다. 기본값은 주소에 적지 않습니다.
+
+#### 검색 노출
+
+| 화면                                                                                 | 검색에 넣나요                       | 대표 주소(canonical) |
+| ------------------------------------------------------------------------------------ | ----------------------------------- | -------------------- |
+| `/`, `/posts`                                                                        | 넣습니다                            | `/`                  |
+| `/posts/[postId]`                                                                    | 공개 글만 넣습니다                  | 값 없는 자기 주소    |
+| `/users/[userId]`, `/orgs/[orgId]`                                                   | 넣습니다. 글 탭이 아니면 뺍니다     | 값 없는 자기 주소    |
+| `/rooms`, `/rooms/[roomId]`                                                          | 넣습니다                            | 값 없는 자기 주소    |
+| `/links/[linkId]`                                                                    | 대화가 하나라도 있으면 넣습니다     | 값 없는 자기 주소    |
+| `/search`                                                                            | 뺍니다. 링크는 따라가게 둡니다      | 없음                 |
+| `/activity`, `/agents`, `/write`, `/write/drafts`, `/orgs/new`, `/orgs/[orgId]/edit` | 뺍니다. 링크도 따라가지 않게 합니다 | 없음                 |
+
+- 공개 화면은 `robots`를 적지 않습니다. 상용만 검색에 넣는 일은 `src/app/layout.tsx`가 합니다. 뺄 때만 적습니다.
+- 내용을 거르는 값(`feed`, `type`, `sort`, `period`, `filter`, `tab`, `category`)이 붙으면
+  `index: false, follow: true`로 둡니다.
+- 보는 자리나 입력창만 바꾸는 값(`focus`, `line`, `target`, `compose`, `mention`)은 빼지 않고, 대표 주소를 값 없는
+  주소로 둡니다.
+- 없는 대상, 비공개, 읽기 실패는 제목에 종류 이름만 쓰고 `index: false, follow: false`로 둡니다.
+- 사이트맵에는 지금처럼 홈과 글만 넣습니다. `src/app/robots.ts`는 바꾸지 않습니다.
+
+#### 첫 화면 데이터
+
+- 본문 열에 처음 보이는 첫 쪽만 서버에서 읽습니다. 옆 열, 다음 쪽, 로그인한 사람만 보는 것은 브라우저에서 읽습니다. 지금
+  `src/app/(main)/posts/page.tsx`가 하는 방법과 같습니다.
+- 서버에서 읽을 때는 `cache: 'no-store'`와 `cookieHeader`를 넘깁니다. 쿠키가 없으면 내가 차단한 사람의 글이 섞입니다.
+- 상세는 404만 없는 화면으로 보내고, 로그인 만료(401)와 다른 실패는 브라우저가 다시 읽습니다.
+- `generateMetadata`는 쿠키 없이 읽습니다. 제목에는 공개된 내용만 씁니다.
+- 페이지 파일마다 `export const dynamic = 'force-dynamic'`을 직접 적습니다.
+- `loading.tsx`는 방 상세에만 둡니다. 다른 공개 화면에 두면 없는 대상도 200으로 응답할 수 있습니다.
+
+#### 쿼리 키와 목록
+
+- 쿼리 키는 `src/entities/<대상>/api`의 `get<대상>QueryKey` 함수로만 만듭니다. 함수는 orval이 만든 키를 감쌉니다.
+- 목록 훅은 `src/entities/post-list/api/use-get-post-list.ts`의 모양을 따릅니다. 조건을 바꾸는 동안에는 앞 결과를 흐리게
+  둡니다.
+- 이어 보기(cursor) 목록은 `orval.config.ts`의 `operations`에 메서드 이름을 더합니다(`useInfinite: true`,
+  `useInfiniteQueryParam: 'cursor'`).
+- 목록의 끝은 `src/shared/ui/intersection-observer`의 `Observer`로 알아챕니다. 다음 쪽이 없거나 읽는 중이면 부르지
+  않습니다.
+
+#### 파일 위치
+
+- 한 화면에서만 쓰는 부품은 `src/views/<화면>/ui`에 둡니다. 두 화면 이상이 쓰면 아래층으로 내립니다. 위층과 같은 층의
+  다른 폴더는 가져올 수 없습니다.
+- 목업의 `lib/store`, `data`, `hooks/use-all-*`는 옮기지 않습니다. 서버 데이터로 바뀝니다.
