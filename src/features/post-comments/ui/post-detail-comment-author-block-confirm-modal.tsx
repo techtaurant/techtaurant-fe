@@ -1,5 +1,7 @@
 'use client';
 
+import { UserX } from 'lucide-react';
+
 import { useCommentAuthorBlock } from '@/features/post-comments/model/use-comment-author-block';
 import { ConfirmModal } from '@/shared/ui/modal';
 import { toast } from '@/shared/ui/toast';
@@ -32,7 +34,7 @@ export function PostDetailCommentAuthorBlockConfirmModal({
         toast.error(`${authorName}님을 차단하지 못했어요`);
       },
       onSuccess: () => {
-        toast.blocked(`${authorName}님을 차단했어요`);
+        toast(`${authorName}님을 차단했어요`, { icon: <UserX aria-hidden className="size-4" /> });
         onClose();
       },
     });

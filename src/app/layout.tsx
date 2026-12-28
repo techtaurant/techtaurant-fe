@@ -11,7 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { GoogleAnalytics } from '@/shared/ui/analytics';
 import { ModalProvider } from '@/shared/ui/modal';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
-import { ToastsRoot } from '@/shared/ui/toast';
+import { Toaster } from '@/shared/ui/toast';
 
 // 공개 페이지는 robots를 따로 지정하지 않고 이 값을 상속한다. 상용이 아닌 환경은 검색에서 제외한다.
 export const metadata: Metadata = {
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: Props) {
           <ReactQueryProvider>
             <ModalProvider>
               {children}
-              <ToastsRoot />
+              <Toaster />
             </ModalProvider>
           </ReactQueryProvider>
         </ThemeProvider>
