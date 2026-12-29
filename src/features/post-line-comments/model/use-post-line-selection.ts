@@ -35,6 +35,7 @@ export const usePostLineSelection = ({ bodyRef, content, lines }: Params) => {
     if (!selectedLine) return;
 
     selectedLine.dataset.selected = '';
+    if (shouldMoveToLineRef.current) openFoldsAround(selectedLine);
     const stopCentering = shouldMoveToLineRef.current ? centerUntilReaderMoves(selectedLine, body) : undefined;
     shouldMoveToLineRef.current = false;
 
@@ -49,6 +50,16 @@ const listenToReaderMove = (onReaderMove: () => void) => {
   READER_MOVE_EVENTS.forEach((event) => window.addEventListener(event, onReaderMove, { passive: true }));
 
   return () => READER_MOVE_EVENTS.forEach((event) => window.removeEventListener(event, onReaderMove));
+};
+
+// 닫힌 접기 안의 줄은 자리가 없어 옮길 수 없으므로, 겹친 접기까지 펼친다.
+const openFoldsAround = (line: HTMLElement) => {
+  let fold = line.closest('details');
+
+  while (fold) {
+    fold.open = true;
+    fold = fold.parentElement?.closest('details') ?? null;
+  }
 };
 
 // 줄 위의 이미지나 다이어그램이 늦게 그려지면 줄이 밀려나므로 본문의 높이가 바뀔 때 다시 맞춘다.
