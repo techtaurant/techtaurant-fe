@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { createMessage } from '@/entities/message/testing/create-message';
 import { MessageCard } from '@/entities/message/ui/message-card';
@@ -23,6 +23,32 @@ const HANA_MENTION = { userId: HANA.id, handle: 'hana.dev' };
 const MCP_ROOM = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c81', name: 'MCP' };
 const POSTGRESQL_ROOM = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c82', name: 'PostgreSQL' };
 
+const DBMIN = {
+  id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c71',
+  name: '김디비',
+  handle: 'dbmin',
+  profileImageUrl: null,
+};
+const POST = {
+  id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c91',
+  title: 'PostgreSQL 18의 비동기 I/O',
+  subtitle: '하루 동안 지켜본 기록',
+  contentPreview: '비동기 I/O를 켜면 읽기가 빨라진다.',
+  thumbnailUrl: null,
+  organization: null,
+  coauthors: [],
+  categoryPath: null,
+  readingMinutes: 3,
+};
+
+const SUMIN = {
+  id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c73',
+  name: '수민',
+  handle: 'sumin',
+  profileImageUrl: null,
+};
+
+const getPostCard = () => screen.getByRole('link', { name: `블로그 글 ${POST.title}` }).parentElement as HTMLElement;
 const getRows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-slot="message"]')];
 
 describe('MessageCard', () => {
@@ -292,5 +318,68 @@ describe('MessageCard', () => {
     expect(within(rowBelow).getByRole('link', { name: '민수' })).toBeInTheDocument();
     expect(within(rowBelow).getByText('그 아래 답글')).toBeInTheDocument();
     expect(within(rowBelow).getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('글을 올린 메시지는 본문 앞에 조직과 공동 저자를, 본문 뒤에 그 글로 가는 카드를 보인다', () => {
+    const organization = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4ca1', name: '운영 DB 길드' };
+    const post = { ...POST, organization, coauthors: [DBMIN] };
+    const { container } = render(
+      <MessageCard message={createMessage({ kind: 'POST', author: HANA, content: '읽어 보세요', post })} />,
+    );
+
+    expect(getRows(container)[0]).toHaveTextContent(
+      /운영 DB 길드에 블로그 글을 올렸어요 · 김디비 님과 함께 썼어요.*읽어 보세요.*운영 DB 길드.*PostgreSQL 18의 비동기 I\/O.*하루 동안 지켜본 기록/,
+    );
+    expect(within(getPostCard()).getByRole('link')).toHaveAttribute('href', `/posts/${POST.id}`);
+  });
+
+  it.each([
+    { coauthors: [], label: '블로그 글을 올렸어요' },
+    { coauthors: [DBMIN], label: '블로그 글을 올렸어요 · 김디비 님과 함께 썼어요' },
+    { coauthors: [DBMIN, MINSU, SUMIN], label: '블로그 글을 올렸어요 · 김디비, 민수, 수민 님과 함께 썼어요' },
+  ])('개인 글은 "$label"로 알리고 카드의 주인은 글쓴이다', ({ coauthors, label }) => {
+    render(<MessageCard message={createMessage({ kind: 'POST', author: HANA, post: { ...POST, coauthors } })} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(within(getPostCard()).getByText('하나')).toBeInTheDocument();
+  });
+
+  it('글의 대표 이미지가 없으면 주인의 첫 글자를 보이고, 부제가 없으면 그 줄을 남기지 않는다', () => {
+    const { container } = render(
+      <MessageCard message={createMessage({ kind: 'POST', author: HANA, post: { ...POST, subtitle: null } })} />,
+    );
+
+    expect(getPostCard().textContent).toBe('하하나PostgreSQL 18의 비동기 I/O');
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+  });
+
+  it('글의 대표 이미지를 받지 못하면 주인의 첫 글자로 바꾸고, 주소를 새로 받으면 다시 보인다', () => {
+    const createPostMessage = (thumbnailUrl: string) =>
+      createMessage({ kind: 'POST', author: HANA, post: { ...POST, thumbnailUrl } });
+    const { container, rerender } = render(
+      <MessageCard message={createPostMessage('https://example.com/expired.png')} />,
+    );
+
+    expect(within(getPostCard()).queryByText('하')).not.toBeInTheDocument();
+    const thumbnail = container.querySelector('img');
+    expect(thumbnail?.src).toContain(encodeURIComponent('https://example.com/expired.png'));
+
+    fireEvent.error(thumbnail as HTMLImageElement);
+
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    expect(within(getPostCard()).getByText('하')).toBeInTheDocument();
+
+    rerender(<MessageCard message={createPostMessage('https://example.com/renewed.png')} />);
+
+    expect(container.querySelector('img')?.src).toContain(encodeURIComponent('https://example.com/renewed.png'));
+  });
+
+  it('링크 공유와 줄 댓글도 무엇을 한 메시지인지 알리고, 줄 댓글에는 글 카드가 없다', () => {
+    const { rerender } = render(<MessageCard message={createMessage({ kind: 'LINK' })} />);
+    expect(screen.getByText('링크를 공유했어요')).toBeInTheDocument();
+
+    rerender(<MessageCard message={createMessage({ kind: 'LINE', post: POST })} />);
+    expect(screen.getByText('글의 한 줄에 댓글을 남겼어요')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: `블로그 글 ${POST.title}` })).not.toBeInTheDocument();
   });
 });

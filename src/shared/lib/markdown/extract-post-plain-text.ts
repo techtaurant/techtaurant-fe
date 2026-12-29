@@ -37,6 +37,12 @@ const BLOCK_BOUNDARY_TAGS = new Set([
 const BOUNDARY_SPACE = ' ';
 const NO_ATTACHMENT_PRESIGNED_URLS: PostDetailAttachmentPresignedUrlResponse[] = [];
 
+// sanitize-html은 글자의 <, >, &를 HTML로 바꿔 준다. &를 먼저 되돌리면 글에 쓴 "&lt;"까지 "<"가 되므로 마지막에 되돌린다.
+const restoreEscapedCharacters = (escapedText: string) => {
+  return escapedText.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+};
+
+// 돌려주는 값은 글자다. <와 >가 그대로 있으므로 HTML로 넣지 않는다.
 export const extractPostPlainText = (markdownSource: string) => {
   const { html } = renderPostMarkdown(markdownSource, NO_ATTACHMENT_PRESIGNED_URLS);
   let hasPendingBoundary = false;
@@ -58,5 +64,5 @@ export const extractPostPlainText = (markdownSource: string) => {
     },
   });
 
-  return plainText.replace(/\s+/g, ' ').trim();
+  return restoreEscapedCharacters(plainText).replace(/\s+/g, ' ').trim();
 };
