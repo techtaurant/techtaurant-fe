@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Ban } from 'lucide-react';
 
 import { getCommentsQueryKey } from '@/entities/comment';
+import { refreshCachedMessages } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { useDeleteMyBannedUser, useGetMyBannedUsers } from '@/entities/user';
 import { BannedUserItem } from '@/features/setting/ui/banned-user-item';
@@ -35,6 +36,7 @@ export function BannedUsersContent() {
     }
 
     await Promise.all([
+      refreshCachedMessages(queryClient),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
     ]);

@@ -4,6 +4,7 @@ export {
   useGetMessageReplies,
 } from '@/entities/message/api/use-get-message-replies';
 export { patchCachedMessage } from '@/entities/message/lib/patch-cached-message';
+export { refreshCachedMessages } from '@/entities/message/lib/refresh-cached-messages';
 export type { MessageReplyTarget } from '@/entities/message/model/message';
 export { MessageAuthorAvatar } from '@/entities/message/ui/message-author-avatar';
 export { MessageCard } from '@/entities/message/ui/message-card';
