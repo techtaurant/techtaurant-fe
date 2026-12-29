@@ -55,13 +55,6 @@ export const designSystemConfigs = [
   },
   // 아래는 같은 파일 안에서 페이지 틀이 아닌 안쪽 요소가 쓰는 값이다. 적지 않은 값은 그대로 오류다.
   {
-    files: ['src/views/post-detail/ui/post-detail-view.tsx'],
-    rules: {
-      // 글과 불러오는 중 뼈대에서 머리와 본문 사이
-      'design-system/page-layout': ['error', { allow: ['pt-8'] }],
-    },
-  },
-  {
     files: [
       'src/widgets/owner-page/ui/owner-header.tsx',
       'src/views/organization-detail/ui/organization-detail-skeleton.tsx',

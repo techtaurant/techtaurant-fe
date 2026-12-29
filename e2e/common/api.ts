@@ -25,7 +25,7 @@ function assertLocalApiUrl(apiUrl: string): void {
 // 브라우저의 쿠키로 BE를 부르고 응답의 data를 돌려준다.
 export async function requestApi<Data>(
   context: BrowserContext,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   apiPath: string,
   body?: object,
 ): Promise<Data> {
@@ -35,6 +35,9 @@ export async function requestApi<Data>(
   if (!response.ok()) {
     throw new Error(`${method} ${apiPath} 응답 상태 ${response.status()}: ${await response.text()}`);
   }
+
+  // 지운 응답(204)에는 본문이 없다.
+  if (method === 'DELETE') return undefined as Data;
 
   const { data } = await response.json();
   return data;
