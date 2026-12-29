@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { requestApi } from './common/api';
 import { waitForAppReady } from './common/app-ready';
 import { followUser } from './common/follow';
 import { getMyUserId, loginAsMember } from './common/member';
+import { publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
 
 // 다크 테마의 패널 색: 사이드바 #121212, 본문 패널 #181818
@@ -183,5 +185,68 @@ test.describe('앱 셸 낮은 창 1024×300px', () => {
     await writeLink.click();
 
     await expect(page).toHaveURL('/write');
+  });
+});
+
+test.describe('앱 셸 모바일 390px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('하단 탭으로 화면을 옮긴다', async ({ context, page }) => {
+    const myName = createUniqueName('김디비');
+    await loginAsMember(context, myName);
+    const myUserId = await getMyUserId(context);
+    await page.goto('/');
+
+    await tabBar(page).getByRole('link', { name: '프로필' }).click();
+
+    await expect(page).toHaveURL(`/users/${myUserId}`);
+    await expect(page.getByRole('heading', { level: 1, name: myName })).toBeVisible();
+    await expect(tabBar(page).getByRole('link', { name: '프로필' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('Tab 키로 하단 탭 5개에 닿고 포커스 링이 보인다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    await page.goto('/search');
+    await waitForAppReady(page);
+    await expect(tabBar(page).getByRole('link')).toHaveCount(5);
+
+    await expectTabReachesWithFocusRing(page, await tabBar(page).getByRole('link').all(), 15);
+  });
+
+  test('360px와 390px에서 어느 화면도 가로로 넘치지 않는다', async ({ browser, context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const myUserId = await getMyUserId(context);
+    const title = createUniqueName('화면보다 긴 주소와 코드가 있는 글');
+    const longUrl = `https://example.com/${'very-long-path-'.repeat(10)}`;
+    const content = `${longUrl}\n\n\`\`\`\n${'const wide = 1; '.repeat(20)}\n\`\`\`\n\n| ${'긴 표의 제목 | '.repeat(8)}\n|${'---|'.repeat(8)}`;
+    const postId = await publishPost(context, { title, content, tags: [createUniqueName('e2e')] });
+    const draftTitle = createUniqueName('임시 저장한 글');
+    await requestApi(context, 'POST', '/api/posts', { status: 'DRAFT', title: draftTitle, content: longUrl });
+    const followerName = createUniqueName('박자바');
+    const followerContext = await browser.newContext();
+    await loginAsMember(followerContext, followerName);
+    await followUser(followerContext, myUserId);
+    await followerContext.close();
+
+    // 화면마다 늦게 오는 내용이 보인 뒤에 폭을 잰다.
+    const screens = [
+      { path: '/posts', loadedText: title },
+      { path: `/posts/${postId}`, loadedText: longUrl },
+      { path: `/users/${myUserId}`, loadedText: title },
+      { path: `/search?query=${encodeURIComponent(title)}`, loadedText: title },
+      { path: '/write/drafts', loadedText: draftTitle },
+      { path: '/activity', loadedText: followerName },
+    ];
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const { path, loadedText } of screens) {
+        await page.goto(path);
+        await waitForAppReady(page);
+        await expect(page.getByText(loadedText).first()).toBeVisible();
+
+        const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect.soft(documentWidth, `${width}px의 ${path}`).toBeLessThanOrEqual(width);
+      }
+    }
   });
 });
