@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 
 import { useGetPostDetail } from '@/entities/post-detail';
@@ -5,7 +6,7 @@ import type { PostDetailResponse } from '@/shared/api/generated';
 import { PostDetailView } from '@/views/post-detail/ui/post-detail-view';
 
 jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
-jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn() }));
+jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn(), useGetPostLines: () => ({}) }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({ PostDetailActionBar: () => null }));
 jest.mock('@/views/post-detail/model/use-record-post-view-once', () => ({ useRecordPostViewOnce: jest.fn() }));
@@ -48,7 +49,11 @@ const createPostWithBodyImage = (overrides: Partial<PostDetailResponse> = {}): P
 
 const renderPostCover = (post: PostDetailResponse) => {
   jest.mocked(useGetPostDetail).mockReturnValue({ data: post } as ReturnType<typeof useGetPostDetail>);
-  render(<PostDetailView postId={post.id} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PostDetailView postId={post.id} />
+    </QueryClientProvider>,
+  );
 
   return screen.getByTestId('post-cover');
 };

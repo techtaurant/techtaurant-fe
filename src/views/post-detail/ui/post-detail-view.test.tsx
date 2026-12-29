@@ -10,7 +10,7 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn() }));
+jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn(), useGetPostLines: () => ({}) }));
 jest.mock('@/entities/user', () => ({
   startGoogleLogin: jest.fn(),
   useEnsureLoggedIn: () => () => false,

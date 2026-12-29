@@ -12,6 +12,16 @@ type NewPost = {
   createdAt?: string;
 };
 
+type PostLine = {
+  id: string;
+  lineNumber: number;
+};
+
+export async function getPostLines(context: BrowserContext, postId: string): Promise<PostLine[]> {
+  const { lines } = await requestApi<{ lines: PostLine[] }>(context, 'GET', `/open-api/posts/${postId}/lines`);
+  return lines;
+}
+
 export async function publishPost(context: BrowserContext, post: NewPost): Promise<string> {
   const publishedPost = await requestApi<{ id: string }>(context, 'POST', '/api/posts', {
     status: 'PUBLISHED',
