@@ -47,6 +47,18 @@ const getSearchBox = () => screen.getByRole('searchbox', { name: '이름이나 �
 const typeKeyword = (keyword: string) => fireEvent.change(getSearchBox(), { target: { value: keyword } });
 const advanceTime = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(milliseconds));
 
+const signalListEndTwice = (enterViewport: () => void) =>
+  act(async () => {
+    enterViewport();
+    enterViewport();
+  });
+
+// 브라우저는 지켜보기를 그만둔 뒤에도 그 전에 잡은 신호를 늦게 보낼 수 있다.
+const keepLateSignals = () => {
+  jest.spyOn(window.IntersectionObserver.prototype, 'unobserve').mockImplementation(() => {});
+  jest.spyOn(window.IntersectionObserver.prototype, 'disconnect').mockImplementation(() => {});
+};
+
 const getRoomPaths = () =>
   within(screen.getByRole('navigation', { name: '모든 방' }))
     .getAllByRole('link')
@@ -61,6 +73,7 @@ describe('방 목록 화면', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.useRealTimers();
     global.fetch = originalFetch;
   });
@@ -118,10 +131,7 @@ describe('방 목록 화면', () => {
     const { enterViewport } = renderRoomList();
     await advanceTime(0);
 
-    await act(async () => {
-      enterViewport();
-      enterViewport();
-    });
+    await signalListEndTwice(enterViewport);
     await advanceTime(0);
     expect(getRequestedParams('cursor')).toEqual([null, 'cursor-2']);
     expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
@@ -214,5 +224,41 @@ describe('방 목록 화면', () => {
     await advanceTime(300);
     expect(getRequestedParams('keyword')).toEqual([null, '없는방', '코틀린']);
     expect(screen.queryByText(/맞는 방이 없어요/)).not.toBeInTheDocument();
+  });
+
+  it('검색어를 바꿔 앞 목록이 흐리게 남은 동안 목록의 끝에 닿아도, 옛 검색어의 다음 쪽이나 새 검색어의 첫 쪽을 더 부르지 않는다', async () => {
+    fetchMock.mockResolvedValueOnce(respondWithRooms(ALL_ROOMS, 'cursor-2'));
+    const { enterViewport, reachListEnd } = renderRoomList();
+    await advanceTime(0);
+    keepLateSignals();
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    typeKeyword('kot');
+    await advanceTime(300);
+    expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
+
+    await reachListEnd();
+    await signalListEndTwice(enterViewport);
+    expect(getRequestedParams('keyword')).toEqual([null, 'kot']);
+    expect(getRequestedParams('cursor')).toEqual([null, null]);
+  });
+
+  it('전에 찾은 검색어로 돌아가 다시 읽는 동안 앞 목록의 끝 신호가 늦게 와도, 읽던 첫 쪽을 취소하지 않는다', async () => {
+    fetchMock.mockResolvedValue(respondWithRooms(ALL_ROOMS, 'cursor-2'));
+    const { enterViewport } = renderRoomList();
+    await advanceTime(0);
+    fetchMock.mockResolvedValueOnce(respondWithRooms([KOTLIN]));
+    typeKeyword('kot');
+    await advanceTime(300);
+    typeKeyword('');
+    await advanceTime(0);
+
+    keepLateSignals();
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    typeKeyword('kot');
+    await advanceTime(300);
+    await signalListEndTwice(enterViewport);
+    expect(getRequestedParams('keyword')).toEqual([null, 'kot', null, 'kot']);
+    expect(getRequestedParams('cursor')).toEqual([null, null, null, null]);
+    expect(fetchMock.mock.lastCall?.[1]?.signal?.aborted).toBe(false);
   });
 });
