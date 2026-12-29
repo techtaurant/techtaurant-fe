@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { getCommentsQueryKey } from '@/entities/comment';
+import { refreshCachedMessages } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getMyBannedUsersQueryKey, getUserFollowingsQueryKey, useBanUser, useGetMe } from '@/entities/user';
 
@@ -18,7 +19,9 @@ export const useCommentAuthorBlock = () => {
   const currentUserId = me?.id;
   const banUserMutation = useBanUser();
 
-  const invalidateCommentAuthorBlockQueries = async () => {
+  const invalidateCommentAuthorBlockQueries = async (blockedUserId: string) => {
+    // 메시지가 많으면 다시 읽기가 오래 걸린다. 차단 알림과 창 닫기가 이를 기다리지 않게 한다.
+    void refreshCachedMessages(queryClient, blockedUserId);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getMyBannedUsersQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
@@ -37,7 +40,7 @@ export const useCommentAuthorBlock = () => {
           onError?.();
         },
         onSuccess: async () => {
-          await invalidateCommentAuthorBlockQueries();
+          await invalidateCommentAuthorBlockQueries(targetUserId);
           onSuccess?.();
         },
       },
