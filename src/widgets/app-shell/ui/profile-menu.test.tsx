@@ -10,10 +10,17 @@ import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { Toaster } from '@/shared/ui/toast';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
 
-const me: UserResponse = { id: 'my-id', name: '압록희', email: 'me@example.com', profileImageUrl: '' };
+const me: UserResponse = {
+  id: 'my-id',
+  name: '압록희',
+  handle: 'amnokhee',
+  email: 'me@example.com',
+  profileImageUrl: '',
+};
 const bannedUser: UserBanListItemResponse = {
   userId: 'banned-id',
   name: '차단된 두리',
+  handle: 'duri',
   bannedAt: '2026-12-25T01:52:00Z',
 };
 
