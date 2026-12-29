@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { IS_SERVER } from '@/shared/config';
 
@@ -40,15 +40,16 @@ export const useIntersectionObserver = ({ onEnter, onLeave, threshold = 0.2 }: P
     };
   }, [threshold]);
 
-  const observe = (element: Element | undefined) => {
+  // 다시 그릴 때마다 함수가 바뀌면 지켜보기를 새로 시작하고, 요소가 보이는 동안 들어왔다는 알림이 되풀이된다.
+  const observe = useCallback((element: Element | undefined) => {
     if (!element) return;
     observerRef.current?.observe(element);
-  };
+  }, []);
 
-  const unobserve = (element: Element | undefined) => {
+  const unobserve = useCallback((element: Element | undefined) => {
     if (!element) return;
     observerRef.current?.unobserve(element);
-  };
+  }, []);
 
   return { observe, unobserve };
 };

@@ -4,12 +4,11 @@ import { Search, X } from 'lucide-react';
 import { type SyntheticEvent, useId, useRef } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/shared/ui/input-group';
+import { MAX_KEYWORD_LENGTH } from '@/views/search/config/constants';
 
 const INPUT_LABEL = '검색어';
 const INPUT_PLACEHOLDER = '글 검색';
 const CLEAR_BUTTON_LABEL = '검색어 지우기';
-// BE가 받는 검색어의 최대 길이다.
-const MAX_KEYWORD_LENGTH = 100;
 
 type Props = {
   inputValue: string;
