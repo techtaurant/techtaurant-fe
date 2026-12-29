@@ -14,6 +14,8 @@ const USER_PROFILE: UserProfileExample = {
   bio: null,
   profileImageUrl: null,
   followerCount: 0,
+  personalPostCount: 0,
+  organizationPostCount: 0,
   isOwnUser: false,
   isFollowing: false,
   isBanned: false,
