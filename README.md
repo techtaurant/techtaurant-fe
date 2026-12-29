@@ -151,6 +151,7 @@ Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트
 | `deletePost(context, postId)`                       | 내가 쓴 글을 지웁니다                                                 |
 | `createOrganization(context, { name, … })`          | 조직을 만들고 id를 돌려줍니다. 만든 회원이 관리자가 됩니다            |
 | `getPostLines(context, postId)`                     | 글 원문의 줄마다 서버가 붙인 id와 줄 번호를 돌려줍니다                |
+| `followUser(context, userId)`                       | 그 사람을 팔로우합니다. 그 사람에게 안 읽은 알림이 생깁니다           |
 | `waitForAppReady(page)`                             | 로그인 확인이 끝나 로그인 버튼이나 내 메뉴가 보일 때까지 기다립니다   |
 
 - 함수는 `e2e/common`에 있습니다. 새 준비 함수는 그 API를 처음 쓰는 화면의 PR이 `e2e/common/<대상>.ts`에 만들고,

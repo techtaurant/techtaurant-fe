@@ -22,16 +22,21 @@ import {
   useSidebar,
 } from '@/shared/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import { type ShellNavItem, SIDEBAR_NAV_ITEMS } from '@/widgets/app-shell/config/navigation';
+import { type ShellNavItem, SIDEBAR_NAV_ITEMS, type UnreadKind } from '@/widgets/app-shell/config/navigation';
 import { isNavPathActive } from '@/widgets/app-shell/lib/is-nav-path-active';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
+import { UnreadDescription, UnreadDot } from '@/widgets/app-shell/ui/unread-dot';
 
 const SIDEBAR_ID = 'primary-sidebar';
 
 // 아이콘 레일로 접히면 이름은 화면에서 감추고 화면 낭독기와 툴팁으로만 남긴다.
 const LABEL_IN_RAIL_CLASS = 'group-data-[collapsible=icon]:sr-only';
 
-export function AppSidebar() {
+type Props = {
+  unreadKinds: Record<UnreadKind, boolean>;
+};
+
+export function AppSidebar({ unreadKinds }: Props) {
   const pathname = usePathname();
   const { open } = useSidebar();
   const { data: me, isFetched } = useGetMe();
@@ -55,6 +60,7 @@ export function AppSidebar() {
                     key={navItem.href}
                     navItem={navItem}
                     isActive={isNavPathActive(navItem.href, pathname)}
+                    isUnread={!!navItem.unreadKind && unreadKinds[navItem.unreadKind]}
                   />
                 ))}
               </SidebarMenu>
@@ -128,9 +134,10 @@ function LogoThatTurnsIntoExpandIcon() {
 type NavMenuItemProps = {
   navItem: ShellNavItem;
   isActive: boolean;
+  isUnread: boolean;
 };
 
-function NavMenuItem({ navItem: { label, href, icon: Icon }, isActive }: NavMenuItemProps) {
+function NavMenuItem({ navItem: { label, href, icon: Icon, unreadKind }, isActive, isUnread }: NavMenuItemProps) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -139,9 +146,13 @@ function NavMenuItem({ navItem: { label, href, icon: Icon }, isActive }: NavMenu
         tooltip={label}
         render={<Link href={href} aria-current={isActive ? 'page' : undefined} />}
       >
-        <Icon aria-hidden />
+        <span className="relative flex size-5 shrink-0 items-center justify-center">
+          <Icon aria-hidden className="size-5" />
+          {isUnread && unreadKind && <UnreadDot unreadKind={unreadKind} />}
+        </span>
         <span className="max-w-45 min-w-0 overflow-hidden whitespace-nowrap transition-(--transition-sidebar-label) duration-(--duration-sidebar-label) ease-linear group-data-[state=collapsed]:max-w-0 group-data-[state=collapsed]:opacity-0 group-data-[state=expanded]:delay-80 motion-reduce:transition-none motion-reduce:delay-0">
           {label}
+          {isUnread && unreadKind && <UnreadDescription unreadKind={unreadKind} />}
         </span>
       </SidebarMenuButton>
     </SidebarMenuItem>
