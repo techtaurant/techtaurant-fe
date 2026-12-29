@@ -180,7 +180,7 @@ function Sidebar({
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          'ease-sidebar fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-(--transition-sidebar-dock) duration-(--duration-sidebar-width) group-data-[state=collapsed]:delay-120 data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) motion-reduce:transition-none motion-reduce:delay-0 md:flex',
+          'ease-sidebar data-[side=left]:ml-safe-area fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-(--transition-sidebar-dock) duration-(--duration-sidebar-width) group-data-[state=collapsed]:delay-120 data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) motion-reduce:transition-none motion-reduce:delay-0 md:flex',
           variant === 'floating' || variant === 'inset'
             ? 'group-data-[collapsible=icon]:sidebar-floating-icon-width p-2'
             : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l',

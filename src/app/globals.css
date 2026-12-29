@@ -239,6 +239,11 @@
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
+/* 화면 왼쪽에 고정한 요소는 바깥 요소의 여백을 따르지 않으므로 스스로 노치 자리만큼 비켜선다. */
+@utility ml-safe-area {
+  margin-left: env(safe-area-inset-left);
+}
+
 @utility pb-above-tab-bar {
   padding-bottom: calc(var(--spacing-tab-bar) + env(safe-area-inset-bottom));
 }
@@ -261,7 +266,7 @@
 
 :root {
   /* 화면 위에 붙은 머리의 높이. 이 높이에 맞추는 화면은 모두 이 변수를 쓴다. */
-  --app-header-height: 4rem;
+  --app-header-height: 3.5rem;
   --background: #f3f3f3;
   --foreground: #121212;
   --card: #ffffff;
@@ -306,7 +311,7 @@
 }
 
 /*
- * 768px부터는 헤더 대신 사이드바를 쓴다. 셸 밖의 화면(글쓰기)은 토스트의 자리가 바뀌지 않도록 4rem을 그대로 둔다.
+ * 768px부터는 앱바 대신 사이드바를 쓴다. 셸 밖의 화면(글쓰기)은 토스트가 화면 위에 바짝 붙지 않도록 3.5rem을 그대로 둔다.
  * calc()에서 길이로 셈하도록 0에도 단위를 붙인다.
  */
 @media (width >= 48rem) {

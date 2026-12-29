@@ -1,11 +1,13 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 
 import { useGetMyNotifications } from '@/entities/notification';
 import { RealtimeConnection } from '@/features/realtime';
 import { FakeEventSource } from '@/shared/api/fake-event-source';
 import type { NotificationUnreadCountResponse } from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
-import { Header } from '@/widgets/app-shell/ui/header';
+import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
+import { TooltipProvider } from '@/shared/ui/tooltip';
+import { AppShell } from '@/widgets/app-shell/ui/app-shell';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -61,26 +63,31 @@ const receiveUnreadCount = (unreadCount: number) => {
   return receive('notification-unread-count-changed', data);
 };
 
-const getBadgeText = () => screen.getByLabelText('알림').textContent;
+const hasActivityDot = () =>
+  within(screen.getByRole('navigation', { name: '하단 메뉴' })).queryByTestId('unread-dot-activity') !== null;
 
 const openPageWithNotificationList = async () => {
   render(
     <>
       <RealtimeConnection />
-      <Header />
-      <OpenNotificationList />
+      <TooltipProvider>
+        <AppShell>
+          <OpenNotificationList />
+        </AppShell>
+      </TooltipProvider>
     </>,
     { wrapper: ReactQueryProvider },
   );
   await settle();
-  expect(getBadgeText()).toBe('');
+  expect(hasActivityDot()).toBe(false);
   expect(screen.queryByText(NEW_NOTIFICATION)).not.toBeInTheDocument();
 };
 
-describe('화면을 그대로 둔 사람의 알림 배지', () => {
+describe('화면을 그대로 둔 사람의 활동 점', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    stubViewportWidth(390);
     jest.useFakeTimers();
     FakeEventSource.install();
     serverUnreadCount = 0;
@@ -95,41 +102,41 @@ describe('화면을 그대로 둔 사람의 알림 배지', () => {
     jest.useRealTimers();
   });
 
-  it('안 읽은 수를 받으면 배지에 그 수가 보이고 열려 있는 목록이 바뀌며, 0을 받으면 배지가 사라진다', async () => {
+  it('안 읽은 수를 받으면 활동에 점이 생기고 열려 있는 목록이 바뀌며, 0을 받으면 점이 사라진다', async () => {
     await openPageWithNotificationList();
 
     serverNotifications = [NEW_NOTIFICATION];
     await receiveUnreadCount(3);
-    expect(getBadgeText()).toBe('3');
+    expect(hasActivityDot()).toBe(true);
     expect(screen.getByText(NEW_NOTIFICATION)).toBeInTheDocument();
 
     serverNotifications = [];
     await receiveUnreadCount(0);
-    expect(getBadgeText()).toBe('');
+    expect(hasActivityDot()).toBe(false);
     expect(screen.queryByText(NEW_NOTIFICATION)).not.toBeInTheDocument();
   });
 
-  it('연결되면 끊긴 동안 바뀐 안 읽은 수와 열려 있는 목록을 다시 읽고, 늦게 온 옛 수로 새 수를 덮지 않는다', async () => {
+  it('연결되면 끊긴 동안 바뀐 안 읽은 수와 열려 있는 목록을 다시 읽고, 늦게 온 옛 수로 사라진 점을 되살리지 않는다', async () => {
     await openPageWithNotificationList();
 
     serverUnreadCount = 2;
     serverNotifications = [NEW_NOTIFICATION];
     await receive('connected', {});
-    expect(getBadgeText()).toBe('2');
+    expect(hasActivityDot()).toBe(true);
     expect(screen.getByText(NEW_NOTIFICATION)).toBeInTheDocument();
 
     let finishSlowResponse = () => {};
     unreadCountDelay = new Promise((resolve) => (finishSlowResponse = resolve));
     await receive('connected', {});
     unreadCountDelay = undefined;
-    serverUnreadCount = 5;
-    await receiveUnreadCount(5);
+    serverUnreadCount = 0;
+    await receiveUnreadCount(0);
     finishSlowResponse();
     await settle();
-    expect(getBadgeText()).toBe('5');
+    expect(hasActivityDot()).toBe(false);
   });
 
-  it('첫 조회가 끝나기 전에 새 수를 받아도 늦게 온 옛 수가 아니라 새 수가 보인다', async () => {
+  it('첫 조회가 끝나기 전에 새 수를 받아도 늦게 온 옛 수(0)로 점을 지우지 않는다', async () => {
     let finishSlowResponse = () => {};
     unreadCountDelay = new Promise((resolve) => (finishSlowResponse = resolve));
     await openPageWithNotificationList();
@@ -140,6 +147,6 @@ describe('화면을 그대로 둔 사람의 알림 배지', () => {
     finishSlowResponse();
     await settle();
 
-    expect(getBadgeText()).toBe('3');
+    expect(hasActivityDot()).toBe(true);
   });
 });

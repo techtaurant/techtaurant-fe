@@ -10,6 +10,7 @@ import { createUniqueName } from './common/unique-name';
 // 다크 테마의 패널 색: 사이드바 #121212, 본문 패널 #181818
 const DARK_SIDEBAR = 'rgb(18, 18, 18)';
 const DARK_CARD = 'rgb(24, 24, 24)';
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
 function sidebarPanel(page: Page) {
   return page.locator('[data-slot="sidebar-inner"]');
@@ -188,8 +189,49 @@ test.describe('앱 셸 낮은 창 1024×300px', () => {
   });
 });
 
+test.describe('앱 셸 가로로 눕힌 휴대폰 844×390px', () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test('양옆에 노치 자리가 47px씩 있어도 레일과 본문이 가리지 않는다', { tag: '@no-api' }, async ({ page }) => {
+    const devTools = await page.context().newCDPSession(page);
+    await devTools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47 } });
+    await page.goto('/search');
+
+    // viewport-fit=cover가 없으면 아이폰은 노치 자리의 크기를 알려 주지 않는다.
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+      'content',
+      /width=device-width.*viewport-fit=cover/,
+    );
+    // 레일은 화면이 열린 뒤에 접힌다. 다 접힌 뒤에 위치를 잰다.
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+    const railBox = await sidebarRail(page).boundingBox();
+    const mainBox = await mainPanel(page).boundingBox();
+    expect(railBox?.x).toBe(47);
+    expect(mainBox?.x).toBe(47 + 72);
+    // 본문 패널은 오른쪽에 8px 여백이 있다.
+    expect((mainBox?.x ?? 0) + (mainBox?.width ?? 0)).toBe(844 - 47 - 8);
+  });
+});
+
 test.describe('앱 셸 모바일 390px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test('하단 탭 5개와 화면 제목이 있는 56px 앱바가 보이고 사이드바는 없다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    await page.goto('/activity');
+    await waitForAppReady(page);
+
+    await expect(sidebarPanel(page)).toHaveCount(0);
+    await expect(tabBar(page).getByRole('link')).toHaveText(['홈', '검색', '글쓰기', /^활동/, '프로필']);
+    const activityTab = tabBar(page).getByRole('link', { name: /^활동/ });
+    await expect(activityTab).toHaveAttribute('aria-current', 'page');
+    await expect(activityTab).toHaveCSS('font-weight', '700');
+
+    // 브라우저는 main 안에 있는 header를 banner로 읽지 않는다.
+    const appBar = page.getByRole('banner');
+    await expect(appBar).toHaveText('활동');
+    expect((await appBar.boundingBox())?.height).toBe(56);
+  });
 
   test('하단 탭으로 화면을 옮긴다', async ({ context, page }) => {
     const myName = createUniqueName('김디비');
@@ -202,6 +244,36 @@ test.describe('앱 셸 모바일 390px', () => {
     await expect(page).toHaveURL(`/users/${myUserId}`);
     await expect(page.getByRole('heading', { level: 1, name: myName })).toBeVisible();
     await expect(tabBar(page).getByRole('link', { name: '프로필' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('끝까지 스크롤해도 하단 탭이 본문 끝을 가리지 않고, 앱바는 표면색으로 채워진다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const title = createUniqueName('긴 글');
+    const content = Array.from({ length: 60 }, (_, index) => `${index + 1}번째 문단이에요.`).join('\n\n');
+    const postId = await publishPost(context, { title, content, tags: [createUniqueName('e2e')] });
+    await page.goto(`/posts/${postId}`);
+    await expect(page.getByText('60번째 문단이에요.')).toBeVisible();
+    await waitForAppReady(page);
+    const appBar = page.getByTestId('mobile-app-bar');
+    await expect(appBar).toHaveCSS('background-color', TRANSPARENT);
+
+    // 댓글이 늦게 와 본문이 길어질 수 있어, 바닥에 닿을 때까지 다시 내린다.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          return Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
+        }),
+      )
+      .toBe(true);
+
+    await expect(appBar).toHaveCSS('background-color', DARK_CARD);
+    const lastContentBottom = await page
+      .getByTestId('app-shell-content')
+      .evaluate((content) => content.lastElementChild?.getBoundingClientRect().bottom ?? 0);
+    const tabBarTop = (await tabBar(page).boundingBox())?.y ?? 0;
+    // 소수점 아래 배치 오차(0.3px 등)는 겹침으로 보지 않는다.
+    expect(Math.round(lastContentBottom)).toBeLessThanOrEqual(Math.round(tabBarTop));
   });
 
   test('Tab 키로 하단 탭 5개에 닿고 포커스 링이 보인다', async ({ context, page }) => {
