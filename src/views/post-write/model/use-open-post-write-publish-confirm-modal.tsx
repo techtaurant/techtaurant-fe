@@ -2,13 +2,13 @@
 
 import { overlay } from 'overlay-kit';
 
-import type { PostDraft } from '@/views/post-write/model/post-draft';
+import type { EditingPost } from '@/views/post-write/model/use-save-draft-action';
 import { PostWritePublishConfirmModal } from '@/views/post-write/ui/post-write-publish-confirm-modal';
 
 export const useOpenPostWritePublishConfirmModal = () => {
-  const openPostWritePublishConfirmModal = (draft: PostDraft) => {
+  const openPostWritePublishConfirmModal = (editingPost: EditingPost) => {
     return overlay.open(({ overlayId, isOpen, unmount }) => (
-      <PostWritePublishConfirmModal draft={draft} isOpen={isOpen} onClose={unmount} overlayId={overlayId} />
+      <PostWritePublishConfirmModal editingPost={editingPost} isOpen={isOpen} onClose={unmount} overlayId={overlayId} />
     ));
   };
 

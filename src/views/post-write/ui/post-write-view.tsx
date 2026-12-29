@@ -9,6 +9,7 @@ import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
 import { PostContent } from '@/shared/ui/post-content';
 import { usePostAttachmentPreviews } from '@/views/post-write/model/use-post-attachment-previews';
+import { usePostAttachmentUpload } from '@/views/post-write/model/use-post-attachment-upload';
 import { usePostImageUpload } from '@/views/post-write/model/use-post-image-upload';
 import { usePostWriteForm } from '@/views/post-write/model/use-post-write-form';
 import { PostWriteCategoryField } from '@/views/post-write/ui/post-write-category-field';
@@ -29,30 +30,34 @@ export function PostWriteView() {
   const {
     categoryPath,
     content,
+    editingPostRef,
     handleCategoryPathChange,
     handleContentChange,
     handleDraftSaveClick,
     handlePostEditClick,
     handlePublishClick,
     handleTagsChange,
-    handleThumbnailChange,
     handleTitleChange,
     isDraftSaving,
     isEditMode,
     isPostEditing,
+    isPublishing,
+    isSaveNeeded,
     lastSavedAt,
     openDraftList,
     tags,
     thumbnailAttachmentId,
     title,
+    updateDraft,
   } = usePostWriteForm({ categoryRef, contentRef, titleRef });
 
   const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({ content, thumbnailAttachmentId });
-  const { handleImageSelect, isUploading } = usePostImageUpload({
-    content,
-    contentRef,
-    onContentChange: handleContentChange,
-  });
+  const { handleImageSelect, isUploading } = usePostImageUpload({ contentRef, editingPostRef, updateDraft });
+  const { isUploading: isThumbnailUploading, uploadImage } = usePostAttachmentUpload({ editingPostRef, updateDraft });
+
+  const handleThumbnailSelect = (file: File) => {
+    uploadImage(file, (thumbnailAttachmentId) => ({ thumbnailAttachmentId }));
+  };
 
   const handleExitClick = () => {
     if (isEditMode) {
@@ -66,7 +71,11 @@ export function PostWriteView() {
   const { html } = renderPostMarkdown(content, attachmentPreviewUrls, highlightCode);
 
   return (
-    <div className={cn('grid h-dvh min-w-90 grid-cols-1 grid-rows-[minmax(0,1fr)_auto]', 'xl:grid-cols-2')}>
+    // 발행을 확인한 뒤에 고친 내용이 확인 없이 공개되거나 사라지지 않게, 이 글을 발행하는 동안 편집기 전체를 막는다.
+    <fieldset
+      className={cn('grid h-dvh min-w-90 grid-cols-1 grid-rows-[minmax(0,1fr)_auto]', 'xl:grid-cols-2')}
+      disabled={isPublishing}
+    >
       {/* xl 미만에서는 작성창과 미리보기가 한 스크롤 영역에 이어지고, xl 이상에서는 contents로 풀려 각각 독립 컬럼이 됩니다. */}
       <div className={cn('min-h-0 overflow-y-auto', 'xl:contents')}>
         <div
@@ -99,7 +108,11 @@ export function PostWriteView() {
             <PostWriteTagField onTagsChange={handleTagsChange} tags={tags} />
             <div className="flex flex-wrap items-center gap-3">
               <PostWriteImageButton isUploading={isUploading} onImageSelect={handleImageSelect} />
-              <PostWriteThumbnailField onThumbnailChange={handleThumbnailChange} thumbnailUrl={thumbnailUrl} />
+              <PostWriteThumbnailField
+                isUploading={isThumbnailUploading}
+                onImageSelect={handleThumbnailSelect}
+                thumbnailUrl={thumbnailUrl}
+              />
             </div>
           </div>
 
@@ -141,6 +154,7 @@ export function PostWriteView() {
         ) : (
           <PostWriteCreateActions
             isDraftSaving={isDraftSaving}
+            isSaveNeeded={isSaveNeeded}
             lastSavedAt={lastSavedAt}
             onDraftListOpenClick={openDraftList}
             onDraftSaveClick={handleDraftSaveClick}
@@ -149,6 +163,6 @@ export function PostWriteView() {
           />
         )}
       </div>
-    </div>
+    </fieldset>
   );
 }

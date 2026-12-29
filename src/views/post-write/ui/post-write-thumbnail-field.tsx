@@ -8,17 +8,15 @@ import { ATTACHMENT_ACCEPTED_MIME_TYPES } from '@/entities/attachment';
 import { PostThumbnail } from '@/entities/post-list';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/legacy-button';
-import { usePostAttachmentUpload } from '@/views/post-write/model/use-post-attachment-upload';
 
 type Props = {
-  onThumbnailChange: (thumbnailAttachmentId: string) => void;
+  isUploading: boolean;
+  onImageSelect: (file: File) => void;
   thumbnailUrl?: string;
 };
 
-export function PostWriteThumbnailField({ onThumbnailChange, thumbnailUrl }: Props) {
+export function PostWriteThumbnailField({ isUploading, onImageSelect, thumbnailUrl }: Props) {
   const inputId = useId();
-
-  const { isUploading, uploadImage } = usePostAttachmentUpload();
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -26,7 +24,7 @@ export function PostWriteThumbnailField({ onThumbnailChange, thumbnailUrl }: Pro
 
     if (!file) return;
 
-    uploadImage(file, onThumbnailChange);
+    onImageSelect(file);
   };
 
   return (

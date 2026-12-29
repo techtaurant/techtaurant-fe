@@ -7,12 +7,19 @@ import { PostWriteLastSavedLabel } from '@/views/post-write/ui/post-write-last-s
 
 type Props = {
   isDraftSaving: boolean;
+  isSaveNeeded: boolean;
   lastSavedAt?: string;
   onDraftListOpenClick: () => void;
   onDraftSaveClick: () => void;
 };
 
-export function PostWriteDraftActions({ isDraftSaving, lastSavedAt, onDraftListOpenClick, onDraftSaveClick }: Props) {
+export function PostWriteDraftActions({
+  isDraftSaving,
+  isSaveNeeded,
+  lastSavedAt,
+  onDraftListOpenClick,
+  onDraftSaveClick,
+}: Props) {
   const { data: drafts = [], hasNextPage } = useGetDraftList();
 
   const draftCount = drafts.length;
@@ -20,7 +27,11 @@ export function PostWriteDraftActions({ isDraftSaving, lastSavedAt, onDraftListO
 
   return (
     <>
-      {lastSavedAt && <PostWriteLastSavedLabel lastSavedAt={lastSavedAt} />}
+      {isSaveNeeded ? (
+        <span className="text-destructive shrink-0 text-xs">저장 안 됨</span>
+      ) : (
+        lastSavedAt && <PostWriteLastSavedLabel lastSavedAt={lastSavedAt} />
+      )}
 
       <div className="bg-button-neutral-surface inline-flex shrink-0 overflow-hidden rounded-lg">
         <Button

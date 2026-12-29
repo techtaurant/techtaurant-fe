@@ -30,12 +30,14 @@ export const usePostWriteAutoSave = ({ draft, hasUnsavedChanges, isEnabled, onSa
 
   const draftRef = useRef(draft);
   const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+  const isEnabledRef = useRef(isEnabled);
   const saveRef = useRef(save);
   const onSaveSuccessRef = useRef(onSaveSuccess);
 
   useEffect(() => {
     draftRef.current = draft;
     hasUnsavedChangesRef.current = hasUnsavedChanges;
+    isEnabledRef.current = isEnabled;
     saveRef.current = save;
     onSaveSuccessRef.current = onSaveSuccess;
   });
@@ -108,7 +110,7 @@ export const usePostWriteAutoSave = ({ draft, hasUnsavedChanges, isEnabled, onSa
     cancelScheduledSave();
     await savePromiseRef.current;
     if (!hasUnsavedChangesRef.current) return 'saved';
-    return runSave();
+    return isEnabledRef.current ? runSave() : 'failed';
   };
 
   return { cancelScheduledSave, flushPendingSave };

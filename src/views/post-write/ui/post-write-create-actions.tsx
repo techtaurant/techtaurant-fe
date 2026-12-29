@@ -6,6 +6,7 @@ import { PostWriteDraftActions } from '@/views/post-write/ui/post-write-draft-ac
 
 type Props = {
   isDraftSaving: boolean;
+  isSaveNeeded: boolean;
   lastSavedAt?: string;
   onDraftListOpenClick: () => void;
   onDraftSaveClick: () => void;
@@ -15,6 +16,7 @@ type Props = {
 
 export function PostWriteCreateActions({
   isDraftSaving,
+  isSaveNeeded,
   lastSavedAt,
   onDraftListOpenClick,
   onDraftSaveClick,
@@ -30,6 +32,7 @@ export function PostWriteCreateActions({
       <div className={cn('flex shrink-0 items-center gap-3')}>
         <PostWriteDraftActions
           isDraftSaving={isDraftSaving}
+          isSaveNeeded={isSaveNeeded}
           lastSavedAt={lastSavedAt}
           onDraftListOpenClick={onDraftListOpenClick}
           onDraftSaveClick={onDraftSaveClick}
