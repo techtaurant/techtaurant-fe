@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { getMeQueryKey, getMyBannedUsersQueryKey } from '@/entities/user';
 import type { UserBanListItemResponse, UserResponse } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
-import { ModalProvider } from '@/shared/ui/modal';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { Toaster } from '@/shared/ui/toast';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
@@ -37,10 +36,8 @@ const openProfileMenu = async (queryClient = createQueryClient()) => {
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <ModalProvider>
-          <ProfileMenu user={me} trigger={<button type="button">메뉴 열기</button>} side="bottom" align="end" />
-          <Toaster />
-        </ModalProvider>
+        <ProfileMenu user={me} trigger={<button type="button">메뉴 열기</button>} side="bottom" align="end" />
+        <Toaster />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -152,12 +149,23 @@ describe('프로필 메뉴', () => {
     expect(accountItems.map((item) => item.textContent)).toEqual(['프로필 편집', '언어', '차단한 계정', '로그아웃']);
   });
 
-  it('"프로필 편집"을 누르면 "프로필 변경" 창이 열린다', async () => {
-    const { menu, user } = await openProfileMenu();
+  it('"프로필 편집"을 누르면 소개 칸이 있는 창이 열려 이름을 바로 쓸 수 있고, 닫으면 메뉴를 연 버튼에 포커스가 있다', async () => {
+    const { menu, trigger, user } = await openProfileMenu();
 
     await user.click(within(menu).getByRole('menuitem', { name: '프로필 편집' }));
 
-    expect(await screen.findByText('프로필 변경')).toBeInTheDocument();
+    const editor = await screen.findByRole('dialog', { name: '프로필 편집' });
+    expect(within(editor).getByRole('textbox', { name: '소개' })).toBeInTheDocument();
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
+    const nameInput = within(editor).getByRole('textbox', { name: '이름' });
+    await waitFor(() => expect(nameInput).toHaveFocus());
+    await user.keyboard('2');
+    expect(nameInput).toHaveValue('압록희2');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('"차단한 계정"을 누르면 차단한 사람의 이름이 있는 창이 열린다', async () => {

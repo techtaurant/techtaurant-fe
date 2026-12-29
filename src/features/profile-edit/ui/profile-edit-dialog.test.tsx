@@ -23,19 +23,31 @@ const me: UserResponse = {
 const SAVE_FAILED_MESSAGE = '프로필을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const NAME_TAKEN_MESSAGE = '이미 사용 중인 이름이에요.';
 
-const createResponse = (httpStatus: number, data: unknown = null, customStatusCode = httpStatus) =>
+const createResponse = (httpStatus: number, data: unknown = null, customStatusCode = httpStatus, message = '') =>
   ({
     ok: httpStatus < 400,
     status: httpStatus,
     headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ status: customStatusCode, data, message: '' }),
+    json: async () => ({ status: customStatusCode, data, message }),
   }) as unknown as Response;
 
 const saveMe = jest.fn<Promise<Response>, [request: unknown]>();
 const readMe = jest.fn<Promise<Response>, []>();
+const issueUploadUrl = jest.fn<Promise<Response>, [request: unknown]>();
+const uploadPhoto = jest.fn<Promise<Response>, [file: unknown]>();
+
+const PREVIEW_URL = 'blob:http://localhost/preview';
+const PNG = new File(['사진'], 'me.png', { type: 'image/png' });
+
+const createLargePng = () => {
+  const file = new File(['사진'], 'large.png', { type: 'image/png' });
+  Object.defineProperty(file, 'size', { value: 31 * 1024 * 1024 });
+  return file;
+};
 
 const openEditor = async (savedMe = me) => {
-  const user = userEvent.setup();
+  // 파일 고르기 창에서 "모든 파일"로 바꾸면 accept 밖의 파일도 고를 수 있다.
+  const user = userEvent.setup({ applyAccept: false });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   queryClient.setQueryData(getMeQueryKey(), { data: savedMe });
   render(
@@ -58,6 +70,17 @@ const openEditor = async (savedMe = me) => {
     saveButton: editor.getByRole('button', { name: '저장' }),
   };
 };
+
+// "사진 바꾸기"를 눌러 열린 파일 고르기 창에서 파일을 고른다.
+const selectPhoto = async (user: ReturnType<typeof userEvent.setup>, file: File) => {
+  const openFilePicker = jest.spyOn(HTMLInputElement.prototype, 'click');
+  await user.click(screen.getByRole('button', { name: '사진 바꾸기' }));
+  const [fileInput] = openFilePicker.mock.contexts;
+  openFilePicker.mockRestore();
+  await user.upload(fileInput, file);
+};
+
+const getShownPhotoUrl = () => screen.getByRole('dialog').querySelector('img')?.getAttribute('src') ?? null;
 
 const findNameInput = () => screen.findByRole('textbox', { name: '이름' });
 
@@ -96,8 +119,15 @@ describe('프로필 편집 창', () => {
     stubViewportWidth(1440);
     saveMe.mockReset().mockResolvedValue(createResponse(200, me));
     readMe.mockReset().mockResolvedValue(createResponse(200, me));
+    issueUploadUrl
+      .mockReset()
+      .mockResolvedValue(createResponse(200, { attachmentId: 'photo-id', presignedUrl: 'https://storage.test/photo' }));
+    uploadPhoto.mockReset().mockResolvedValue(createResponse(200));
+    Object.assign(URL, { createObjectURL: () => PREVIEW_URL, revokeObjectURL: () => {} });
     global.fetch = async (input, init) => {
-      const { pathname } = new URL(String(input));
+      const { origin, pathname } = new URL(String(input));
+      if (pathname === '/api/attachments/presigned-url') return issueUploadUrl(JSON.parse(String(init?.body)));
+      if (origin === 'https://storage.test') return uploadPhoto(init?.body);
       if (pathname !== '/api/users/me') throw new Error(`부르지 않아야 할 주소: ${pathname}`);
 
       return init?.method === 'PATCH' ? saveMe(JSON.parse(String(init.body))) : readMe();
@@ -210,6 +240,7 @@ describe('프로필 편집 창', () => {
 
     expect(saveMe).toHaveBeenCalledTimes(1);
     expect(nameInput).toHaveValue(me.name);
+    expect(screen.getByRole('button', { name: '사진 바꾸기' })).toBeDisabled();
     expect(screen.getByRole('dialog', { name: '프로필 편집' })).toBeInTheDocument();
 
     await act(async () => respondToSave(createResponse(200, me)));
@@ -293,12 +324,14 @@ describe('프로필 편집 창', () => {
     const { user, nameInput, bioInput } = await openEditor();
     await replaceText(user, nameInput, '로키');
     await replaceText(user, bioInput, '새 소개');
+    await selectPhoto(user, PNG);
 
     resizeTo(390);
 
     await waitFor(() => expect(nameInput).not.toBeInTheDocument());
     expect(await findNameInput()).toHaveValue('로키');
     expect(screen.getByRole('textbox', { name: '소개' })).toHaveValue('새 소개');
+    expect(getShownPhotoUrl()).toBe(PREVIEW_URL);
 
     await user.click(screen.getByRole('button', { name: '취소' }));
     await waitForEditorToClose();
@@ -306,6 +339,7 @@ describe('프로필 편집 창', () => {
 
     expect(await findNameInput()).toHaveValue(me.name);
     expect(screen.getByRole('textbox', { name: '소개' })).toHaveValue(me.bio);
+    expect(getShownPhotoUrl()).toBeNull();
   });
 
   it('오프라인에서 저장하면 바로 실패를 알리고 쓴 값을 남기며, 연결이 돌아와도 저절로 보내지 않는다', async () => {
@@ -328,5 +362,110 @@ describe('프로필 편집 창', () => {
 
     expect(saveMe).toHaveBeenCalledTimes(attemptCount);
     expect(screen.getByRole('dialog', { name: '프로필 편집' })).toBeInTheDocument();
+  });
+
+  it('사진을 고르면 미리 보이고, 저장하면 한 번 올린 뒤 사진의 id만 보내며, 바뀐 사진이 프로필에 보인다', async () => {
+    const savedPhotoUrl = 'https://storage.test/saved';
+    saveMe.mockResolvedValue(createResponse(200, { ...me, profileImageUrl: savedPhotoUrl }));
+    const { user, queryClient, saveButton } = await openEditor();
+    queryClient.setQueryData(getUserProfileQueryKey(me.id), { data: createUserProfile({ id: me.id }) });
+    expect(getShownPhotoUrl()).toBeNull();
+
+    await selectPhoto(user, PNG);
+
+    expect(getShownPhotoUrl()).toBe(PREVIEW_URL);
+    expect(uploadPhoto).not.toHaveBeenCalled();
+
+    await user.click(saveButton);
+
+    expect(await screen.findByText('프로필을 저장했어요')).toBeInTheDocument();
+    await waitForEditorToClose();
+    expect(issueUploadUrl.mock.calls).toEqual([
+      [{ fileName: 'me.png', contentType: 'image/png', fileSize: PNG.size, referenceType: 'USER' }],
+    ]);
+    expect(uploadPhoto.mock.calls).toEqual([[PNG]]);
+    expect(saveMe.mock.calls).toEqual([[{ serviceProfileImageAttachmentId: 'photo-id' }]]);
+    expect(queryClient.getQueryData(getUserProfileQueryKey(me.id))).toHaveProperty(
+      'data.profileImageUrl',
+      savedPhotoUrl,
+    );
+  });
+
+  it.each([
+    { label: '31MB인 PNG', file: createLargePng(), reason: '이미지는 30MB까지 올릴 수 있어요.' },
+    {
+      label: 'SVG',
+      file: new File(['<svg/>'], 'me.svg', { type: 'image/svg+xml' }),
+      reason: 'JPG, PNG, GIF, WebP, AVIF 형식만 올릴 수 있어요.',
+    },
+  ])(
+    '$label를 고르면 이유를 보이고 미리 보기를 바꾸지 않으며, 저장해도 올리지 않고, 다시 열면 이유가 없다',
+    async ({ file, reason }) => {
+      const { user, saveButton } = await openEditor();
+
+      await selectPhoto(user, file);
+
+      expect(screen.getByRole('button', { name: '사진 바꾸기' })).toHaveAccessibleDescription(reason);
+      expect(getShownPhotoUrl()).toBeNull();
+
+      await user.click(saveButton);
+
+      await waitForEditorToClose();
+      expect(issueUploadUrl).not.toHaveBeenCalled();
+      expect(saveMe).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: '프로필 편집' }));
+
+      await findNameInput();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('올릴 수 없는 파일을 고른 뒤 올릴 수 있는 사진을 고르면 이유가 사라진다', async () => {
+    const { user } = await openEditor();
+    await selectPhoto(user, createLargePng());
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    await selectPhoto(user, PNG);
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(getShownPhotoUrl()).toBe(PREVIEW_URL);
+  });
+
+  it('사진을 올리지 못하면 토스트로 알리고, 이름과 소개도 보내지 않으며, 창과 고른 사진을 남긴다', async () => {
+    uploadPhoto.mockResolvedValue(createResponse(500));
+    const { user, nameInput, saveButton } = await openEditor();
+    await selectPhoto(user, PNG);
+    await replaceText(user, nameInput, '로키');
+
+    await user.click(saveButton);
+
+    expect(await screen.findByText(SAVE_FAILED_MESSAGE)).toBeInTheDocument();
+    // 알림이 보인 뒤에 창이 닫히는 구현도 잡도록, 남은 처리가 끝날 때까지 기다린다.
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve)));
+    expect(saveMe).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '프로필 편집' })).toBeInTheDocument();
+    expect(nameInput).toHaveValue('로키');
+    expect(getShownPhotoUrl()).toBe(PREVIEW_URL);
+  });
+
+  it('서버가 사진을 거절하면 서버의 문구를 토스트로 보이고, 고른 사진과 쓴 이름이 남아 다시 저장하면 사진도 다시 올린다', async () => {
+    saveMe.mockResolvedValue(createResponse(403, null, 3005, '이 사진은 쓸 수 없습니다'));
+    const { user, nameInput, saveButton } = await openEditor();
+    await selectPhoto(user, PNG);
+    await replaceText(user, nameInput, '로키');
+
+    await user.click(saveButton);
+
+    expect(await screen.findByText('이 사진은 쓸 수 없습니다')).toBeInTheDocument();
+    expect(screen.queryByText(SAVE_FAILED_MESSAGE)).not.toBeInTheDocument();
+    expect(nameInput).toHaveValue('로키');
+    expect(getShownPhotoUrl()).toBe(PREVIEW_URL);
+
+    await user.click(saveButton);
+
+    await waitFor(() => expect(saveMe).toHaveBeenCalledTimes(2));
+    expect(uploadPhoto).toHaveBeenCalledTimes(2);
+    expect(saveMe).toHaveBeenLastCalledWith({ name: '로키', serviceProfileImageAttachmentId: 'photo-id' });
   });
 });

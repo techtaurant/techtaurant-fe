@@ -36,6 +36,13 @@ async function countGreenFilledElements(container: Locator) {
   );
 }
 
+// 메뉴는 살짝 커지며 나타난다. 그동안 재면 실제보다 작으므로 움직임이 끝나기를 기다린다.
+async function waitForAnimationsToFinish(container: Locator) {
+  await container.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+}
+
 async function heightsOf(locators: Locator[]) {
   return Promise.all(locators.map(async (locator) => (await locator.boundingBox())?.height ?? 0));
 }
@@ -57,6 +64,7 @@ test.describe('내 프로필 메뉴 데스크톱 1440px', () => {
     }
     await expect(menu.getByRole('menuitem', { name: '임시 저장 글' })).toHaveAttribute('href', '/write/drafts');
     expect(await countGreenFilledElements(menu)).toBe(0);
+    await waitForAnimationsToFinish(menu);
     const itemHeights = await heightsOf(await menu.locator('[role="menuitem"], [role="menuitemradio"]').all());
     expect(Math.min(...itemHeights)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
   });

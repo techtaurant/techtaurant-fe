@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { getMeQueryKey, getMyBannedUsersQueryKey } from '@/entities/user';
 import type { UserResponse } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
-import { ModalProvider } from '@/shared/ui/modal';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
 import { Toaster } from '@/shared/ui/toast';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
@@ -28,11 +27,9 @@ const renderBothMenus = () => {
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <ModalProvider>
-          <ProfileMenu user={me} trigger={<button type="button">데스크톱 메뉴</button>} side="top" align="start" />
-          <ProfileMenuDrawer user={me} />
-          <Toaster />
-        </ModalProvider>
+        <ProfileMenu user={me} trigger={<button type="button">데스크톱 메뉴</button>} side="top" align="start" />
+        <ProfileMenuDrawer user={me} />
+        <Toaster />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -118,7 +115,7 @@ describe('프로필 메뉴 시트', () => {
     expect(drawer).toBeInTheDocument();
   });
 
-  it.each(['언어', '차단한 계정'])(
+  it.each(['프로필 편집', '언어', '차단한 계정'])(
     '"%s"을(를) 누르면 시트가 닫히고 그 창이 열리며, 창을 Esc로 닫으면 메뉴 버튼에 포커스가 있다',
     async (itemName) => {
       const { drawer, menuButton, user } = await openDrawer();
@@ -135,21 +132,6 @@ describe('프로필 메뉴 시트', () => {
       await waitFor(() => expect(menuButton).toHaveFocus());
     },
   );
-
-  it('"프로필 편집"을 누르면 시트가 닫히고 "프로필 변경" 창이 열리며, 창을 닫으면 메뉴 버튼에 포커스가 있다', async () => {
-    const { drawer, menuButton, user } = await openDrawer();
-
-    await user.click(within(drawer).getByRole('button', { name: '프로필 편집' }));
-
-    expect(await screen.findByText('프로필 변경')).toBeInTheDocument();
-    await waitFor(() => expect(drawer).not.toBeInTheDocument());
-
-    await user.click(screen.getByRole('textbox'));
-    await user.click(screen.getByRole('button', { name: '취소' }));
-
-    expect(screen.queryByText('프로필 변경')).not.toBeInTheDocument();
-    await waitFor(() => expect(menuButton).toHaveFocus());
-  });
 
   it('로그아웃하지 못하면 시트가 닫히고 토스트로 알린다', async () => {
     const { drawer, user } = await openDrawer();
