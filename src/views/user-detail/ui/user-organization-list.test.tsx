@@ -19,12 +19,16 @@ const respondWith = (status: number, organizations: UserOrganizationResponse[] |
     json: async () => ({ status, data: organizations, message: '' }),
   } as unknown as Response);
 
-const renderOrganizationList = () =>
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+const renderOrganizationList = () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
       <UserOrganizationList userId="author-id" />
     </QueryClientProvider>,
   );
+
+  return { container, queryClient };
+};
 
 describe('프로필의 소속 조직', () => {
   const originalFetch = global.fetch;
@@ -57,14 +61,23 @@ describe('프로필의 소속 조직', () => {
   });
 
   it.each([
-    ['소속 조직이 없으면', 200, []],
-    ['소속 조직을 읽지 못하면', 500, null],
-  ])('%s "소속" 줄이 없다', async (_, status, organizations) => {
+    ['소속 조직이 없으면', 200, [], 'success'],
+    ['소속 조직을 읽지 못하면', 500, null, 'error'],
+  ])('%s "소속" 줄이 없다', async (_, status, organizations, processedStatus) => {
     respondWith(status, organizations);
 
-    const { container } = renderOrganizationList();
+    const { container, queryClient } = renderOrganizationList();
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    // 응답을 읽어 조회가 끝난 뒤, 그 결과가 화면에 그려질 때까지 기다린다.
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map(({ state }) => state.status),
+      ).toEqual([processedStatus]),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     await act(async () => new Promise<void>((resolve) => setTimeout(resolve)));
     expect(container).toBeEmptyDOMElement();
   });
