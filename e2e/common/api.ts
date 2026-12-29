@@ -31,7 +31,7 @@ export async function requestApi<Data>(
 ): Promise<Data> {
   const apiUrl = readRequiredEnvironmentVariable('API_URL');
   assertLocalApiUrl(apiUrl);
-  const response = await context.request.fetch(`${apiUrl}${apiPath}`, { method, data: body });
+  const response = await context.request.fetch(`${apiUrl}${apiPath}`, { method, data: body, maxRedirects: 0 });
   if (!response.ok()) {
     throw new Error(`${method} ${apiPath} 응답 상태 ${response.status()}: ${await response.text()}`);
   }

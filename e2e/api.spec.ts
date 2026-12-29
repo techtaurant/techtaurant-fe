@@ -1,3 +1,6 @@
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { type BrowserContext, expect, test } from '@playwright/test';
 
 import { requestApi } from './common/api';
@@ -14,6 +17,14 @@ function createRecordingContext() {
     },
   } as unknown as BrowserContext;
   return { context, requestedUrls };
+}
+
+// 리디렉션을 따라가는 일은 Playwright가 하므로 가짜 브라우저로는 볼 수 없다. 이 컴퓨터에 서버를 띄워 실제로 요청한다.
+async function startLocalServer(respond: RequestListener) {
+  const server = createServer(respond);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { port, close: () => server.close() };
 }
 
 async function readRejectionMessage(request: Promise<unknown>): Promise<string> {
@@ -87,5 +98,35 @@ test.describe('테스트 데이터를 만들 BE 주소', { tag: '@no-api' }, () 
     expect(requestedUrls).toEqual([]);
     expect(message).toContain('dev-api.example.com');
     expect(message).not.toContain('secret');
+  });
+
+  test('허용된 서버가 307이나 308로 다른 주소를 가리켜도 그 주소로 요청을 보내지 않고 실패로 알린다', async ({
+    request: playwrightRequest,
+  }) => {
+    const context = { request: playwrightRequest } as BrowserContext;
+    const redirectedRequests: string[] = [];
+    const otherServer = await startLocalServer((request, response) => {
+      redirectedRequests.push(`${request.method} ${request.url}`);
+      response.setHeader('Content-Type', 'application/json').end('{"data":null}');
+    });
+    const redirectingServer = await startLocalServer((request, response) => {
+      const status = request.url === '/api/posts' ? 307 : 308;
+      response.writeHead(status, { Location: `http://127.0.0.1:${otherServer.port}${request.url}` }).end();
+    });
+    process.env.API_URL = `http://localhost:${redirectingServer.port}`;
+
+    try {
+      const postMessage = await readRejectionMessage(requestApi(context, 'POST', '/api/posts', { title: '글' }));
+      const organizationMessage = await readRejectionMessage(
+        requestApi(context, 'POST', '/api/organizations', { name: '조직' }),
+      );
+
+      expect(redirectedRequests).toEqual([]);
+      expect(postMessage).toContain('POST /api/posts 응답 상태 307');
+      expect(organizationMessage).toContain('POST /api/organizations 응답 상태 308');
+    } finally {
+      redirectingServer.close();
+      otherServer.close();
+    }
   });
 });
