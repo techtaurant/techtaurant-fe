@@ -2,15 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getMeQueryKey } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
+import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { ModalProvider } from '@/shared/ui/modal';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
 
-const renderHeader = (overrides: Parameters<typeof createUserProfile>[0]) =>
+const renderHeader = (overrides: Parameters<typeof createUserProfile>[0], queryClient = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <ModalProvider>
         <UserProfileHeader profile={createUserProfile(overrides)} />
       </ModalProvider>
@@ -21,6 +23,7 @@ describe('프로필 머리', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    stubViewportWidth(1440);
     // 머리는 받은 프로필만으로 그려야 하므로 다른 조회에는 답하지 않는다.
     global.fetch = () => new Promise<Response>(() => {});
   });
@@ -56,5 +59,19 @@ describe('프로필 머리', () => {
 
     const followDialog = await screen.findByRole('dialog', { name: '팔로우' });
     expect(within(followDialog).getByRole('button', { name: /^팔로워/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('내 프로필에만 "프로필 편집"이 있고, 다른 사람의 프로필에는 팔로우와 차단이 있다', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    queryClient.setQueryData(getMeQueryKey(), { data: { id: 'my-id', name: '김하나' } });
+    const { container: myHeader } = renderHeader({ id: 'my-id' }, queryClient);
+    const { container: otherHeader } = renderHeader({ id: 'other-id' }, queryClient);
+
+    const getActionNames = (header: HTMLElement) =>
+      within(header)
+        .getAllByRole('button', { name: /^(프로필 편집|팔로우|차단)$/ })
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(getActionNames(otherHeader)).toEqual(['팔로우', '차단']);
+    expect(getActionNames(myHeader)).toEqual(['프로필 편집']);
   });
 });
