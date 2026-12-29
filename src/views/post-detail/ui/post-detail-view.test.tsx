@@ -36,6 +36,7 @@ const post: PostDetailResponse = {
   category,
   title: 'macOS 설정',
   content: '본문',
+  readingMinutes: 1,
   status: 'PUBLISHED',
   tags: [],
   viewCount: 0,

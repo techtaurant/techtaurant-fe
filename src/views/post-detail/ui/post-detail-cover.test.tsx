@@ -30,6 +30,7 @@ const createPostWithBodyImage = (overrides: Partial<PostDetailResponse> = {}): P
   author,
   title: '본문에 이미지가 있는 글',
   content: `![본문 이미지](${bodyImage.attachmentId})`,
+  readingMinutes: 1,
   status: 'PUBLISHED',
   tags: [],
   viewCount: 0,
