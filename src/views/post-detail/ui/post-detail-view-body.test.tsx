@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import type { PropsWithChildren } from 'react';
 
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import type { PostDetailResponse, PostLinesResponse } from '@/shared/api/generated';
@@ -21,7 +22,8 @@ jest.mock('@/features/user-follow', () => ({ useUserFollow: () => ({}) }));
 jest.mock('@/features/user-block', () => ({ useOpenUserBlockConfirmModal: () => jest.fn() }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({
-  PostDetailActionBar: ({ viewCount }: { viewCount: number }) => <p>조회 {viewCount}</p>,
+  PostDetailActionBar: ({ children }: PropsWithChildren) => children,
+  PostVoteControl: ({ likeCount }: { likeCount: number }) => <p>추천 {likeCount}</p>,
 }));
 jest.mock('@/views/post-detail/ui/post-detail-header-actions', () => ({ PostDetailHeaderActions: () => null }));
 jest.mock('@/views/post-detail/ui/post-detail-toc', () => ({ PostDetailToc: () => null }));
@@ -38,8 +40,8 @@ const POST_LINES: PostLinesResponse = {
   lines: [{ id: 'a8ea50b2-1', lineNumber: 1, isCode: false }],
 };
 
-// 글을 읽을 때마다 조회수가 늘고 이미지의 임시 주소가 새로 온다.
-const createPostDetail = (viewCount: number): PostDetailBody => ({
+// 글을 읽을 때마다 추천 점수가 늘고 이미지의 임시 주소가 새로 온다.
+const createPostDetail = (likeCount: number): PostDetailBody => ({
   id: POST_ID,
   title: '비동기 I/O 켜기',
   subtitle: null,
@@ -50,8 +52,8 @@ const createPostDetail = (viewCount: number): PostDetailBody => ({
   coauthors: [],
   category: null,
   tags: [],
-  viewCount,
-  likeCount: 0,
+  viewCount: 1,
+  likeCount,
   commentCount: 0,
   likeStatus: 'NONE',
   status: 'PUBLISHED',
@@ -60,7 +62,7 @@ const createPostDetail = (viewCount: number): PostDetailBody => ({
   canDelete: false,
   thumbnailAttachmentId: null,
   attachmentPresignedUrls: [
-    { attachmentId: ATTACHMENT_ID, presignedUrl: `https://media.example.com/result.png?signature=${viewCount}` },
+    { attachmentId: ATTACHMENT_ID, presignedUrl: `https://media.example.com/result.png?signature=${likeCount}` },
   ],
   createdAt: '2026-12-13T00:00:00.415785Z',
   updatedAt: UPDATED_AT,
@@ -123,12 +125,25 @@ describe('글을 연 뒤의 본문', () => {
     const image = screen.getByRole('img', { name: '측정 결과' });
     const paragraph = screen.getByText('읽기가 빨라졌어요.');
 
-    expect(await screen.findByText('조회 2')).toBeInTheDocument();
+    expect(await screen.findByText('추천 2')).toBeInTheDocument();
     await passMoment();
 
     expect(image).toBeInTheDocument();
     expect(paragraph).toBeInTheDocument();
     expect(image).toHaveAttribute('src', 'https://media.example.com/result.png?signature=1');
+  });
+
+  it('글을 다시 읽어도 조회는 한 번만 기록한다', async () => {
+    stubApi(createJsonResponse(200, POST_LINES));
+    openPost();
+
+    expect(await screen.findByText('추천 2')).toBeInTheDocument();
+    await passMoment();
+
+    const postRequests = jest.mocked(global.fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(postRequests.map(([url]) => String(url))).toEqual([
+      expect.stringMatching(new RegExp(`/posts/${POST_ID}/view-logs$`)),
+    ]);
   });
 
   it('글이 고쳐지면 새 본문을 그때 받은 이미지 주소로 그린다', async () => {
@@ -152,7 +167,7 @@ describe('글을 연 뒤의 본문', () => {
     stubApi(createJsonResponse(500, null));
     openPost();
 
-    expect(await screen.findByText('조회 2')).toBeInTheDocument();
+    expect(await screen.findByText('추천 2')).toBeInTheDocument();
     await passMoment();
 
     expect(screen.getByRole('heading', { name: '비동기 I/O 켜기' })).toBeVisible();
