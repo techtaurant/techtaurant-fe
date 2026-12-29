@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
-import { loginAsMember } from './common/member';
+import { followUser } from './common/follow';
+import { getMyUserId, loginAsMember } from './common/member';
 import { createUniqueName } from './common/unique-name';
 
 // 다크 테마의 패널 색: 사이드바 #121212, 본문 패널 #181818
@@ -29,10 +30,18 @@ async function widthOf(locator: Locator) {
 }
 
 // 포커스 링은 box-shadow(ring)나 outline으로 그린다. 둘 중 하나라도 보이면 링이 있다고 본다.
+// 색이 투명하거나 크기가 0이면 그려져도 보이지 않으므로 링으로 치지 않는다.
 async function hasVisibleFocusRing(locator: Locator) {
   return locator.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return style.boxShadow !== 'none' || (style.outlineStyle !== 'none' && style.outlineWidth !== '0px');
+    const { boxShadow, outlineColor, outlineStyle, outlineWidth } = getComputedStyle(element);
+    const isTransparent = (color: string) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(color);
+
+    // "rgb(255, 255, 255) 0px 0px 0px 2px"처럼 색 뒤에 길이가 오는 그림자가 쉼표로 이어진다.
+    const shadows = boxShadow.matchAll(/([a-z]+\([^)]*\))([^,]*)/g);
+    const hasVisibleShadow = [...shadows].some(([, color, lengths]) => !isTransparent(color) && /[1-9]/.test(lengths));
+    const hasVisibleOutline = outlineStyle !== 'none' && outlineWidth !== '0px' && !isTransparent(outlineColor);
+
+    return hasVisibleShadow || hasVisibleOutline;
   });
 }
 
@@ -46,7 +55,10 @@ async function expectTabReachesWithFocusRing(page: Page, targets: Locator[], max
         !reachedTargets.has(targetIndex) &&
         (await target.evaluate((element) => element === document.activeElement))
       ) {
-        expect(await hasVisibleFocusRing(target), `${await target.textContent()} 포커스 링`).toBe(true);
+        // 링의 색이 서서히 바뀌는 버튼도 있어 다 나타날 때까지 기다린다.
+        await expect
+          .poll(() => hasVisibleFocusRing(target), { message: `${await target.textContent()} 포커스 링` })
+          .toBe(true);
         reachedTargets.add(targetIndex);
       }
     }
@@ -88,6 +100,21 @@ test.describe('앱 셸 데스크톱 1440px', () => {
     await expect(page.getByRole('heading', { level: 1, name: '검색' })).toBeVisible();
     await expect(mainNavigation.getByRole('link', { name: '검색' })).toHaveAttribute('aria-current', 'page');
     await expect(mainNavigation.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  test('활동에 안 읽음 점 배지가 보인다', async ({ browser, context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const myUserId = await getMyUserId(context);
+    const followerContext = await browser.newContext();
+    await loginAsMember(followerContext, createUniqueName('박자바'));
+    await followUser(followerContext, myUserId);
+    await followerContext.close();
+
+    await page.goto('/');
+
+    const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
+    await expect(mainNavigation.getByTestId('unread-dot-activity')).toBeVisible();
+    await expect(mainNavigation.getByRole('link', { name: /^활동\s*읽지 않은 알림 있음$/ })).toBeVisible();
   });
 
   test('Tab 키로 메뉴, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
@@ -132,4 +159,29 @@ test.describe('앱 셸 태블릿 1024px', () => {
       await expect.poll(() => widthOf(sidebarRail(page))).toBe(296);
     },
   );
+});
+
+test.describe('앱 셸 낮은 창 1024×300px', () => {
+  test.use({ viewport: { width: 1024, height: 300 } });
+
+  test('레일에서 가려진 "글쓰기"를 휠로 내려 누를 수 있고, 레일의 폭은 72px 그대로다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    await page.goto('/search');
+    await waitForAppReady(page);
+    const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
+    const writeLink = mainNavigation.getByRole('link', { name: '글쓰기' });
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+    await expect(writeLink).not.toBeInViewport();
+
+    await mainNavigation.getByRole('link', { name: '검색' }).hover();
+    await page.mouse.wheel(0, 300);
+
+    // click()은 가려진 링크를 스스로 스크롤해 누르므로, 휠만으로 다 보이는지 먼저 확인한다.
+    await expect(writeLink).toBeInViewport({ ratio: 1 });
+    expect(await widthOf(sidebarRail(page))).toBe(72);
+
+    await writeLink.click();
+
+    await expect(page).toHaveURL('/write');
+  });
 });

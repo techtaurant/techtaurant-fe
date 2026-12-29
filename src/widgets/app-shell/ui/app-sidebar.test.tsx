@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
@@ -32,15 +32,20 @@ const createFailureResponse = (httpStatus: number, status: number) => {
 
 const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 
-const respondToLoggedInUser = async (input: Parameters<typeof fetch>[0]) => {
+const respondToLoggedInUser = (unreadCountResponse: Response) => async (input: Parameters<typeof fetch>[0]) => {
   const { pathname } = new URL(String(input));
   if (pathname === ME_PATH) return createSuccessResponse(ME);
-  if (pathname === UNREAD_COUNT_PATH) return createSuccessResponse({ unreadCount: 0 });
+  if (pathname === UNREAD_COUNT_PATH) return unreadCountResponse;
 
   throw new Error(`예상하지 못한 요청: ${pathname}`);
 };
 
 const respondToLoggedOutVisitor = async () => createFailureResponse(401, 3008);
+
+const countUnreadCountRequests = () =>
+  fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname === UNREAD_COUNT_PATH).length;
+
+const getActivityLinkName = (unreadCount: number) => (unreadCount > 0 ? '활동 읽지 않은 알림 있음' : '활동');
 
 const waitForAllResponses = () => waitFor(() => expect(getQueryClient().isFetching()).toBe(0));
 
@@ -74,13 +79,14 @@ describe('사이드바', () => {
   beforeEach(() => {
     stubViewportWidth(1440);
     jest.mocked(usePathname).mockReturnValue('/search');
-    fetchMock.mockReset().mockImplementation(respondToLoggedInUser);
+    fetchMock.mockReset().mockImplementation(respondToLoggedInUser(createSuccessResponse({ unreadCount: 0 })));
     global.fetch = fetchMock;
   });
 
   afterEach(() => {
     getQueryClient().clear();
     global.fetch = originalFetch;
+    jest.useRealTimers();
   });
 
   it('로그인한 사람의 검색 화면에서는 홈, 검색, 활동, 글쓰기 순서로 있고 "검색"만 현재 메뉴다', async () => {
@@ -98,7 +104,50 @@ describe('사이드바', () => {
     expect(menu.getAllByRole('link', { current: 'page' }).map((link) => link.textContent)).toEqual(['검색']);
   });
 
-  it('로그인하지 않으면 메뉴는 홈과 검색뿐이고 맨 아래에 "로그인" 버튼이 있다', async () => {
+  it('안 읽은 알림이 1개면 메뉴가 "활동 읽지 않은 알림 있음"으로 읽히고 점이 있다', async () => {
+    fetchMock.mockImplementation(respondToLoggedInUser(createSuccessResponse({ unreadCount: 1 })));
+    const { sidebar } = renderSidebar();
+
+    const activityLink = await sidebar.findByRole('link', { name: '활동 읽지 않은 알림 있음' });
+
+    expect(within(activityLink).getByTestId('unread-dot-activity')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['안 읽은 알림이 0개면', createSuccessResponse({ unreadCount: 0 })],
+    ['안 읽은 알림 수를 읽지 못하면', createFailureResponse(500, 9999)],
+  ])('%s 메뉴 이름이 "활동"이고 점이 없다', async (_, unreadCountResponse) => {
+    fetchMock.mockImplementation(respondToLoggedInUser(unreadCountResponse));
+    const { sidebar } = renderSidebar();
+    await sidebar.findByRole('link', { name: /^활동/ });
+    await waitForAllResponses();
+    expect(countUnreadCountRequests()).toBeGreaterThan(0);
+
+    expect(sidebar.getByRole('link', { name: '활동' })).toBeInTheDocument();
+    expect(sidebar.queryByTestId('unread-dot-activity')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { change: '새 알림이 왔으면 점이 생긴다', unreadCount: 0, nextUnreadCount: 1 },
+    { change: '알림을 다 읽었으면 점이 사라진다', unreadCount: 1, nextUnreadCount: 0 },
+  ])('알림 수를 읽은 지 2분 뒤 화면을 옮기면 한 번만 더 물어, $change', async ({ unreadCount, nextUnreadCount }) => {
+    jest.useFakeTimers();
+    fetchMock.mockImplementation(respondToLoggedInUser(createSuccessResponse({ unreadCount })));
+    const { sidebar, moveTo } = renderSidebar();
+    await sidebar.findByRole('link', { name: getActivityLinkName(unreadCount) });
+    await waitForAllResponses();
+    fetchMock.mockImplementation(respondToLoggedInUser(createSuccessResponse({ unreadCount: nextUnreadCount })));
+    await act(() => jest.advanceTimersByTimeAsync(2 * 60 * 1000));
+
+    moveTo('/posts');
+
+    const activityLink = await sidebar.findByRole('link', { name: getActivityLinkName(nextUnreadCount) });
+    expect(within(activityLink).queryAllByTestId('unread-dot-activity')).toHaveLength(nextUnreadCount);
+    await waitForAllResponses();
+    expect(countUnreadCountRequests()).toBe(2);
+  });
+
+  it('로그인하지 않으면 메뉴는 홈과 검색뿐이고 맨 아래에 "로그인" 버튼이 있으며, 안 읽은 알림 수를 묻지 않는다', async () => {
     fetchMock.mockImplementation(respondToLoggedOutVisitor);
     const { sidebar } = renderSidebar();
     const loginButton = await sidebar.findByRole('button', { name: '로그인' });
@@ -108,6 +157,7 @@ describe('사이드바', () => {
 
     expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '검색']);
     expect(sidebar.getAllByRole('button').at(-1)).toBe(loginButton);
+    expect(countUnreadCountRequests()).toBe(0);
   });
 
   it('프로필 메뉴를 연 채 화면을 옮기면 메뉴만 닫히고 메뉴를 여는 버튼은 그대로 있다', async () => {
