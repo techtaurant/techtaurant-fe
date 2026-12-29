@@ -4,10 +4,10 @@ export const getMyBannedUsersQueryKey = () => {
   return getGetMyBannedUsersApiQueryKey();
 };
 
-export const useGetMyBannedUsers = (options?: RequestInit) => {
+export const useGetMyBannedUsers = ({ enabled = true } = {}) => {
   return useGetMyBannedUsersApi({
-    request: options,
     query: {
+      enabled,
       select: (response) => response.data ?? [],
     },
   });
