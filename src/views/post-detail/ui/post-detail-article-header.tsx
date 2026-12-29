@@ -8,7 +8,6 @@ import { useRouter } from 'next/navigation';
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { PostTagList } from '@/entities/post-list';
 import { useEnsureLoggedIn, useGetMe, UserAvatar } from '@/entities/user';
-import { PostDetailOwnerMenu } from '@/features/post-detail-interactions';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
 import { useUserFollow } from '@/features/user-follow';
 import type { CategoryResponse, PostListTagResponse } from '@/shared/api/generated';
@@ -130,9 +129,7 @@ export function PostDetailArticleHeader({
             {isPrivate && <Badge>{PRIVATE_BADGE_LABEL}</Badge>}
           </div>
         </div>
-        {isOwnAuthor ? (
-          <PostDetailOwnerMenu isPrivate={isPrivate} postId={postId} />
-        ) : (
+        {!isOwnAuthor && (
           <PostDetailHeaderActions
             isAuthPending={isAuthPending}
             isFollowingAuthor={isFollowingAuthor}
