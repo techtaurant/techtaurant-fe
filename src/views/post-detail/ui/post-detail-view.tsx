@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGetPostDetail } from '@/entities/post-detail';
 import { startGoogleLogin } from '@/entities/user';
 import { PostDetailCommentsSection } from '@/features/post-comments';
-import { PostDetailActionBar } from '@/features/post-detail-interactions';
+import { PostDetailActionBar, PostVoteControl } from '@/features/post-detail-interactions';
 import { PostLineLayer } from '@/features/post-line-comments';
 import { ApiError } from '@/shared/api/api-error';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
@@ -29,7 +29,6 @@ type Props = {
 
 export function PostDetailView({ postId }: Props) {
   const commentsRef = useRef<HTMLElement>(null);
-  const [commentFocusRequestKey, setCommentFocusRequestKey] = useState(0);
   const [isCommentsLoaded, setIsCommentsLoaded] = useState(false);
   const { data: post, error, isPending, refetch } = useGetPostDetail(postId);
   const contentAttachmentUrls = useStableAttachmentUrls(post);
@@ -63,10 +62,6 @@ export function PostDetailView({ postId }: Props) {
 
   const handleCommentsLoaded = () => {
     setIsCommentsLoaded(true);
-  };
-
-  const handleCommentButtonClick = () => {
-    setCommentFocusRequestKey((currentKey) => currentKey + 1);
   };
 
   if (!post) {
@@ -107,18 +102,10 @@ export function PostDetailView({ postId }: Props) {
             updatedAt={post.updatedAt}
           />
           <div className="relative flex flex-col gap-12 pb-8 md:pb-12">
-            <div className="flex flex-col gap-5">
-              <PostDetailActionBar
-                authorId={authorId}
-                commentCount={post.commentCount}
-                isRead={post.isRead}
-                likeCount={post.likeCount}
-                likeStatus={post.likeStatus}
-                onRequireLogin={startGoogleLogin}
-                viewCount={post.viewCount}
-                onCommentClick={handleCommentButtonClick}
-                postId={postId}
-              />
+            <div className="flex flex-col gap-8">
+              <PostDetailActionBar postId={postId}>
+                <PostVoteControl postId={postId} likeStatus={post.likeStatus} likeCount={post.likeCount} />
+              </PostDetailActionBar>
               <div data-testid="post-body">
                 <PostLineLayer content={html} postId={postId} postUpdatedAt={post.updatedAt} />
               </div>
@@ -126,7 +113,6 @@ export function PostDetailView({ postId }: Props) {
             <PostDetailCommentsSection
               ref={commentsRef}
               commentCount={post.commentCount}
-              focusRequestKey={commentFocusRequestKey}
               onCommentsLoaded={handleCommentsLoaded}
               onRequireLogin={startGoogleLogin}
               postAuthorId={authorId}

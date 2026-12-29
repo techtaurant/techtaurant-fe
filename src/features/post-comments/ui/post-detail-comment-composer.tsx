@@ -1,11 +1,10 @@
 'use client';
 
 import type { CSSProperties, SyntheticEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useGetMe } from '@/entities/user';
 import {
-  COMMENT_FOCUS_DELAY_MS,
   COMMENT_TEXTAREA_COLLAPSED_HEIGHT,
   COMMENT_TEXTAREA_EXPANDED_HEIGHT,
   COMMENT_TEXTAREA_EXPANDED_MAX_HEIGHT,
@@ -14,7 +13,6 @@ import { useCreatePostDetailComment } from '@/features/post-comments/model/use-c
 import { cn } from '@/shared/lib/cn';
 
 type Props = {
-  focusRequestKey: number;
   onRequireLogin: () => void;
   postId: string;
 };
@@ -23,7 +21,7 @@ const COMMENT_PLACEHOLDER = '의견을 나눠주세요!';
 const COMMENT_SUBMIT_LABEL = '댓글';
 const COMMENT_CANCEL_LABEL = '취소';
 
-export function PostDetailCommentComposer({ focusRequestKey, onRequireLogin, postId }: Props) {
+export function PostDetailCommentComposer({ onRequireLogin, postId }: Props) {
   const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [isCommentExpanded, setIsCommentExpanded] = useState(false);
   const [commentValue, setCommentValue] = useState('');
@@ -90,20 +88,6 @@ export function PostDetailCommentComposer({ focusRequestKey, onRequireLogin, pos
   const handleCommentSubmitButtonClick = () => {
     void handleSubmitButtonClick();
   };
-
-  useEffect(() => {
-    if (focusRequestKey <= 0) return;
-
-    commentTextareaRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
-    });
-    const timeoutId = setTimeout(() => {
-      commentTextareaRef.current?.focus();
-    }, COMMENT_FOCUS_DELAY_MS);
-
-    return () => clearTimeout(timeoutId);
-  }, [focusRequestKey]);
 
   return (
     <div className="mb-3">
