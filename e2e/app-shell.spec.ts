@@ -202,6 +202,8 @@ test.describe('앱 셸 가로로 눕힌 휴대폰 844×390px', () => {
       'content',
       /width=device-width.*viewport-fit=cover/,
     );
+    // 레일은 화면이 열린 뒤에 접힌다. 다 접힌 뒤에 위치를 잰다.
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
     const railBox = await sidebarRail(page).boundingBox();
     const mainBox = await mainPanel(page).boundingBox();
     expect(railBox?.x).toBe(47);
