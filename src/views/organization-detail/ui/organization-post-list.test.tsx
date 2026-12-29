@@ -2,51 +2,79 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { createCategory } from '@/entities/category/testing/create-category';
+import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 
+let mockSearch = '';
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockSearch) }));
+
+const ORGANIZATION_API_PATH = '/open-api/organizations/org-1';
+
 const originalFetch = global.fetch;
+// 글 목록 주소로 온 요청만 모두 여기로 온다.
 const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
+const categoryFetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
+const organizationFetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 
-const getCursor = (url: Parameters<typeof fetch>[0]) =>
-  new URL(String(url), 'https://api.example.com').searchParams.get('cursor');
+const FETCH_MOCKS_BY_PATH: Record<string, typeof fetchMock> = {
+  [ORGANIZATION_API_PATH]: organizationFetchMock,
+  [`${ORGANIZATION_API_PATH}/categories`]: categoryFetchMock,
+  [`${ORGANIZATION_API_PATH}/posts`]: fetchMock,
+};
 
-const getRequestedCursors = () => fetchMock.mock.calls.map(([url]) => getCursor(url));
+const toUrl = (url: Parameters<typeof fetch>[0]) => new URL(String(url), 'https://api.example.com');
 
-const respondWithPosts = (titles: string[], nextCursor: string | null = null) => {
-  const content = titles.map((title) => createPostListItem({ id: title, title }));
-  return {
+const getRequestedParams = (name: string) => fetchMock.mock.calls.map(([url]) => toUrl(url).searchParams.get(name));
+const getRequestedCursors = () => getRequestedParams('cursor');
+
+const respondWith = (data: unknown) =>
+  ({
     ok: true,
     status: 200,
     headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ data: { content, nextCursor, hasNext: nextCursor !== null, size: 20 } }),
-  } as unknown as Response;
+    json: async () => ({ data }),
+  }) as unknown as Response;
+
+const respondWithPosts = (titles: string[], nextCursor: string | null = null) => {
+  const content = titles.map((title) => createPostListItem({ id: title, title }));
+  return respondWith({ content, nextCursor, hasNext: nextCursor !== null, size: 20 });
 };
 
 const respondWithFailure = () =>
   ({ ok: false, status: 500, json: async () => ({ status: 998, data: null, message: '실패' }) }) as unknown as Response;
 
-const renderPostList = () => {
+const renderPostList = (search = '') => {
+  mockSearch = search;
   const { enterViewport } = stubIntersectionObserver();
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const createPostList = () => (
+    <QueryClientProvider client={queryClient}>
       <OrganizationPostList organizationId="org-1" />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(createPostList());
   // 화면이 다시 그려지기 전에 같은 신호가 또 올 수 있어 한 번에 두 번 보낸다.
   const reachListEnd = () =>
     act(async () => {
       enterViewport();
       enterViewport();
     });
-  return { reachListEnd };
+  const changeSearch = (nextSearch: string) => {
+    mockSearch = nextSearch;
+    rerender(createPostList());
+  };
+  return { reachListEnd, changeSearch };
 };
 
 describe('조직 글 목록', () => {
   beforeEach(() => {
     fetchMock.mockReset();
-    global.fetch = fetchMock;
+    categoryFetchMock.mockReset().mockResolvedValue(respondWith([]));
+    organizationFetchMock.mockReset().mockResolvedValue(respondWith(createOrganization({ postCount: 3 })));
+    global.fetch = (url, init) => FETCH_MOCKS_BY_PATH[toUrl(url).pathname](url, init);
   });
 
   afterEach(() => {
@@ -142,5 +170,99 @@ describe('조직 글 목록', () => {
     expect(screen.getByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
     expect(screen.queryByText('글을 불러오지 못했어요.')).not.toBeInTheDocument();
     expect(getRequestedCursors()).toEqual([null, 'cursor-2', 'cursor-2']);
+  });
+
+  it('주소의 카테고리를 경로로 찾아 그 id의 글만 부른다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ id: 'java-id', path: 'java', postCount: 1 })]));
+    fetchMock.mockResolvedValue(respondWithPosts(['자바 글']));
+    renderPostList('category=java');
+
+    expect(await screen.findByRole('link', { name: '블로그 글 자바 글' })).toBeInTheDocument();
+    expect(getRequestedParams('categoryId')).toEqual(['java-id']);
+  });
+
+  it('이 조직에 없는 카테고리면 글을 부르지 않고, 맞는 글이 없다고 안내하며 전체 글로 가는 길을 준다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 1 })]));
+    renderPostList('category=other-organization/java');
+
+    expect(await screen.findByText('고른 카테고리에 맞는 글이 없어요')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '전체 글 보기' })).toHaveAttribute('href', '/orgs/org-1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('고른 카테고리에 글이 하나도 없으면 맞는 글이 없다고 안내하고, 전체로 돌아가면 글을 기다린다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 0 })]));
+    fetchMock.mockResolvedValueOnce(respondWithPosts([]));
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    const { changeSearch } = renderPostList('category=java');
+
+    expect(await screen.findByText('고른 카테고리에 맞는 글이 없어요')).toBeInTheDocument();
+
+    changeSearch('');
+    expect(await screen.findByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
+    expect(screen.queryByText('아직 발행한 글이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('조직에 글이 하나도 없으면 카테고리 주소로 열어도 발행한 글이 없다고 안내한다', async () => {
+    organizationFetchMock.mockResolvedValue(respondWith(createOrganization({ postCount: 0 })));
+    renderPostList('category=java');
+
+    expect(await screen.findByText('아직 발행한 글이 없어요')).toBeInTheDocument();
+    expect(screen.queryByText('고른 카테고리에 맞는 글이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('카테고리 목록을 기다리는 동안 글 뼈대만 보이고 글을 부르지 않는다', async () => {
+    categoryFetchMock.mockReturnValue(new Promise(() => {}));
+    fetchMock.mockResolvedValue(respondWithPosts(['다른 글']));
+    renderPostList('category=java');
+    await waitFor(() => expect(categoryFetchMock).toHaveBeenCalled());
+
+    expect(screen.getByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { situation: '카테고리가 하나도 없으면', respondToCategories: () => respondWith([]) },
+    { situation: '카테고리를 불러오지 못하면', respondToCategories: () => respondWithFailure() },
+  ])('$situation 모든 글을 보이고 카테고리 버튼은 두지 않는다', async ({ respondToCategories }) => {
+    categoryFetchMock.mockResolvedValue(respondToCategories());
+    fetchMock.mockResolvedValue(respondWithPosts(['첫 글']));
+    renderPostList();
+
+    expect(await screen.findByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('글을 불러오지 못했어요.')).not.toBeInTheDocument();
+  });
+
+  it('카테고리를 골랐는데 목록을 불러오지 못하면 실패를 알리고, 다시 시도를 누르면 카테고리부터 읽는다', async () => {
+    const user = userEvent.setup();
+    categoryFetchMock.mockResolvedValueOnce(respondWithFailure());
+    categoryFetchMock.mockResolvedValueOnce(respondWith([createCategory({ id: 'java-id', path: 'java' })]));
+    fetchMock.mockResolvedValue(respondWithPosts(['자바 글']));
+    renderPostList('category=java');
+
+    expect(await screen.findByText('글을 불러오지 못했어요.')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByRole('link', { name: '블로그 글 자바 글' })).toBeInTheDocument();
+    expect(getRequestedParams('categoryId')).toEqual(['java-id']);
+  });
+
+  it('카테고리를 바꾸면 새 글이 올 때까지 앞의 글을 남겨 둔다', async () => {
+    let respondToCategoryPosts = (_response: Response) => {};
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 1 })]));
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['첫 글']));
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (respondToCategoryPosts = resolve)));
+    const { changeSearch } = renderPostList();
+    expect(await screen.findByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    changeSearch('category=java');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    await act(async () => respondToCategoryPosts(respondWithPosts(['자바 글'])));
+    expect(await screen.findByRole('link', { name: '블로그 글 자바 글' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '블로그 글 첫 글' })).not.toBeInTheDocument();
   });
 });
