@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 
 import type { UserProfileImageResponse } from '@/entities/user';
 import { useGetUserFollowCounts, UserProfileInfo } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
 import { UserBlockButton } from '@/features/user-block';
 import { UserFollowButton } from '@/features/user-follow';
 import { useOpenUserFollowModal } from '@/views/user-detail/lib/use-open-user-follow-modal';
@@ -30,13 +29,8 @@ export function UserProfileHeader({ userId, profile }: Props) {
         onFollowingsClick={() => openUserFollowModal('followings')}
       />
       <div className="flex items-center gap-3 md:shrink-0">
-        <UserFollowButton userId={userId} onRequireLogin={startGoogleLogin} />
-        <UserBlockButton
-          userId={userId}
-          userName={profile.authorName}
-          onRequireLogin={startGoogleLogin}
-          onSuccess={() => router.replace('/posts')}
-        />
+        <UserFollowButton userId={userId} />
+        <UserBlockButton userId={userId} userName={profile.authorName} onSuccess={() => router.replace('/posts')} />
       </div>
     </div>
   );

@@ -7,14 +7,12 @@ import { toast } from '@/shared/ui/toast';
 
 type Props = {
   userId: string;
-  onRequireLogin: () => void;
   className?: string;
 };
 
-export function UserFollowButton({ userId, onRequireLogin, className }: Props) {
+export function UserFollowButton({ userId, className }: Props) {
   const { isAuthPending, isFollowing, isUpdating, isOwnUser, toggleFollow } = useUserFollow({
     userId,
-    onRequireLogin,
     onError: (nextFollowingState) => {
       toast.error(nextFollowingState ? '팔로우에 실패했어요' : '팔로우 취소에 실패했어요');
     },

@@ -2,19 +2,19 @@
 
 import { UserX } from 'lucide-react';
 
-import { useGetMe } from '@/entities/user';
+import { useEnsureLoggedIn, useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block/lib/use-open-user-block-confirm-modal';
 import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   userId: string;
   userName: string;
-  onRequireLogin: () => void;
   onSuccess: () => void;
 };
 
-export function UserBlockButton({ userId, userName, onRequireLogin, onSuccess }: Props) {
+export function UserBlockButton({ userId, userName, onSuccess }: Props) {
   const { data: me, isPending } = useGetMe();
+  const ensureLoggedIn = useEnsureLoggedIn();
 
   const openUserBlockConfirmModal = useOpenUserBlockConfirmModal({
     userId,
@@ -25,10 +25,7 @@ export function UserBlockButton({ userId, userName, onRequireLogin, onSuccess }:
   if (isPending || me?.id === userId) return null;
 
   const handleClick = () => {
-    if (!me) {
-      onRequireLogin();
-      return;
-    }
+    if (!ensureLoggedIn()) return;
 
     openUserBlockConfirmModal();
   };

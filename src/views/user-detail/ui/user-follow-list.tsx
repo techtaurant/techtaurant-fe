@@ -3,7 +3,6 @@
 import Link from 'next/link';
 
 import { UserAvatar } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
 import { UserFollowButton } from '@/features/user-follow';
 import type { UserFollowListItemResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
@@ -49,11 +48,7 @@ export function UserFollowList({ users, isPending, isError, emptyMessage, onRetr
             <UserAvatar name={user.name} profileImageUrl={user.profileImageUrl} className="h-8 w-8 shrink-0" />
             <span className="truncate font-semibold">{user.name}</span>
           </Link>
-          <UserFollowButton
-            userId={user.userId}
-            onRequireLogin={startGoogleLogin}
-            className="h-7 min-w-0 shrink-0 px-3 text-sm"
-          />
+          <UserFollowButton userId={user.userId} className="h-7 min-w-0 shrink-0 px-3 text-sm" />
         </li>
       ))}
     </ul>

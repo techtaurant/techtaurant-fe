@@ -7,8 +7,7 @@ import { useRouter } from 'next/navigation';
 
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { PostTagList } from '@/entities/post-list';
-import { useGetMe, UserAvatar } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
+import { useEnsureLoggedIn, useGetMe, UserAvatar } from '@/entities/user';
 import { PostDetailOwnerMenu } from '@/features/post-detail-interactions';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
 import { useUserFollow } from '@/features/user-follow';
@@ -51,8 +50,8 @@ export function PostDetailArticleHeader({
 }: Props) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { data: me, isPending: isAuthPending } = useGetMe();
-  const isLoggedIn = !!me;
+  const { isPending: isAuthPending } = useGetMe();
+  const ensureLoggedIn = useEnsureLoggedIn();
   const {
     isFollowing: isFollowingAuthor,
     isUpdating: isFollowingUpdating,
@@ -63,7 +62,6 @@ export function PostDetailArticleHeader({
     onError: (nextFollowingState) => {
       toast.error(nextFollowingState ? FOLLOW_ERROR_MESSAGE : UNFOLLOW_ERROR_MESSAGE);
     },
-    onRequireLogin: startGoogleLogin,
     onSuccess: (nextFollowingState) => {
       toast.success(nextFollowingState ? `${authorName}님을 팔로우했어요` : `${authorName}님 팔로우를 해제했어요`);
     },
@@ -80,12 +78,7 @@ export function PostDetailArticleHeader({
   const isPrivate = status === PostDetailResponseStatus.PRIVATE;
 
   const handleBlockAuthorButtonClick = () => {
-    if (isAuthPending) return;
-
-    if (!isLoggedIn) {
-      startGoogleLogin();
-      return;
-    }
+    if (!ensureLoggedIn()) return;
 
     openUserBlockConfirmModal();
   };

@@ -6,6 +6,7 @@ import {
   getUserFollowCountsQueryKey,
   getUserFollowersQueryKey,
   getUserFollowingsQueryKey,
+  useEnsureLoggedIn,
   useGetMe,
   useGetUserFollowings,
 } from '@/entities/user';
@@ -14,13 +15,13 @@ import { useFollowUserApi, useUnfollowUserApi } from '@/shared/api/generated';
 type Params = {
   userId: string;
   onError?: (nextFollowingState: boolean) => void;
-  onRequireLogin: () => void;
   onSuccess?: (nextFollowingState: boolean) => void;
 };
 
-export const useUserFollow = ({ userId, onError, onRequireLogin, onSuccess }: Params) => {
+export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
   const queryClient = useQueryClient();
   const { data: me, isPending: isAuthPending } = useGetMe();
+  const ensureLoggedIn = useEnsureLoggedIn();
   const currentUserId = me?.id;
   const followingsQuery = useGetUserFollowings({
     enabled: Boolean(currentUserId),
@@ -55,11 +56,8 @@ export const useUserFollow = ({ userId, onError, onRequireLogin, onSuccess }: Pa
   const isUpdating = followMutation.isPending || unfollowMutation.isPending || followingsQuery.isFetching;
 
   const toggleFollow = () => {
-    if (isAuthPending || isOwnUser || isUpdating) return;
-    if (!currentUserId) {
-      onRequireLogin();
-      return;
-    }
+    if (isOwnUser || isUpdating) return;
+    if (!ensureLoggedIn()) return;
 
     const mutation = isFollowing ? unfollowMutation : followMutation;
     mutation.mutate({ targetUserId: userId });
