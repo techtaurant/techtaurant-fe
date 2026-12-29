@@ -30,7 +30,7 @@ export function OrganizationPostList({ organizationId }: Props) {
 
   const loadNextPage = () => {
     if (isFetching) return;
-    fetchNextPage();
+    fetchNextPage({ cancelRefetch: false });
   };
 
   if (isPending) return <OwnerPostsSkeleton />;
