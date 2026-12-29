@@ -13,6 +13,12 @@ const HANA = {
   profileImageUrl: null,
 };
 const DBMIN_MENTION = { userId: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c71', handle: 'dbmin' };
+const MINSU = {
+  id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c72',
+  name: '민수',
+  handle: 'minsu',
+  profileImageUrl: null,
+};
 const HANA_MENTION = { userId: HANA.id, handle: 'hana.dev' };
 const MCP_ROOM = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c81', name: 'MCP' };
 const POSTGRESQL_ROOM = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c82', name: 'PostgreSQL' };
@@ -190,5 +196,101 @@ describe('MessageCard', () => {
     expect(screen.getAllByTestId('message-thread-line')).toHaveLength(2);
     const lastRow = getRows(container)[1];
     expect(within(lastRow).getByTestId('message-thread-line')).toBeInTheDocument();
+  });
+
+  it('답글은 받은 순서대로 이어지고, 마지막 행을 뺀 행마다 세로선이 하나씩 있으며, 방 태그는 맨 위 메시지에만 있다', () => {
+    const contents = ['맨 위 메시지', '첫째 답글', '둘째 답글', '셋째 답글', '넷째 답글'];
+    const [message, ...replies] = contents.map((content, index) =>
+      createMessage({
+        id: `message-${index}`,
+        kind: index === 0 ? 'MESSAGE' : 'REPLY',
+        rooms: [MCP_ROOM],
+        content,
+        // 시각으로 다시 줄 세우면 드러나도록 뒤의 답글일수록 먼저 쓴 것으로 둔다.
+        createdAt: `2026-12-25T0${4 - index}:00:00Z`,
+      }),
+    );
+    const { container } = render(<MessageCard message={message} replies={replies} />);
+
+    const rows = getRows(container);
+    expect(rows).toHaveLength(5);
+    rows.forEach((row, index) => expect(row).toHaveTextContent(contents[index]));
+    expect(rows.map((row) => within(row).queryAllByTestId('message-thread-line').length)).toEqual([1, 1, 1, 1, 0]);
+    expect(rows.map((row) => within(row).queryAllByRole('link', { name: '#MCP' }).length)).toEqual([1, 0, 0, 0, 0]);
+  });
+
+  it('답글의 답글에만 누구에게 답했는지 본문 앞에 그 사람의 프로필로 가는 @아이디가 붙는다', () => {
+    const replies = [
+      createMessage({ id: 'reply', kind: 'REPLY', author: HANA, content: '첫 답글', parentAuthor: null }),
+      createMessage({ id: 'nested', kind: 'REPLY', author: MINSU, content: '답글의 답글', parentAuthor: HANA }),
+    ];
+    const { container } = render(<MessageCard message={createMessage({ author: MINSU })} replies={replies} />);
+
+    const [, replyRow, nestedReplyRow] = getRows(container);
+    expect(screen.getByText('첫 답글')).toBeInTheDocument();
+    expect(replyRow).not.toHaveTextContent('@');
+    expect(nestedReplyRow).toHaveTextContent('@hana.dev 답글의 답글');
+    expect(within(nestedReplyRow).getByRole('link', { name: '@hana.dev' })).toHaveAttribute(
+      'href',
+      `/users/${HANA.id}`,
+    );
+  });
+
+  it('답글의 답글이어도 누구에게 답했는지 알 수 없으면 본문만 있다', () => {
+    const nestedReply = createMessage({
+      kind: 'REPLY',
+      author: MINSU,
+      content: '차단한 사람의 답글에 단 답글',
+      rootMessageId: 'root',
+      parentMessageId: 'banned-reply',
+      parentAuthor: null,
+    });
+    const { container } = render(<MessageCard message={createMessage({ id: 'root' })} replies={[nestedReply]} />);
+
+    expect(screen.getByText('차단한 사람의 답글에 단 답글')).toBeInTheDocument();
+    expect(getRows(container)[1]).not.toHaveTextContent('@');
+  });
+
+  it('본문이 빈 답글의 답글은 누구에게 답했는지만 보인다', () => {
+    const nestedReply = createMessage({ id: 'nested', kind: 'REPLY', author: MINSU, content: '', parentAuthor: HANA });
+    render(<MessageCard message={createMessage({ author: MINSU, content: '맨 위 메시지' })} replies={[nestedReply]} />);
+
+    const mention = screen.getByRole('link', { name: '@hana.dev' });
+    expect(mention).toHaveAttribute('href', `/users/${HANA.id}`);
+    expect(mention.parentElement?.textContent).toBe('@hana.dev');
+  });
+
+  it('차단한 사람의 답글은 시각만 남기고 가리며, 갈 곳과 버튼이 없고, 그 아래 다른 사람의 답글은 그대로다', () => {
+    const maskedAuthor = { ...HANA, name: 'banned_a1b2c3', handle: 'banned_a1b2c3' };
+    const createdAt = '2026-12-25T02:10:00Z';
+    const replies = [
+      createMessage({ id: 'banned', kind: 'REPLY', author: maskedAuthor, content: '', isBanned: true, createdAt }),
+      createMessage({ id: 'below', kind: 'REPLY', author: MINSU, content: '그 아래 답글', parentAuthor: null }),
+    ];
+    const { container } = render(
+      <MessageCard
+        message={createMessage({ author: MINSU })}
+        replies={replies}
+        renderRow={(row) => (
+          <MessageRow
+            {...row}
+            actions={<button type="button">추천</button>}
+            moreMenu={<button type="button">더 보기</button>}
+          />
+        )}
+      />,
+    );
+
+    const rows = getRows(container);
+    expect(rows).toHaveLength(3);
+    const [, bannedRow, rowBelow] = rows;
+    expect(bannedRow.textContent).toBe('차단한 사용자11:10차단한 사용자의 답글이에요');
+    expect(within(bannedRow).queryByRole('link')).not.toBeInTheDocument();
+    expect(bannedRow.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
+    expect(bannedRow.querySelector('[class*="bg-hue-"]')).not.toBeInTheDocument();
+    expect(within(bannedRow).getByTestId('message-thread-line')).toBeInTheDocument();
+    expect(within(rowBelow).getByRole('link', { name: '민수' })).toBeInTheDocument();
+    expect(within(rowBelow).getByText('그 아래 답글')).toBeInTheDocument();
+    expect(within(rowBelow).getAllByRole('button')).toHaveLength(2);
   });
 });
