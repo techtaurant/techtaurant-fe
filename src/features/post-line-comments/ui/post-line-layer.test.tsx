@@ -36,6 +36,38 @@ const POST_LINES: PostLinesResponse = {
     { id: LINE_ID_WITHOUT_ELEMENT, lineNumber: 12, isCode: false },
   ],
 };
+const FOLDED_LINE_ID = '91be37f2-1';
+const POST_WITH_FOLDS = {
+  updatedAt: UPDATED_AT,
+  content: `비동기 I/O를 켰어요.
+
+<details>
+<summary>바깥 접기</summary>
+
+<details>
+<summary>안쪽 접기</summary>
+
+접힌 문단
+
+</details>
+
+</details>
+
+<details>
+<summary>다른 접기</summary>
+
+다른 문단
+
+</details>`,
+};
+const LINES_WITH_FOLDS: PostLinesResponse = {
+  postUpdatedAt: UPDATED_AT,
+  lines: [
+    { id: 'a8ea50b2-1', lineNumber: 1, isCode: false },
+    { id: FOLDED_LINE_ID, lineNumber: 9, isCode: false },
+    { id: 'c60d8e15-1', lineNumber: 18, isCode: false },
+  ],
+};
 
 const originalFetch = global.fetch;
 const originalScrollIntoView = Element.prototype.scrollIntoView;
@@ -87,6 +119,9 @@ const readLines = (container: HTMLElement) =>
 const waitForLines = (container: HTMLElement) => waitFor(() => expect(readLines(container)).not.toEqual([]));
 
 const getSelectedLines = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-selected]'));
+
+const readOpenFolds = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('details[open] > summary'), (summary) => summary.textContent);
 
 const passMoment = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
@@ -160,7 +195,37 @@ describe('줄 링크로 연 글', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
-  it('줄 목록을 받기 전에 독자가 화면을 움직였으면 줄을 표시만 하고 옮기지 않는다', async () => {
+  it('닫힌 접기 안의 줄은 그 줄을 감싼 접기만 펼친 뒤 옮기고, 독자가 다시 접으면 또 펼치지 않는다', async () => {
+    fetchPostDetail.mockReturnValue(POST_WITH_FOLDS);
+    fetchPostLines.mockReturnValue(LINES_WITH_FOLDS);
+    const openFoldsWhenScrolled: (string | null)[][] = [];
+    scrollIntoView.mockImplementation(() => openFoldsWhenScrolled.push(readOpenFolds(document.body)));
+    const { container, readAgain } = openPost(FOLDED_LINE_ID);
+    await waitForLines(container);
+    await passMoment();
+
+    expect(getSelectedLines(container)).toEqual([container.querySelector(`[data-line="${FOLDED_LINE_ID}"]`)]);
+    expect(openFoldsWhenScrolled).toEqual([['바깥 접기', '안쪽 접기']]);
+
+    container.querySelectorAll('details').forEach((fold) => (fold.open = false));
+    const editedAt = '2026-12-13T00:03:00.215785Z';
+    fetchPostDetail.mockReturnValue({ ...POST_WITH_FOLDS, updatedAt: editedAt });
+    // 줄 목록이 한 번 더 옛것으로 오면 표시를 지웠다가 다시 붙인다.
+    fetchPostLines
+      .mockReturnValueOnce(LINES_WITH_FOLDS)
+      .mockReturnValue({ ...LINES_WITH_FOLDS, postUpdatedAt: editedAt });
+    await readAgain();
+    await waitFor(() => expect(fetchPostLines).toHaveBeenCalledTimes(3));
+    await passMoment();
+
+    expect(getSelectedLines(container)).toHaveLength(1);
+    expect(readOpenFolds(container)).toEqual([]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('줄 목록을 받기 전에 독자가 화면을 움직였으면 줄을 표시만 하고, 접기를 펼치거나 옮기지 않는다', async () => {
+    fetchPostDetail.mockReturnValue(POST_WITH_FOLDS);
+    fetchPostLines.mockReturnValue(LINES_WITH_FOLDS);
     let sendPostLines = () => {};
     const postLinesSent = new Promise<void>((resolve) => (sendPostLines = resolve));
     global.fetch = jest.fn(async (url) => {
@@ -169,14 +234,15 @@ describe('줄 링크로 연 글', () => {
       await postLinesSent;
       return createJsonResponse(fetchPostLines());
     });
-    const { container } = openPost('a8ea50b2-1');
+    const { container } = openPost(FOLDED_LINE_ID);
 
     fireEvent.wheel(await screen.findByText('비동기 I/O를 켰어요.'));
     sendPostLines();
     await waitForLines(container);
     await passMoment();
 
-    expect(getSelectedLines(container)).toEqual([container.querySelector('[data-line="a8ea50b2-1"]')]);
+    expect(getSelectedLines(container)).toEqual([container.querySelector(`[data-line="${FOLDED_LINE_ID}"]`)]);
+    expect(readOpenFolds(container)).toEqual([]);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
