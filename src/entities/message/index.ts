@@ -1,3 +1,5 @@
+export { useCreateMessage } from '@/entities/message/api/use-create-message';
+export { useCreateMessageReply } from '@/entities/message/api/use-create-message-reply';
 export {
   getMessageRepliesQueryKey,
   getMessagesQueryKey,

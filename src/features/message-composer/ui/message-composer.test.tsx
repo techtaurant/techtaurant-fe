@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 
 import type { MessageComposerSubmission } from '@/entities/message';
 import { startGoogleLogin, useGetMe } from '@/entities/user';
@@ -11,6 +12,7 @@ import { toast, Toaster } from '@/shared/ui/toast';
 jest.mock('@/entities/user/api/use-get-me', () => ({ useGetMe: jest.fn() }));
 jest.mock('@/entities/user/lib/start-google-login', () => ({ startGoogleLogin: jest.fn() }));
 
+const REPLY_TARGET = { messageId: 'i1', authorName: '데브옵스 리', content: '어제 장애 회고 정리하다가 느낀 점.' };
 const SEND_FAILED_MESSAGE = '메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.';
 const MENTION_REFUSED_MESSAGE = '언급할 수 없는 사용자가 있어요. 해당 멘션을 지우고 다시 보내 주세요.';
 
@@ -20,9 +22,9 @@ const setMe = (me: { data?: { id: string }; isPending: boolean }) => {
   jest.mocked(useGetMe).mockReturnValue(me as ReturnType<typeof useGetMe>);
 };
 
-const composer = () => (
+const composer = (props: Partial<ComponentProps<typeof MessageComposer>> = {}) => (
   <>
-    <MessageComposer placeholder="#incident에 메시지 보내기" onSubmit={onSubmit} />
+    <MessageComposer placeholder="#incident에 메시지 보내기" onSubmit={onSubmit} {...props} />
     <Toaster />
   </>
 );
@@ -130,6 +132,52 @@ describe('메시지 입력창', () => {
     await user.keyboard('{Enter}');
     expect(onSubmit).toHaveBeenCalledWith({ content: '첫 줄\n둘째 줄' });
     expect(getTextarea().closest('[data-multiline]')).toHaveAttribute('data-multiline', 'false');
+  });
+
+  it('답글 모드가 되면 쓰던 글을 두고 글칸에 포커스를 옮기며, 보내면 답할 메시지의 id를 넘긴다', async () => {
+    const user = userEvent.setup();
+    const onCancelReply = jest.fn();
+    const { rerender } = render(composer());
+    await user.type(getTextarea(), '저도 ');
+    act(() => getTextarea().blur());
+
+    rerender(composer({ replyTarget: REPLY_TARGET, onCancelReply }));
+    const band = screen.getByText(/님에게 답글/);
+    expect(band).toHaveTextContent(`데브옵스 리님에게 답글 · ${REPLY_TARGET.content}`);
+    expect(getTextarea()).toHaveAttribute('placeholder', '답글 남기기');
+    expect(getTextarea()).toHaveFocus();
+
+    await user.keyboard('같은 증상이었어요{Enter}');
+    expect(onSubmit.mock.calls).toEqual([[{ content: '저도 같은 증상이었어요', replyToMessageId: 'i1' }]]);
+
+    await user.click(screen.getByRole('button', { name: '답글 취소' }));
+    expect(onCancelReply).toHaveBeenCalledTimes(1);
+    expect(getTextarea()).toHaveFocus();
+  });
+
+  it('받은 띠를 글칸 위에 보이고, 답글을 쓰는 동안에는 답글 띠만 보인다', () => {
+    const contextBand = <p>12번째 줄</p>;
+    const { rerender } = render(composer({ contextBand }));
+    const band = screen.getByText('12번째 줄');
+    expect(band.compareDocumentPosition(getTextarea())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    rerender(composer({ contextBand, replyTarget: REPLY_TARGET }));
+
+    expect(screen.queryByText('12번째 줄')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '답글 취소' })).toBeInTheDocument();
+  });
+
+  it('답글을 보내지 못하면 글을 되돌리고 답글 대상을 그대로 둔다', async () => {
+    const onCancelReply = jest.fn();
+    render(composer({ replyTarget: REPLY_TARGET, onCancelReply }));
+    onSubmit.mockRejectedValueOnce(new ApiError({ httpStatus: 400, customStatusCode: 11008 }));
+
+    await userEvent.type(getTextarea(), '@hana 봐 주세요{Enter}');
+
+    expect(await screen.findByText(MENTION_REFUSED_MESSAGE)).toBeInTheDocument();
+    expect(getTextarea()).toHaveValue('@hana 봐 주세요');
+    expect(screen.getByRole('button', { name: '답글 취소' })).toBeInTheDocument();
+    expect(onCancelReply).not.toHaveBeenCalled();
   });
 
   it('화면이 보내지 않으면 글만 되돌리고, 요청이 실패하면 글을 되돌리고 알린다', async () => {
