@@ -6,7 +6,6 @@ import { PostDetailView } from '@/views/post-detail/ui/post-detail-view';
 
 jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn() }));
-jest.mock('@/features/auth', () => ({ startGoogleLogin: jest.fn() }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({ PostDetailActionBar: () => null }));
 jest.mock('@/views/post-detail/model/use-record-post-view-once', () => ({ useRecordPostViewOnce: jest.fn() }));

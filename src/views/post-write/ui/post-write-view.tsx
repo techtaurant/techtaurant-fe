@@ -1,10 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
-import { useGetMe } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
 import { HOME_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
@@ -28,7 +26,6 @@ export function PostWriteView() {
   const categoryRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const { data: me, isPending: isAuthPending } = useGetMe();
   const {
     categoryPath,
     content,
@@ -57,8 +54,6 @@ export function PostWriteView() {
     onContentChange: handleContentChange,
   });
 
-  const isLoggedIn = !!me;
-
   const handleExitClick = () => {
     if (isEditMode) {
       router.back();
@@ -67,16 +62,6 @@ export function PostWriteView() {
 
     window.location.replace(HOME_PATH);
   };
-
-  useEffect(() => {
-    if (isAuthPending || isLoggedIn) return;
-
-    startGoogleLogin();
-  }, [isAuthPending, isLoggedIn]);
-
-  if (!isLoggedIn) {
-    return null;
-  }
 
   const { html } = renderPostMarkdown(content, attachmentPreviewUrls, highlightCode);
 

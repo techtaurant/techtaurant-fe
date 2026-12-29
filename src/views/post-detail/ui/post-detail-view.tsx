@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { useGetPostDetail } from '@/entities/post-detail';
-import { startGoogleLogin } from '@/features/auth';
+import { startGoogleLogin } from '@/entities/user';
 import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar } from '@/features/post-detail-interactions';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';

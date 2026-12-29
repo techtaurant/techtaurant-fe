@@ -3,8 +3,7 @@
 import { UserRound } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
-import { useGetMe } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth/lib/login';
+import { startGoogleLogin, useGetMe } from '@/entities/user';
 import { cn } from '@/shared/lib/cn';
 import { getMyProfileTabItem, MOBILE_TAB_ITEMS } from '@/widgets/app-shell/config/navigation';
 import { BottomNavigationLink } from '@/widgets/app-shell/ui/bottom-navigation-link';

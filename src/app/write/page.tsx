@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { LoginRequired } from '@/features/auth';
 import { PostWriteView } from '@/views/post-write';
 
 export const dynamic = 'force-dynamic';
@@ -10,5 +11,11 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <PostWriteView />;
+  return (
+    <main className="flex min-h-dvh flex-col">
+      <LoginRequired>
+        <PostWriteView />
+      </LoginRequired>
+    </main>
+  );
 }
