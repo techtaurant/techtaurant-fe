@@ -1,12 +1,9 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
-import { UserBlockButton } from '@/features/user-block';
-import { UserFollowButton } from '@/features/user-follow';
 import type { UserProfileResponse } from '@/shared/api/generated';
 import { useOpenUserFollowModal } from '@/views/user-detail/lib/use-open-user-follow-modal';
 import { UserOrganizationList } from '@/views/user-detail/ui/user-organization-list';
+import { UserProfileActions } from '@/views/user-detail/ui/user-profile-actions';
 import { OwnerHeader } from '@/widgets/owner-page';
 
 type Props = {
@@ -14,7 +11,6 @@ type Props = {
 };
 
 export function UserProfileHeader({ profile }: Props) {
-  const router = useRouter();
   const { id, name, handle, bio, profileImageUrl, followerCount } = profile;
   const openUserFollowModal = useOpenUserFollowModal(id);
 
@@ -27,11 +23,7 @@ export function UserProfileHeader({ profile }: Props) {
         onClick={() => openUserFollowModal('followers')}
       />
       <UserOrganizationList userId={id} />
-      {/* 내 프로필에는 두 버튼이 모두 없다. 빈 줄이 간격을 차지하지 않게 숨긴다. */}
-      <div className="flex items-center gap-3 empty:hidden">
-        <UserFollowButton userId={id} />
-        <UserBlockButton userId={id} userName={name} onSuccess={() => router.replace('/posts')} />
-      </div>
+      <UserProfileActions userId={id} userName={name} />
     </OwnerHeader>
   );
 }
