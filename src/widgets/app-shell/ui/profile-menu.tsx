@@ -1,13 +1,11 @@
 'use client';
 
-import { Ban, Languages, LogOut, UserPen } from 'lucide-react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { type ReactElement, useState } from 'react';
+import type { ReactElement } from 'react';
 
 import { UserAvatar } from '@/entities/user';
-import { requestLogout } from '@/features/auth/lib/logout';
-import { BannedUsersDialog, LanguageDialog, THEME_OPTIONS, useOpenProfileEditModal } from '@/features/setting';
+import { BannedUsersDialog, LanguageDialog, THEME_OPTIONS } from '@/features/setting';
 import type { UserResponse } from '@/shared/api/generated';
 import {
   DropdownMenu,
@@ -20,14 +18,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { toast } from '@/shared/ui/toast';
 import {
   getProfileMenuContentItems,
   PROFILE_MENU_TOOL_ITEMS,
   type ShellNavItem,
 } from '@/widgets/app-shell/config/navigation';
-
-const LOGOUT_FAILED_MESSAGE = '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.';
+import { type AccountMenuItem, useAccountMenu } from '@/widgets/app-shell/model/use-account-menu';
 
 type Props = {
   user: UserResponse;
@@ -37,8 +33,7 @@ type Props = {
 };
 
 export function ProfileMenu({ user, trigger, side, align }: Props) {
-  const [isLanguageDialogOpen, setIsLanguageDialogOpen] = useState(false);
-  const [isBannedUsersDialogOpen, setIsBannedUsersDialogOpen] = useState(false);
+  const { accountItems, languageDialogProps, bannedUsersDialogProps } = useAccountMenu();
 
   return (
     <>
@@ -57,19 +52,16 @@ export function ProfileMenu({ user, trigger, side, align }: Props) {
           )}
           <ThemeGroup />
           <DropdownMenuSeparator />
-          <AccountGroup
-            onLanguageClick={() => setIsLanguageDialogOpen(true)}
-            onBannedUsersClick={() => setIsBannedUsersDialogOpen(true)}
-          />
+          <AccountGroup accountItems={accountItems} />
         </DropdownMenuContent>
       </DropdownMenu>
-      <LanguageDialog open={isLanguageDialogOpen} onOpenChange={setIsLanguageDialogOpen} />
-      <BannedUsersDialog open={isBannedUsersDialogOpen} onOpenChange={setIsBannedUsersDialogOpen} />
+      <LanguageDialog {...languageDialogProps} />
+      <BannedUsersDialog {...bannedUsersDialogProps} />
     </>
   );
 }
 
-function ProfileMenuHeader({ user }: Pick<Props, 'user'>) {
+export function ProfileMenuHeader({ user }: Pick<Props, 'user'>) {
   return (
     <div className="flex items-center gap-3 px-3 py-2">
       <span aria-hidden>
@@ -115,42 +107,16 @@ function ThemeGroup() {
   );
 }
 
-type AccountGroupProps = {
-  onLanguageClick: () => void;
-  onBannedUsersClick: () => void;
-};
-
-function AccountGroup({ onLanguageClick, onBannedUsersClick }: AccountGroupProps) {
-  const openProfileEditModal = useOpenProfileEditModal();
-
-  const handleLogout = async () => {
-    try {
-      await requestLogout();
-      window.location.reload();
-    } catch {
-      toast.error(LOGOUT_FAILED_MESSAGE);
-    }
-  };
-
+function AccountGroup({ accountItems }: { accountItems: AccountMenuItem[] }) {
   return (
     <DropdownMenuGroup>
       <DropdownMenuLabel>계정</DropdownMenuLabel>
-      <DropdownMenuItem onClick={openProfileEditModal}>
-        <UserPen aria-hidden />
-        프로필 편집
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={onLanguageClick}>
-        <Languages aria-hidden />
-        언어
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={onBannedUsersClick}>
-        <Ban aria-hidden />
-        차단한 계정
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={handleLogout}>
-        <LogOut aria-hidden />
-        로그아웃
-      </DropdownMenuItem>
+      {accountItems.map((accountItem) => (
+        <DropdownMenuItem key={accountItem.label} onClick={accountItem.onSelect}>
+          <accountItem.icon aria-hidden />
+          {accountItem.label}
+        </DropdownMenuItem>
+      ))}
     </DropdownMenuGroup>
   );
 }
