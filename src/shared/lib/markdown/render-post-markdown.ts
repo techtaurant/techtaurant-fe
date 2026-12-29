@@ -263,13 +263,7 @@ const parsePostMarkdown = (
 // 본문은 이미지를 `![alt](attachmentId)`로 참조한다. attachmentId는 URI 형태가 아니라
 // ALLOWED_URI를 통과하지 못해 sanitize 단계에서 지워지므로, 그 전에 토큰의 src를 바꾼다.
 const replaceAttachmentImageSources = (tokens: Token[], presignedUrlByAttachmentId: Map<string, string>) => {
-  for (const token of tokens) {
-    if (token.children) {
-      replaceAttachmentImageSources(token.children, presignedUrlByAttachmentId);
-    }
-
-    if (token.type !== IMAGE_TOKEN_TYPE) continue;
-
+  for (const token of getImageTokens(tokens)) {
     const attachmentId = token.attrGet('src');
     const presignedUrl = attachmentId && presignedUrlByAttachmentId.get(attachmentId);
 
@@ -279,4 +273,18 @@ const replaceAttachmentImageSources = (tokens: Token[], presignedUrlByAttachment
       token.attrSet('src', '');
     }
   }
+};
+
+// 이미지의 설명 안에 적은 이미지는 글자로만 남으므로 찾지 않는다.
+const getImageTokens = (tokens: Token[]): Token[] => {
+  return tokens.flatMap((token) => (token.type === IMAGE_TOKEN_TYPE ? [token] : getImageTokens(token.children ?? [])));
+};
+
+/**
+ * 게시물 마크다운에서 이미지로 그려지는 첨부의 ID를 나온 순서대로 돌려줍니다.
+ */
+export const getPostImageAttachmentIds = (markdownSource: string) => {
+  const imageSources = getImageTokens(markdown.parse(markdownSource, {})).map((token) => token.attrGet('src') ?? '');
+
+  return [...new Set(imageSources.filter(isUuid))];
 };
