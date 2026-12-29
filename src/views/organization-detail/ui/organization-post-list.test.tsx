@@ -34,7 +34,13 @@ const renderPostList = () => {
       <OrganizationPostList organizationId="org-1" />
     </QueryClientProvider>,
   );
-  return { reachListEnd: () => act(async () => enterViewport()) };
+  // 화면이 다시 그려지기 전에 같은 신호가 또 올 수 있어 한 번에 두 번 보낸다.
+  const reachListEnd = () =>
+    act(async () => {
+      enterViewport();
+      enterViewport();
+    });
+  return { reachListEnd };
 };
 
 describe('조직 글 목록', () => {
