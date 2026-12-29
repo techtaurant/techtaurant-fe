@@ -16,7 +16,6 @@ const UNREAD_COUNT_PATH = '/api/notifications/unread-count';
 const API_DATA: Record<string, unknown> = {
   [ME_PATH]: { id: 'my-id', name: '압록희', email: 'me@example.com', profileImageUrl: '' },
   [UNREAD_COUNT_PATH]: { unreadCount: 1 },
-  '/api/notifications': { content: [] },
 };
 
 const respondToLoggedInUser = async (input: Parameters<typeof fetch>[0]) => {
@@ -55,7 +54,7 @@ const renderHeaderOnPostList = () => {
 
 const renderLoggedInHeaderOnPostList = async () => {
   const navigation = renderHeaderOnPostList();
-  await screen.findByRole('button', { name: '알림' });
+  await screen.findByLabelText('알림');
   await screen.findByText('1');
 
   return navigation;
@@ -100,15 +99,15 @@ describe('화면을 옮겨도 남아 있는 헤더', () => {
     expect(countRequests(ME_PATH)).toBe(1);
   });
 
-  it('알림 창을 연 채 화면을 옮기면 창만 닫히고 알림 버튼은 그대로 보인다', async () => {
+  it('화면을 옮겨도 활동 화면으로 가는 알림 링크와 프로필 메뉴를 모두 쓸 수 있다', async () => {
     const { moveToSearch } = await renderLoggedInHeaderOnPostList();
-    fireEvent.click(screen.getByRole('button', { name: '알림' }));
-    expect(await screen.findByText('새 알림이 없습니다.')).toBeInTheDocument();
 
     moveToSearch();
 
-    expect(screen.queryByText('새 알림이 없습니다.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '알림' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '알림' })).toHaveAttribute('href', '/activity');
+    fireEvent.click(screen.getByRole('button', { name: '압록희 내 프로필' }));
+    expect(await screen.findByRole('menuitem', { name: '프로필 편집' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: '로그아웃' })).toBeInTheDocument();
   });
 
   it('프로필 메뉴를 연 채 화면을 옮기면 메뉴만 닫히고 메뉴를 여는 버튼은 그대로 보인다', async () => {
