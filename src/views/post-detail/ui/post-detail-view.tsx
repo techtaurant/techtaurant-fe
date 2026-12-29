@@ -7,8 +7,10 @@ import { useGetPostDetail } from '@/entities/post-detail';
 import { startGoogleLogin } from '@/entities/user';
 import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar } from '@/features/post-detail-interactions';
+import { ApiError } from '@/shared/api/api-error';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { PostContent } from '@/shared/ui/post-content';
 import { useRecordPostViewOnce } from '@/views/post-detail/model/use-record-post-view-once';
@@ -16,6 +18,9 @@ import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-arti
 import { PostDetailCover } from '@/views/post-detail/ui/post-detail-cover';
 import { PostDetailSkeleton } from '@/views/post-detail/ui/post-detail-skeleton';
 import { PostDetailToc } from '@/views/post-detail/ui/post-detail-toc';
+import { PostDeleted, PostNotFound } from '@/views/post-detail/ui/post-detail-unavailable';
+
+const LOAD_ERROR_TITLE = '글을 불러오지 못했어요';
 
 type Props = {
   postId: string;
@@ -25,7 +30,10 @@ export function PostDetailView({ postId }: Props) {
   const commentsRef = useRef<HTMLElement>(null);
   const [commentFocusRequestKey, setCommentFocusRequestKey] = useState(0);
   const [isCommentsLoaded, setIsCommentsLoaded] = useState(false);
-  const { data: post, isPending } = useGetPostDetail(postId);
+  const { data: post, error, isPending, refetch } = useGetPostDetail(postId);
+  // 다시 읽기 시작하면 조회의 error가 비워진다. 누른 "다시 시도"가 사라져 포커스를 잃지 않게 마지막 실패를 계속 보인다.
+  const [lastError, setLastError] = useState(error);
+  if (error && error !== lastError) setLastError(error);
 
   const target = useSearchParams().get('target');
 
@@ -60,7 +68,17 @@ export function PostDetailView({ postId }: Props) {
   };
 
   if (!post) {
-    return isPending ? <PostDetailSkeleton /> : null;
+    if (isPending && !lastError) return <PostDetailSkeleton />;
+
+    const httpStatus = lastError instanceof ApiError ? lastError.httpStatus : undefined;
+    if (httpStatus === 404) return <PostNotFound />;
+    if (httpStatus === 410) return <PostDeleted />;
+
+    return (
+      <PageColumn className="flex-1">
+        <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />
+      </PageColumn>
+    );
   }
 
   const authorId = post.author.id;

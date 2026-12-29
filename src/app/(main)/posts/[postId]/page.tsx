@@ -1,9 +1,11 @@
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
 
 import { fetchPostDetail } from '@/entities/post-detail';
 import { getPostDetailApi } from '@/shared/api/generated';
+import { isUuid } from '@/shared/lib/is-uuid';
 import { buildPostDetailMetadata, PostDetailView } from '@/views/post-detail';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +18,8 @@ type Props = {
 
 export async function generateMetadata({ params }: Props, parent: ResolvingMetadata): Promise<Metadata> {
   const { postId } = await params;
+  if (!isUuid(postId)) notFound();
+
   const parentOpenGraph = (await parent).openGraph;
 
   try {
@@ -30,6 +34,8 @@ export async function generateMetadata({ params }: Props, parent: ResolvingMetad
 
 export default async function Page({ params }: Props) {
   const { postId } = await params;
+  if (!isUuid(postId)) notFound();
+
   const queryClient = new QueryClient();
   const cookieHeader = (await cookies()).toString();
 
