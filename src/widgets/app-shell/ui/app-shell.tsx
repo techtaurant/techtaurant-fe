@@ -7,8 +7,8 @@ import { SidebarInset, SidebarProvider } from '@/shared/ui/sidebar';
 import { useSidebarOpen } from '@/widgets/app-shell/model/use-sidebar-open';
 import { useUnreadKinds } from '@/widgets/app-shell/model/use-unread-kinds';
 import { AppSidebar } from '@/widgets/app-shell/ui/app-sidebar';
-import { BottomNavigation } from '@/widgets/app-shell/ui/bottom-navigation';
 import { Header } from '@/widgets/app-shell/ui/header';
+import { MobileTabBar } from '@/widgets/app-shell/ui/mobile-tab-bar';
 
 type Props = {
   children: ReactNode;
@@ -26,11 +26,15 @@ export function AppShell({ children }: Props) {
           <div className="md:hidden">
             <Header />
           </div>
-          <div data-testid="app-shell-content" className={cn('pt-app-header flex flex-1 flex-col pb-16', 'md:pb-0')}>
+          {/* 본문 안에서 z-index를 쓰는 요소가 하단 탭 위로 올라오지 않게 isolate로 가둔다. */}
+          <div
+            data-testid="app-shell-content"
+            className={cn('pt-app-header pb-above-tab-bar isolate flex flex-1 flex-col', 'md:pb-0')}
+          >
             {children}
           </div>
         </SidebarInset>
-        <BottomNavigation />
+        <MobileTabBar unreadKinds={unreadKinds} />
       </SidebarProvider>
     </div>
   );

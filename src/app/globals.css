@@ -234,6 +234,11 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* 가로로 눕힌 휴대폰의 노치 자리를 비운다. */
+@utility px-safe-area {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
 @utility pb-above-tab-bar {
   padding-bottom: calc(var(--spacing-tab-bar) + env(safe-area-inset-bottom));
 }

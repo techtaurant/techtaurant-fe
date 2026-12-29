@@ -5,7 +5,6 @@ import {
   DRAFT_LIST_PATH,
   getProfilePath,
   HOME_PATH,
-  POST_LIST_PATH,
   SEARCH_PATH,
   WRITE_PATH,
 } from '@/shared/config/navigation';
@@ -29,18 +28,18 @@ export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
 ];
 
-export const MOBILE_TAB_ITEMS: ShellNavItem[] = [
-  { label: '게시글', href: POST_LIST_PATH, icon: FileText },
+const MOBILE_TAB_ITEMS: ShellNavItem[] = [
+  { label: '홈', href: HOME_PATH, icon: House },
   { label: '검색', href: SEARCH_PATH, icon: Search },
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
+  { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true, unreadKind: 'activity' },
 ];
 
-// 내 프로필 주소에는 로그인한 사람의 id가 들어가므로 상수로 둘 수 없다.
-export const getMyProfileTabItem = (userId: string): ShellNavItem => ({
-  label: '내 글',
-  href: getProfilePath(userId),
-  icon: UserRound,
-});
+export const PROFILE_TAB = { label: '프로필', icon: UserRound };
+
+// 내 프로필 주소에는 로그인한 사람의 id가 들어가므로, 내 id를 알 때만 "프로필"이 있다.
+export const getMobileTabItems = (myUserId?: string): ShellNavItem[] =>
+  myUserId ? [...MOBILE_TAB_ITEMS, { ...PROFILE_TAB, href: getProfilePath(myUserId) }] : MOBILE_TAB_ITEMS;
 
 export const getProfileMenuContentItems = (userId: string): ShellNavItem[] => [
   { label: '내 프로필', href: getProfilePath(userId), icon: UserRound },
