@@ -6,6 +6,7 @@ import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-pro
 
 const ROOT_MESSAGE_ID = '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c01';
 const MESSAGE_ID = '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c02';
+const OTHER_MESSAGE_ID = '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c03';
 const FIRST_PAGE_CURSOR = '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c12';
 
 // 시각이나 id로 다시 줄 세우면 드러나도록 받은 순서와 어긋나게 둔다.
@@ -24,15 +25,18 @@ const LAST_PAGE = {
   nextCursor: null,
 };
 
-const fetchMock = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
-  const cursor = new URL(String(input)).searchParams.get('cursor');
-
-  return {
+const createResponse = (data: unknown) =>
+  ({
     ok: true,
     status: 200,
     headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ status: 200, message: '', data: cursor ? LAST_PAGE : FIRST_PAGE }),
-  } as Response;
+    json: async () => ({ status: 200, message: '', data }),
+  }) as Response;
+
+const fetchMock = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
+  const cursor = new URL(String(input)).searchParams.get('cursor');
+
+  return createResponse(cursor ? LAST_PAGE : FIRST_PAGE);
 });
 
 const getRequestedUrls = () => fetchMock.mock.calls.map(([input]) => new URL(String(input)));
@@ -75,5 +79,23 @@ describe('메시지의 답글 조회', () => {
     expect(secondUrl.searchParams.get('cursor')).toBe(FIRST_PAGE_CURSOR);
     const conversationQueryKey = [...getMessagesQueryKey(), 'replies', ROOT_MESSAGE_ID];
     expect(getQueryClient().getQueriesData({ queryKey: conversationQueryKey })).toHaveLength(1);
+  });
+
+  it('같은 대화의 다른 메시지로 바꾸면 앞 메시지의 답글이 아니라 그 메시지의 답글이 나온다', async () => {
+    global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
+      const requestedMessageId = new URL(String(input)).pathname.split('/').at(-2);
+
+      return createResponse({ content: [createMessage({ id: `${requestedMessageId}의 답글` })], nextCursor: null });
+    });
+    const { result, rerender } = renderHook(
+      ({ messageId }) => useGetMessageReplies({ messageId, rootMessageId: ROOT_MESSAGE_ID }),
+      { initialProps: { messageId: MESSAGE_ID }, wrapper: ReactQueryProvider },
+    );
+    await waitFor(() => expect(result.current.data?.map(({ id }) => id)).toEqual([`${MESSAGE_ID}의 답글`]));
+
+    rerender({ messageId: OTHER_MESSAGE_ID });
+
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(result.current.data?.map(({ id }) => id)).toEqual([`${OTHER_MESSAGE_ID}의 답글`]));
   });
 });
