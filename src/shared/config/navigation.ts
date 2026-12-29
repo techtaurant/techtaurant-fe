@@ -7,6 +7,7 @@ export const ACTIVITY_PATH = '/activity';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
+export const getRoomPath = (roomId: string) => `/rooms/${roomId}`;
 export const getOrganizationPath = (organizationId: string) => `/orgs/${organizationId}`;
 export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
 export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;
