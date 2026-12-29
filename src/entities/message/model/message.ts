@@ -1,3 +1,9 @@
+import { MessageResponseLikeStatus } from '@/shared/api/generated';
+
+export const MESSAGE_LIKE_STATUS = MessageResponseLikeStatus;
+
+export type MessageLikeStatus = (typeof MESSAGE_LIKE_STATUS)[keyof typeof MESSAGE_LIKE_STATUS];
+
 export type MessageReplyTarget = {
   messageId: string;
   authorName: string;
