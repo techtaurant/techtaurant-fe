@@ -1,12 +1,17 @@
 'use client';
 
 import { FileText } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 
+import { CATEGORY_SEARCH_PARAM, findCategoryByPath, useSearchOrganizationCategories } from '@/entities/category';
+import { useGetOrganization } from '@/entities/organization';
 import { useGetOrganizationPostList } from '@/entities/post-list';
+import { getOrganizationPath } from '@/shared/config/navigation';
+import { cn } from '@/shared/lib/cn';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/shared/ui/empty';
 import { Observer } from '@/shared/ui/intersection-observer';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
-import { OwnerPostRow, OwnerPostsSkeleton } from '@/widgets/owner-page';
+import { CategoryWithoutPosts, OwnerPostRow, OwnerPostsSkeleton } from '@/widgets/owner-page';
 
 const LIST_LABEL = '조직 글';
 const LOAD_ERROR_TITLE = '글을 불러오지 못했어요.';
@@ -19,6 +24,53 @@ type Props = {
 };
 
 export function OrganizationPostList({ organizationId, isOrganizationPending }: Props) {
+  const selectedCategoryPath = useSearchParams().get(CATEGORY_SEARCH_PARAM);
+  const { data: organization } = useGetOrganization(organizationId);
+  const { data: categories, isFetched, isFetching, refetch } = useSearchOrganizationCategories(organizationId);
+
+  if (!selectedCategoryPath) {
+    return (
+      <PostListInCategory
+        organizationId={organizationId}
+        isOrganizationPending={isOrganizationPending}
+        emptyState={<OrganizationWithoutPosts />}
+      />
+    );
+  }
+  if (isOrganizationPending) return null;
+  if (organization?.postCount === 0) return <OrganizationWithoutPosts />;
+  if (!isFetched) return <OwnerPostsSkeleton />;
+  if (!categories) {
+    return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
+  }
+
+  const selectedCategory = findCategoryByPath(categories, selectedCategoryPath);
+  const categoryWithoutPosts = (
+    <CategoryWithoutPosts owner={{ label: organization?.name ?? '', href: getOrganizationPath(organizationId) }} />
+  );
+  if (!selectedCategory) return categoryWithoutPosts;
+
+  return (
+    <PostListInCategory
+      organizationId={organizationId}
+      categoryId={selectedCategory.id}
+      emptyState={categoryWithoutPosts}
+    />
+  );
+}
+
+type PostListInCategoryProps = Props & {
+  // 없으면 조직의 모든 글을 보인다.
+  categoryId?: string;
+  emptyState: React.ReactNode;
+};
+
+function PostListInCategory({
+  organizationId,
+  isOrganizationPending,
+  categoryId,
+  emptyState,
+}: PostListInCategoryProps) {
   const {
     data: posts,
     fetchNextPage,
@@ -27,8 +79,9 @@ export function OrganizationPostList({ organizationId, isOrganizationPending }: 
     isFetchNextPageError,
     isFetched,
     isRefetching,
+    isPlaceholderData,
     refetch,
-  } = useGetOrganizationPostList(organizationId);
+  } = useGetOrganizationPostList(organizationId, categoryId);
 
   const loadNextPage = () => {
     if (isFetching) return;
@@ -36,13 +89,14 @@ export function OrganizationPostList({ organizationId, isOrganizationPending }: 
   };
 
   if (isOrganizationPending) return null;
-  if (!isFetched) return <OwnerPostsSkeleton />;
+  // 앞의 목록이 비어 있었으면 남겨 둘 글이 없다. 새 글이 오기 전에 글이 없다고 안내하지 않는다.
+  if (isPlaceholderData ? posts?.length === 0 : !isFetched) return <OwnerPostsSkeleton />;
   if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
-  if (posts.length === 0) return <OrganizationWithoutPosts />;
+  if (posts.length === 0) return emptyState;
 
   return (
     <>
-      <ul aria-label={LIST_LABEL} className="flex flex-col">
+      <ul aria-label={LIST_LABEL} className={cn('flex flex-col transition-opacity', isPlaceholderData && 'opacity-50')}>
         {posts.map((post) => (
           <li key={post.id}>
             <OwnerPostRow post={post} isAuthorShown />
