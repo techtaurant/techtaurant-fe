@@ -4,8 +4,9 @@ import { Check, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
+import { ProfileEditDialog } from '@/features/profile-edit';
 import { BannedUsersDialog, LanguageDialog, THEME_OPTIONS } from '@/features/setting';
 import type { UserResponse } from '@/shared/api/generated';
 import { Button, buttonVariants } from '@/shared/ui/button';
@@ -27,11 +28,10 @@ type Props = {
 
 // 모바일 앱바의 메뉴 버튼과, 아래에서 올라오는 시트다. 항목은 데스크톱 메뉴와 같은 정의에서 가져온다.
 export function ProfileMenuDrawer({ user }: Props) {
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [lastPathname, setLastPathname] = useState(pathname);
-  const { accountItems, languageDialogProps, bannedUsersDialogProps } = useAccountMenu(menuButtonRef);
+  const { accountItems, profileEditDialogProps, languageDialogProps, bannedUsersDialogProps } = useAccountMenu();
 
   // 앱바는 화면을 옮겨도 남으므로, 뒤로 가기로 옮길 때도 시트를 닫는다. 시트가 연 창은 그대로 둔다.
   if (pathname !== lastPathname) {
@@ -44,7 +44,7 @@ export function ProfileMenuDrawer({ user }: Props) {
   return (
     <>
       <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
-        <DrawerTrigger ref={menuButtonRef} render={<Button variant="ghost" size="icon-touch" aria-label={MENU_NAME} />}>
+        <DrawerTrigger render={<Button variant="ghost" size="icon-touch" aria-label={MENU_NAME} />}>
           <Menu aria-hidden />
         </DrawerTrigger>
         <DrawerContent>
@@ -72,6 +72,7 @@ export function ProfileMenuDrawer({ user }: Props) {
           </div>
         </DrawerContent>
       </Drawer>
+      <ProfileEditDialog {...profileEditDialogProps} />
       <LanguageDialog {...languageDialogProps} />
       <BannedUsersDialog {...bannedUsersDialogProps} />
     </>

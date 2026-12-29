@@ -18,6 +18,8 @@ const NAME_TAKEN_MESSAGE = '이미 사용 중인 이름이에요.';
 
 type Props = {
   title: ReactNode;
+  imageField: ReactNode;
+  isImageChanged: boolean;
   // 창을 열 때의 값이다. 열린 동안 내 정보를 다시 읽어도 바뀌지 않는다.
   initialProfile: EditableProfile;
   draft: EditableProfile;
@@ -32,6 +34,8 @@ type Props = {
 
 export function ProfileEditForm({
   title,
+  imageField,
+  isImageChanged,
   initialProfile,
   draft,
   nameInputRef,
@@ -55,7 +59,7 @@ export function ProfileEditForm({
     if (invalidNameMessage || isSaving) return;
 
     const changes = getProfileChanges(initialProfile, draft);
-    if (Object.keys(changes).length === 0) onClose();
+    if (Object.keys(changes).length === 0 && !isImageChanged) onClose();
     else onSave(changes);
   };
 
@@ -71,6 +75,7 @@ export function ProfileEditForm({
         </Button>
       </div>
       <FieldGroup>
+        {imageField}
         <Field data-invalid={nameError !== null}>
           <FieldLabel htmlFor={nameInputId}>이름</FieldLabel>
           <Input

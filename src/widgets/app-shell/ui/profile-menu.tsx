@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes';
 import type { ReactElement } from 'react';
 
 import { UserAvatar } from '@/entities/user';
+import { ProfileEditDialog } from '@/features/profile-edit';
 import { BannedUsersDialog, LanguageDialog, THEME_OPTIONS } from '@/features/setting';
 import type { UserResponse } from '@/shared/api/generated';
 import {
@@ -33,7 +34,7 @@ type Props = {
 };
 
 export function ProfileMenu({ user, trigger, side, align }: Props) {
-  const { accountItems, languageDialogProps, bannedUsersDialogProps } = useAccountMenu();
+  const { accountItems, profileEditDialogProps, languageDialogProps, bannedUsersDialogProps } = useAccountMenu();
 
   return (
     <>
@@ -55,6 +56,7 @@ export function ProfileMenu({ user, trigger, side, align }: Props) {
           <AccountGroup accountItems={accountItems} />
         </DropdownMenuContent>
       </DropdownMenu>
+      <ProfileEditDialog {...profileEditDialogProps} />
       <LanguageDialog {...languageDialogProps} />
       <BannedUsersDialog {...bannedUsersDialogProps} />
     </>
