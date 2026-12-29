@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { uploadAttachment } from '@/entities/attachment';
-import { getMeQueryKey, getUserProfileImageQueryKey, updateMe } from '@/entities/user';
+import { getMeQueryKey, getUserProfileImageQueryKey, getUserProfileQueryKey, updateMe } from '@/entities/user';
 import { PresignedUrlRequestReferenceType } from '@/shared/api/generated';
 
 type Params = {
@@ -28,7 +28,12 @@ export const useUpdateProfile = () => {
     onSuccess: async (user) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getMeQueryKey() }),
-        ...(user ? [queryClient.invalidateQueries({ queryKey: getUserProfileImageQueryKey(user.id) })] : []),
+        ...(user
+          ? [
+              queryClient.invalidateQueries({ queryKey: getUserProfileImageQueryKey(user.id) }),
+              queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(user.id) }),
+            ]
+          : []),
       ]);
     },
   });

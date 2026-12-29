@@ -6,13 +6,14 @@ import { overlay } from 'overlay-kit';
 import { useEffect, useRef } from 'react';
 
 import { useSearchCategories } from '@/entities/category';
-import { useGetUserProfileImage } from '@/entities/user';
+import { useGetUserProfile } from '@/entities/user';
 import {
   PostCategoryFilterList,
   PostPeriodFilter,
   PostSortFilter,
   usePostListFilters,
 } from '@/features/post-list-filter';
+import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/legacy-button';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
@@ -30,9 +31,9 @@ export function UserDetailView({ userId }: Props) {
   const {
     data: profile,
     isPending: isProfilePending,
-    isError: isProfileError,
+    error: profileError,
     refetch: refetchProfile,
-  } = useGetUserProfileImage({ userId });
+  } = useGetUserProfile(userId);
   const { data: categories } = useSearchCategories({ userId, path: '' });
   const categoryId = filters.categoryId;
   const sidebarIdRef = useRef<string | null>(null);
@@ -59,7 +60,8 @@ export function UserDetailView({ userId }: Props) {
   };
 
   if (isProfilePending) return null;
-  if (!isProfileError && !profile) notFound();
+  // 로그인이 만료돼 서버가 읽지 못한 프로필은 브라우저가 다시 읽으므로, 없는 사용자인 것도 여기서 처음 안다.
+  if (!profile && profileError instanceof ApiError && profileError.httpStatus === 404) notFound();
   if (!profile) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchProfile} />;
 
   return (
@@ -68,7 +70,7 @@ export function UserDetailView({ userId }: Props) {
         <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
       </aside>
       <div className="min-w-0 flex-1 px-4 py-6 md:px-6">
-        <UserProfileHeader userId={userId} profile={profile} />
+        <UserProfileHeader profile={profile} />
         <Button
           variant="outline"
           size="lg"
