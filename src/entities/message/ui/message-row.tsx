@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { MessageAuthorAvatar } from '@/entities/message/ui/message-author-avatar';
+import { MessageKindLabel } from '@/entities/message/ui/message-kind-label';
+import { MessagePostCard } from '@/entities/message/ui/message-post-card';
 import { MessageRoomTags } from '@/entities/message/ui/message-room-tags';
 import { MessageText } from '@/entities/message/ui/message-text';
 import type { MessageResponse, UserSummaryResponse } from '@/shared/api/generated';
@@ -24,7 +26,7 @@ const BANNED_AUTHOR_NAME = '차단한 사용자';
 const BANNED_REPLY_CONTENT = '차단한 사용자의 답글이에요';
 
 export function MessageRow({ message, hasThreadLine = false, mentionedAuthor, actions, moreMenu }: MessageRowProps) {
-  const { kind, author, rooms, content, continuedContents, mentions, createdAt } = message;
+  const { kind, author, rooms, content, continuedContents, mentions, post, createdAt } = message;
   const paragraphCount = continuedContents.length + 1;
 
   if (message.isBanned) return <BannedReplyRow createdAt={createdAt} hasThreadLine={hasThreadLine} />;
@@ -45,9 +47,11 @@ export function MessageRow({ message, hasThreadLine = false, mentionedAuthor, ac
           </MessageHeader>
           {moreMenu}
         </div>
+        <MessageKindLabel kind={kind} post={post} />
         {(content || mentionedAuthor) && (
           <MessageText text={content} mentions={mentions} mentionedAuthor={mentionedAuthor} />
         )}
+        {kind === 'POST' && post && <MessagePostCard post={post} author={author} />}
         {actions}
       </MessageRowLayout>
       {continuedContents.map((continuedContent, index) => {
