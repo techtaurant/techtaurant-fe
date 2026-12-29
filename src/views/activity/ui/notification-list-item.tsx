@@ -3,19 +3,19 @@ import Image from 'next/image';
 import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
-import { DropdownItem } from '@/shared/ui/dropdown';
-import { sanitizeNotificationPayload } from '@/widgets/app-shell/lib/sanitize-notification-payload';
+import { sanitizeNotificationPayload } from '@/views/activity/lib/sanitize-notification-payload';
 
 type Props = {
   notification: NotificationListItemResponse;
   onClick: (notification: NotificationListItemResponse) => void;
 };
 
-export function NotificationDropdownItem({ notification, onClick }: Props) {
+export function NotificationListItem({ notification, onClick }: Props) {
   return (
-    <DropdownItem
+    <button
+      type="button"
       onClick={() => onClick(notification)}
-      className="group block w-full rounded-[18px] px-0 py-1 text-left leading-normal font-normal transition-colors hover:bg-transparent focus-visible:bg-transparent focus-visible:outline-none active:bg-transparent"
+      className="group block w-full rounded-[18px] py-1 text-left"
     >
       <div
         className={cn(
@@ -35,7 +35,7 @@ export function NotificationDropdownItem({ notification, onClick }: Props) {
               </div>
             )}
             <div
-              className="line-clamp-3 min-w-0 flex-1"
+              className="line-clamp-3 min-w-0 flex-1 wrap-break-word"
               dangerouslySetInnerHTML={{ __html: sanitizeNotificationPayload(notification.payloadHtml) }}
             />
           </div>
@@ -44,6 +44,6 @@ export function NotificationDropdownItem({ notification, onClick }: Props) {
           </time>
         </div>
       </div>
-    </DropdownItem>
+    </button>
   );
 }

@@ -4,10 +4,9 @@ const NOTIFICATION_LIST_SIZE = 20;
 
 const notificationListParams = { size: NOTIFICATION_LIST_SIZE };
 
-export const useGetMyNotifications = (enabled: boolean) => {
+export const useGetMyNotifications = () => {
   return useGetMyNotificationsApi(notificationListParams, {
     query: {
-      enabled,
       select: (response) => response.data?.content ?? [],
     },
   });

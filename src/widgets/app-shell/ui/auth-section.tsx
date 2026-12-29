@@ -4,7 +4,7 @@ import { useGetMe, UserAvatar } from '@/entities/user';
 import { LoginButton } from '@/features/auth/ui/login-button';
 import { cn } from '@/shared/lib/cn';
 import { HeaderAuthSkeleton } from '@/widgets/app-shell/ui/header-auth-skeleton';
-import { NotificationDropdown } from '@/widgets/app-shell/ui/notification-dropdown';
+import { NotificationLink } from '@/widgets/app-shell/ui/notification-link';
 import { PostWriteLink } from '@/widgets/app-shell/ui/post-write-link';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
 
@@ -23,7 +23,7 @@ export function AuthSection() {
   return (
     <div className={cn('flex items-center gap-4')}>
       <PostWriteLink />
-      <NotificationDropdown />
+      <NotificationLink />
       <ProfileMenu
         user={me}
         side="bottom"
