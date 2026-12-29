@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { getMessageRepliesQueryKey, useGetMessageReplies } from '@/entities/message/api/use-get-message-replies';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { MessageCard } from '@/entities/message/ui/message-card';
+import type { RenderMessageRow } from '@/entities/message/ui/message-row';
 import type { MessageResponse } from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { ModalProvider } from '@/shared/ui/modal';
@@ -162,25 +163,28 @@ const createResponse = (data: unknown, status = 200) => {
   } as Response;
 };
 
-export function Conversation({ label = '대화', rootMessageId = ROOT_MESSAGE.id }) {
+type ConversationProps = { label?: string; rootMessageId?: string; renderRow?: RenderMessageRow };
+
+export function Conversation({ label = '대화', rootMessageId = ROOT_MESSAGE.id, renderRow }: ConversationProps) {
   const { data: replies, isError } = useGetMessageReplies({ messageId: rootMessageId, rootMessageId });
 
   return (
     <section aria-label={label}>
-      {replies && <MessageCard message={ROOT_MESSAGE} replies={replies} />}
+      {replies && <MessageCard message={ROOT_MESSAGE} replies={replies} renderRow={renderRow} />}
       {!replies && isError && LOAD_FAILED_TEXT}
     </section>
   );
 }
 
-export const renderWithConversation = (blockControl?: ReactNode) => {
+// renderRow를 넘기면 버튼과 메뉴가 붙은 행처럼 다른 행으로 대화를 그린다.
+export const renderWithConversation = (blockControl?: ReactNode, renderRow?: RenderMessageRow) => {
   const createScreen = (isConversationOpen: boolean, serverState?: DehydratedState) => (
     <ReactQueryProvider>
       <ModalProvider>
         {blockControl}
         {isConversationOpen && (
           <HydrationBoundary state={serverState}>
-            <Conversation />
+            <Conversation renderRow={renderRow} />
           </HydrationBoundary>
         )}
         <Toaster />
