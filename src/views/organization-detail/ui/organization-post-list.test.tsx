@@ -1,0 +1,112 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
+import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
+import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
+
+const originalFetch = global.fetch;
+const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
+
+const getCursor = (url: Parameters<typeof fetch>[0]) =>
+  new URL(String(url), 'https://api.example.com').searchParams.get('cursor');
+
+const getRequestedCursors = () => fetchMock.mock.calls.map(([url]) => getCursor(url));
+
+const respondWithPosts = (titles: string[], nextCursor: string | null = null) => {
+  const content = titles.map((title) => createPostListItem({ id: title, title }));
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => ({ data: { content, nextCursor, hasNext: nextCursor !== null, size: 20 } }),
+  } as unknown as Response;
+};
+
+const respondWithFailure = () =>
+  ({ ok: false, status: 500, json: async () => ({ status: 998, data: null, message: '실패' }) }) as unknown as Response;
+
+const renderPostList = () => {
+  const { enterViewport } = stubIntersectionObserver();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <OrganizationPostList organizationId="org-1" />
+    </QueryClientProvider>,
+  );
+  return { reachListEnd: () => act(async () => enterViewport()) };
+};
+
+describe('조직 글 목록', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    global.fetch = fetchMock;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('발행한 글이 없으면 없다고 안내한다', async () => {
+    fetchMock.mockResolvedValue(respondWithPosts([]));
+    renderPostList();
+
+    expect(await screen.findByText('아직 발행한 글이 없어요')).toBeInTheDocument();
+  });
+
+  it('글을 불러오지 못하면 실패했다고 알리고, 글이 없다고 안내하지 않는다', async () => {
+    fetchMock.mockResolvedValue(respondWithFailure());
+    renderPostList();
+
+    expect(await screen.findByText('글을 불러오지 못했어요.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.queryByText('아직 발행한 글이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('목록의 끝에 닿으면 다음 쪽을 한 번만 불러 앞의 글 아래에 붙인다', async () => {
+    let respondToNextPage = (_response: Response) => {};
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['첫 글'], 'cursor-2'));
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (respondToNextPage = resolve)));
+    const { reachListEnd } = renderPostList();
+    expect(await screen.findByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    await reachListEnd();
+    await reachListEnd();
+    expect(getRequestedCursors()).toEqual([null, 'cursor-2']);
+
+    await act(async () => respondToNextPage(respondWithPosts(['둘째 글'])));
+    expect(await screen.findByRole('link', { name: '블로그 글 둘째 글' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+  });
+
+  it('다음 쪽이 없으면 목록의 끝에 닿아도 더 부르지 않는다', async () => {
+    fetchMock.mockResolvedValue(respondWithPosts(['첫 글']));
+    const { reachListEnd } = renderPostList();
+    expect(await screen.findByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    await reachListEnd();
+    expect(getRequestedCursors()).toEqual([null]);
+  });
+
+  it('다음 쪽을 불러오지 못하면 앞의 글을 남기고, 다시 시도를 누를 때만 한 번 더 불러 이어서 보인다', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['첫 글'], 'cursor-2'));
+    fetchMock.mockResolvedValueOnce(respondWithFailure());
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['둘째 글']));
+    const { reachListEnd } = renderPostList();
+    expect(await screen.findByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    await reachListEnd();
+    expect(await screen.findByText('글을 불러오지 못했어요.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+
+    await reachListEnd();
+    expect(getRequestedCursors()).toEqual([null, 'cursor-2']);
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByRole('link', { name: '블로그 글 둘째 글' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '블로그 글 첫 글' })).toBeInTheDocument();
+    expect(screen.queryByText('글을 불러오지 못했어요.')).not.toBeInTheDocument();
+    expect(getRequestedCursors()).toEqual([null, 'cursor-2', 'cursor-2']);
+  });
+});
