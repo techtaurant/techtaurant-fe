@@ -5,6 +5,7 @@ export {
   getMessagesQueryKey,
   useGetMessageReplies,
 } from '@/entities/message/api/use-get-message-replies';
+export { getMessagePath } from '@/entities/message/lib/get-message-path';
 export { patchCachedMessage } from '@/entities/message/lib/patch-cached-message';
 export { refreshCachedMessages } from '@/entities/message/lib/refresh-cached-messages';
 export type { MessageComposerSubmission, MessageReplyTarget } from '@/entities/message/model/message';

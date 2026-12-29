@@ -9,7 +9,8 @@ export const ROOMS_PATH = '/rooms';
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
 export const getRoomPath = (roomId: string) => `${ROOMS_PATH}/${roomId}`;
-export const getRoomFocusPath = (roomId: string, messageId: string) => `${getRoomPath(roomId)}?focus=${messageId}`;
+export const getRoomFocusPath = (roomId: string, messageId: string) =>
+  `${getRoomPath(roomId)}?focus=${encodeURIComponent(messageId)}`;
 export const getOrganizationPath = (organizationId: string) => `/orgs/${organizationId}`;
 export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
 export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;
