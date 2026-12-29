@@ -5,7 +5,7 @@ export function PostListSidebar() {
   return (
     <aside
       className={cn(
-        'border-border hidden min-h-[calc(100dvh-var(--app-header-height)-3rem)] w-64 shrink-0 border-r pr-5',
+        'border-border hidden min-h-[calc(100dvh-var(--app-header-height)-4rem)] w-64 shrink-0 border-r pr-5',
         'lg:block',
       )}
     >
