@@ -17,6 +17,10 @@ function profileMenu(page: Page) {
   return page.getByRole('menu');
 }
 
+function profileMenuDrawer(page: Page) {
+  return page.getByRole('dialog', { name: '내 프로필 메뉴' });
+}
+
 async function loginAsNewMember(context: BrowserContext) {
   const myName = createUniqueName('김디비');
   await loginAsMember(context, myName);
@@ -128,5 +132,85 @@ test.describe('내 프로필 메뉴 태블릿 1024px', () => {
     const buttonRight = (buttonBox?.x ?? 0) + (buttonBox?.width ?? 0);
     // 열림 애니메이션(살짝 커지며 나타남)이 끝난 자리를 본다.
     await expect.poll(async () => (await profileMenu(page).boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(buttonRight);
+  });
+});
+
+test.describe('내 프로필 메뉴 모바일 390px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('하단 탭 프로필로 내 프로필에 가고, 앱바 메뉴 버튼이 아래에서 올라오는 시트를 연다', async ({
+    context,
+    page,
+  }) => {
+    const myName = await loginAsNewMember(context);
+    const myUserId = await getMyUserId(context);
+    await page.goto('/');
+    await page.getByRole('navigation', { name: '하단 메뉴' }).getByRole('link', { name: '프로필' }).click();
+    await expect(page).toHaveURL(`/users/${myUserId}`);
+
+    const menuButton = page.getByTestId('mobile-app-bar').getByRole('button', { name: '내 프로필 메뉴' });
+    expect((await menuButton.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    await menuButton.click();
+
+    const drawer = profileMenuDrawer(page);
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByText(myName, { exact: true })).toBeVisible();
+    // 아래에서 올라오는 움직임이 끝나면 시트 아래 끝이 화면 아래 끝에 붙는다.
+    await expect
+      .poll(async () => {
+        const drawerBox = await drawer.boundingBox();
+        return Math.round((drawerBox?.y ?? 0) + (drawerBox?.height ?? 0));
+      })
+      .toBe(844);
+    expect(await countGreenFilledElements(drawer)).toBe(0);
+    const rowHeights = await heightsOf([
+      ...(await drawer.getByRole('link').all()),
+      ...(await drawer.getByRole('button').all()),
+    ]);
+    expect(Math.min(...rowHeights)).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+
+    await page.keyboard.press('Escape');
+
+    await expect(drawer).toBeHidden();
+    await expect(menuButton).toBeFocused();
+  });
+
+  test('시트에서 라이트를 고르면 새로고침해도 유지된다', async ({ context, page }) => {
+    await loginAsNewMember(context);
+    await page.goto('/');
+    await page.getByRole('button', { name: '내 프로필 메뉴' }).click();
+
+    await profileMenuDrawer(page).getByRole('button', { name: '라이트' }).click();
+
+    await expect(page.locator('html')).toHaveClass(/\blight\b/);
+    expect(await page.evaluate((key) => localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('light');
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/\blight\b/);
+    await page.getByRole('button', { name: '내 프로필 메뉴' }).click();
+    await expect(profileMenuDrawer(page).getByRole('button', { name: '라이트' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});
+
+test.describe('내 프로필 메뉴 모바일 가로 640x360', () => {
+  test.use({ viewport: { width: 640, height: 360 } });
+
+  test('시트가 화면보다 길면 안에서 스크롤해 맨 아래 "로그아웃"을 누른다', async ({ context, page }) => {
+    await loginAsNewMember(context);
+    await page.goto('/');
+    await page.getByRole('button', { name: '내 프로필 메뉴' }).click();
+    const drawer = profileMenuDrawer(page);
+    const logoutButton = drawer.getByRole('button', { name: '로그아웃' });
+    await expect(drawer.getByRole('link', { name: '내 프로필' })).toBeInViewport({ ratio: 1 });
+    await expect(logoutButton).not.toBeInViewport();
+
+    await drawer.hover();
+    await page.mouse.wheel(0, 2000);
+
+    await expect(logoutButton).toBeInViewport({ ratio: 1 });
+    await logoutButton.click();
+    await expect(page.getByTestId('mobile-app-bar').getByRole('button', { name: '로그인' })).toBeVisible();
   });
 });

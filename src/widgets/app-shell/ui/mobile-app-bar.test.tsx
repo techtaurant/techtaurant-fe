@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 
 import { useGetMe } from '@/entities/user';
@@ -61,15 +61,28 @@ describe('모바일 앱바', () => {
     expect(screen.getByTestId('mobile-app-bar')).toHaveTextContent(/^$/);
   });
 
-  it('"내 프로필 메뉴"를 누르면 메뉴가 열리고, 연 채 화면을 옮기면 메뉴만 닫힌다', async () => {
+  it('"내 프로필 메뉴"를 누르면 시트가 열리고, 연 채 화면을 옮기면 시트만 닫힌다', async () => {
     setLogin({ data: ME, isFetched: true, isPending: false });
     const { moveTo } = renderAppBar('/posts');
     fireEvent.click(screen.getByRole('button', { name: '내 프로필 메뉴' }));
-    expect(await screen.findByRole('menuitem', { name: '로그아웃' })).toBeInTheDocument();
+    const drawer = await screen.findByRole('dialog', { name: '내 프로필 메뉴' });
 
     moveTo('/search');
 
-    expect(screen.queryByRole('menuitem', { name: '로그아웃' })).not.toBeInTheDocument();
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: '내 프로필 메뉴' })).toBeInTheDocument();
+  });
+
+  it('시트에서 연 "언어" 창은 화면을 옮겨도 열려 있다', async () => {
+    setLogin({ data: ME, isFetched: true, isPending: false });
+    const { moveTo } = renderAppBar('/posts');
+    fireEvent.click(screen.getByRole('button', { name: '내 프로필 메뉴' }));
+    const drawer = await screen.findByRole('dialog', { name: '내 프로필 메뉴' });
+    fireEvent.click(within(drawer).getByRole('button', { name: '언어' }));
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+
+    moveTo('/search');
+
+    expect(screen.getByRole('dialog', { name: '언어' })).toBeInTheDocument();
   });
 });
