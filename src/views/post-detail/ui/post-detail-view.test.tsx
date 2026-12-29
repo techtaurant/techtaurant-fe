@@ -10,8 +10,12 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn() }));
-jest.mock('@/entities/user', () => ({ useGetMe: () => ({}), UserAvatar: () => null }));
-jest.mock('@/features/auth', () => ({ startGoogleLogin: jest.fn() }));
+jest.mock('@/entities/user', () => ({
+  startGoogleLogin: jest.fn(),
+  useEnsureLoggedIn: () => () => false,
+  useGetMe: () => ({}),
+  UserAvatar: () => null,
+}));
 jest.mock('@/features/user-follow', () => ({ useUserFollow: () => ({}) }));
 jest.mock('@/features/user-block', () => ({ useOpenUserBlockConfirmModal: () => jest.fn() }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
