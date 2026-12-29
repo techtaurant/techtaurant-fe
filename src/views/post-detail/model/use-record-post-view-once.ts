@@ -26,7 +26,7 @@ export const useRecordPostViewOnce = ({ enabled, postId }: Params) => {
       {
         onSuccess: () => {
           void Promise.all([
-            queryClient.invalidateQueries({ queryKey: getPostDetailQueryKey(postId) }),
+            queryClient.invalidateQueries({ exact: true, queryKey: getPostDetailQueryKey(postId) }),
             queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
           ]);
         },

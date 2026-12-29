@@ -7,13 +7,14 @@ import { useGetPostDetail } from '@/entities/post-detail';
 import { startGoogleLogin } from '@/entities/user';
 import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar } from '@/features/post-detail-interactions';
+import { PostLineLayer } from '@/features/post-line-comments';
 import { ApiError } from '@/shared/api/api-error';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
-import { PostContent } from '@/shared/ui/post-content';
 import { useRecordPostViewOnce } from '@/views/post-detail/model/use-record-post-view-once';
+import { useStableAttachmentUrls } from '@/views/post-detail/model/use-stable-attachment-urls';
 import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-article-header';
 import { PostDetailCover } from '@/views/post-detail/ui/post-detail-cover';
 import { PostDetailSkeleton } from '@/views/post-detail/ui/post-detail-skeleton';
@@ -31,6 +32,7 @@ export function PostDetailView({ postId }: Props) {
   const [commentFocusRequestKey, setCommentFocusRequestKey] = useState(0);
   const [isCommentsLoaded, setIsCommentsLoaded] = useState(false);
   const { data: post, error, isPending, refetch } = useGetPostDetail(postId);
+  const contentAttachmentUrls = useStableAttachmentUrls(post);
   // 다시 읽기 시작하면 조회의 error가 비워진다. 누른 "다시 시도"가 사라져 포커스를 잃지 않게 마지막 실패를 계속 보인다.
   const [lastError, setLastError] = useState(error);
   if (error && error !== lastError) setLastError(error);
@@ -82,11 +84,7 @@ export function PostDetailView({ postId }: Props) {
   }
 
   const authorId = post.author.id;
-  const { html, headings } = renderPostMarkdownWithSourceLines(
-    post.content,
-    post.attachmentPresignedUrls,
-    highlightCode,
-  );
+  const { html, headings } = renderPostMarkdownWithSourceLines(post.content, contentAttachmentUrls, highlightCode);
   const coverImageUrl = post.attachmentPresignedUrls.find(
     ({ attachmentId }) => attachmentId === post.thumbnailAttachmentId,
   )?.presignedUrl;
@@ -122,7 +120,7 @@ export function PostDetailView({ postId }: Props) {
                 postId={postId}
               />
               <div data-testid="post-body">
-                <PostContent content={html} />
+                <PostLineLayer content={html} postId={postId} postUpdatedAt={post.updatedAt} />
               </div>
             </div>
             <PostDetailCommentsSection
