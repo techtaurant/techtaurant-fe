@@ -1,0 +1,7 @@
+export type { MessageReplyTarget } from '@/entities/message/model/message';
+export { MessageAuthorAvatar } from '@/entities/message/ui/message-author-avatar';
+export { MessageCard } from '@/entities/message/ui/message-card';
+export { MessageRoomTags } from '@/entities/message/ui/message-room-tags';
+export { MessageRow, type MessageRowProps, type RenderMessageRow } from '@/entities/message/ui/message-row';
+export { MessageText } from '@/entities/message/ui/message-text';
+export type { MessageResponse } from '@/shared/api/generated';
