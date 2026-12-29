@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { LoginFailureToast } from '@/features/auth';
+import { RealtimeConnection } from '@/features/realtime';
 import { ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { DEFAULT_SHARE_IMAGE_URL, IS_PRODUCTION, SITE_NAME, SITE_URL } from '@/shared/config';
 import { jetBrainsMono, notoSerifKr } from '@/shared/config/fonts';
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: Props) {
       <body className="bg-background text-foreground antialiased">
         <ThemeProvider>
           <ReactQueryProvider>
+            <RealtimeConnection />
             <TooltipProvider>
               <ModalProvider>
                 {children}
