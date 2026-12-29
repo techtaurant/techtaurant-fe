@@ -15,7 +15,8 @@ import {
   UNRELATED_REPLY_TEXT,
 } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
-import { UserBlockButton } from '@/features/user-block/ui/user-block-button';
+import { useGetMe } from '@/entities/user';
+import { useOpenUserBlockConfirmModal } from '@/features/user-block';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
 
@@ -26,7 +27,20 @@ const POST_WITH_TARGET = {
   coauthors: [BLOCK_TARGET],
   readingMinutes: 3,
 };
-const blockButton = <UserBlockButton userId={BLOCK_TARGET.id} userName={BLOCK_TARGET.name} onSuccess={jest.fn()} />;
+
+// 글 머리처럼 로그인을 확인한 뒤에 여는 버튼을 보인다.
+function BlockButton() {
+  const { isPending } = useGetMe();
+  const openUserBlockConfirmModal = useOpenUserBlockConfirmModal({
+    userId: BLOCK_TARGET.id,
+    userName: BLOCK_TARGET.name,
+    onSuccess: jest.fn(),
+  });
+
+  return isPending ? null : <button onClick={openUserBlockConfirmModal}>차단</button>;
+}
+
+const blockButton = <BlockButton />;
 
 function ToggleableConversation() {
   const [isOpen, setIsOpen] = useState(true);
@@ -44,7 +58,7 @@ const blockUser = async () => {
   fireEvent.click(await screen.findByRole('button', { name: '차단하기' }));
 };
 
-describe('프로필과 글 머리에서 차단', () => {
+describe('글 머리에서 차단', () => {
   const server = setUpBlockableServer();
 
   const openScreen = async () => {
