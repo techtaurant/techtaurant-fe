@@ -24,7 +24,7 @@ export function RoomListResults() {
 
   const loadNextPage = () => {
     if (isFetching) return;
-    fetchNextPage();
+    fetchNextPage({ cancelRefetch: false });
   };
 
   if (isPending) return <RoomListSkeleton />;
