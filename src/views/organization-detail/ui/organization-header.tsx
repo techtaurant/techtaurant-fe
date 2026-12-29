@@ -1,4 +1,5 @@
 import type { OrganizationResponse } from '@/shared/api/generated';
+import { OrganizationRelationActions } from '@/views/organization-detail/ui/organization-relation-actions';
 import {
   OrganizationFollowerCount,
   OrganizationViewerRoleBadge,
@@ -29,6 +30,7 @@ export function OrganizationHeader({ organization }: Props) {
     >
       {description && <p className="text-base wrap-break-word break-keep">{description}</p>}
       <OrganizationFollowerCount followerCount={followerCount} />
+      <OrganizationRelationActions organization={organization} />
     </OwnerHeader>
   );
 }

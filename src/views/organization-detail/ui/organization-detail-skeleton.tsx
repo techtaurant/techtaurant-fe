@@ -20,6 +20,9 @@ export function OrganizationDetailSkeleton() {
       </div>
       <Skeleton className="h-6 w-full" />
       <Skeleton className="h-5 w-24" />
+      <div className="flex h-14 items-end md:h-12">
+        <Skeleton className="h-12 w-full md:h-10" />
+      </div>
     </div>
   );
 }
