@@ -58,7 +58,7 @@ describe('프로필 머리', () => {
     await user.click(screen.getByRole('button', { name: '김하나 님의 팔로워 1,234명 보기' }));
 
     const followDialog = await screen.findByRole('dialog', { name: '팔로우' });
-    expect(within(followDialog).getByRole('button', { name: /^팔로워/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(followDialog).getByRole('tab', { name: /^팔로워/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('내 프로필에만 "프로필 편집"이 있고, 다른 사람의 프로필에는 팔로우와 차단이 있다', () => {
