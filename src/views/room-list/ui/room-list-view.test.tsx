@@ -40,7 +40,7 @@ const renderRoomList = () => {
       <RoomListView />
     </QueryClientProvider>,
   );
-  return { reachListEnd: () => act(async () => enterViewport()) };
+  return { enterViewport, reachListEnd: () => act(async () => enterViewport()) };
 };
 
 const advanceTime = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(milliseconds));
@@ -108,6 +108,21 @@ describe('방 목록 화면', () => {
     expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
     expect(screen.getByText(GUIDE)).toBeInTheDocument();
     expect(getRequestedParams('cursor')).toEqual([null, 'cursor-2']);
+  });
+
+  it('화면이 다시 그려지기 전에 목록의 끝에 연달아 닿아도 다음 쪽을 한 번만 읽는다', async () => {
+    fetchMock.mockResolvedValueOnce(respondWithRooms([KOTLIN], 'cursor-2'));
+    fetchMock.mockResolvedValueOnce(respondWithRooms(ALL_ROOMS.slice(1)));
+    const { enterViewport } = renderRoomList();
+    await advanceTime(0);
+
+    await act(async () => {
+      enterViewport();
+      enterViewport();
+    });
+    await advanceTime(0);
+    expect(getRequestedParams('cursor')).toEqual([null, 'cursor-2']);
+    expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
   });
 
   it('다음 쪽을 읽지 못하면 앞의 방을 남기고, "다시 시도"를 누를 때만 한 번 더 읽어 이어서 보인다', async () => {
