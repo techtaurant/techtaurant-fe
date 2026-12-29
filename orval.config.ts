@@ -71,6 +71,12 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getSearchUsers: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
           getTags: {
             query: {
               useInfinite: true,

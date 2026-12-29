@@ -21,13 +21,14 @@ export function SearchResultMark({ mark }: Props) {
     );
   }
 
-  const { imageUrl, text, hueNumber } = mark;
+  const { shape, imageUrl, text, hueNumber } = mark;
 
   return (
     <span
       aria-hidden
       className={cn(
-        'rounded-card relative flex size-12 items-center justify-center overflow-hidden text-sm font-bold',
+        'relative flex size-12 items-center justify-center overflow-hidden text-sm font-bold',
+        shape === 'circle' ? 'rounded-full' : 'rounded-card',
         getHueBackgroundClass(hueNumber),
       )}
     >
