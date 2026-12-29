@@ -5,12 +5,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { getMeQueryKey, useGetMe } from '@/entities/user';
+import { applyRealtimeEvent } from '@/features/realtime/lib/apply-realtime-event';
 import { useIsTabActive } from '@/features/realtime/model/use-is-tab-active';
 import { ApiError } from '@/shared/api/api-error';
 import { openEventStream } from '@/shared/api/event-stream';
 import { getGetMeApiQueryOptions, getGetMyUnreadNotificationCountApiQueryOptions } from '@/shared/api/generated';
 
-const EVENT_NAMES = ['connected', 'heartbeat'];
+const EVENT_NAMES = ['connected', 'heartbeat', 'notification-unread-count-changed'];
 const MIN_RETRY_DELAY = 1000;
 const MAX_RETRY_DELAY = 60 * 1000;
 
@@ -53,8 +54,9 @@ const keepConnected = (queryClient: QueryClient, onLoggedOut: () => void) => {
     closeStream = openEventStream({
       connectionId: getConnectionId(),
       eventNames: EVENT_NAMES,
-      onEvent: (eventName) => {
+      onEvent: (eventName, data) => {
         if (eventName === 'connected') retryDelay = MIN_RETRY_DELAY;
+        applyRealtimeEvent(queryClient, eventName, data);
       },
       onReject: scheduleRetry,
       onSilence: open,
