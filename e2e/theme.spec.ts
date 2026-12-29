@@ -2,13 +2,14 @@ import { expect, type Page, test } from '@playwright/test';
 
 const THEME_STORAGE_KEY = 'theme';
 
-const DARK = { background: 'rgb(18, 18, 18)', foreground: 'rgb(255, 255, 255)' };
+const DARK = { background: 'rgb(18, 18, 18)', foreground: 'rgb(255, 255, 255)', card: 'rgb(24, 24, 24)' };
 
-const LIGHT = { background: 'rgb(243, 243, 243)', foreground: 'rgb(18, 18, 18)' };
+const LIGHT = { background: 'rgb(243, 243, 243)', foreground: 'rgb(18, 18, 18)', card: 'rgb(255, 255, 255)' };
 
 async function expectThemeColors(page: Page, colors: typeof DARK) {
   await expect(page.locator('body')).toHaveCSS('background-color', colors.background);
   await expect(page.locator('body')).toHaveCSS('color', colors.foreground);
+  await expect(page.locator('[data-slot="sidebar-inset"]')).toHaveCSS('background-color', colors.card);
 }
 
 test.describe('테마', { tag: '@no-api' }, () => {
