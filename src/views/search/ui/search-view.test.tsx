@@ -1,14 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Link from 'next/link';
 import type * as React from 'react';
 
-import type { PostListItemResponse } from '@/shared/api/generated';
+import { createSearchPost } from '@/entities/search/testing/create-search-post';
+import type { SearchPostResponse } from '@/shared/api/generated';
 import { SearchView } from '@/views/search/ui/search-view';
 
 const EMPTY_STATE_TITLE = '무엇을 찾고 있나요?';
+const LOADING_LABEL = '검색 결과를 불러오는 중';
+const LOAD_ERROR_TITLE = '검색 결과를 불러오지 못했어요.';
 const SEARCH_DELAY_MS = 300;
+const FIRST_POST = createSearchPost({ id: 'first', title: '첫 글' });
+const SECOND_POST = createSearchPost({ id: 'second', title: '둘째 글' });
+const THIRD_POST = createSearchPost({ id: 'third', title: '셋째 글' });
 
 const mockPush = jest.fn();
 const mockAddress = {
@@ -38,37 +44,73 @@ const getKeyword = (url: Parameters<typeof fetch>[0]) =>
 
 const getSearchedKeywords = () => fetchMock.mock.calls.map(([url]) => getKeyword(url));
 
-const createPost = (title: string): PostListItemResponse => ({
-  id: 'post-id',
-  title,
-  content: '',
-  readingMinutes: 0,
-  authorId: 'author-id',
-  authorName: '작성자',
-  authorProfileImageUrl: '',
-  coauthors: [],
-  thumbnailUrl: '',
-  hasThumbnail: false,
-  isRead: false,
-  tags: [],
-  viewCount: 0,
-  likeCount: 0,
-  commentCount: 0,
-  seriesCount: 0,
-  status: 'PUBLISHED',
-  canEdit: false,
-  canDelete: false,
-  createdAt: '2026-12-01T00:00:00Z',
-  updatedAt: '2026-12-01T00:00:00Z',
-});
+const createResponse = (body: unknown, status = 200) =>
+  ({
+    ok: status === 200,
+    status,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => body,
+  }) as unknown as Response;
+
+const createPostPage = (posts: SearchPostResponse[], nextCursor: string | null = null) =>
+  createResponse({ data: { content: posts, nextCursor } });
 
 const respondWithMatchingPost = async (url: Parameters<typeof fetch>[0]) =>
-  ({
-    ok: true,
-    status: 200,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ data: { content: [createPost(`${getKeyword(url)} 입문`)], nextCursor: null } }),
-  }) as unknown as Response;
+  createPostPage([createSearchPost({ title: `${getKeyword(url)} 입문` })]);
+
+const respondWithPosts = (...posts: SearchPostResponse[]) => {
+  fetchMock.mockImplementation(async () => createPostPage(posts));
+};
+
+const respondWithFailure = () => {
+  fetchMock.mockImplementation(async () => createResponse({ message: '서버 오류' }, 500));
+};
+
+// 답을 붙잡아 두어 기다리는 동안의 화면을 만든다.
+const holdResponses = () => {
+  fetchMock.mockImplementation(() => new Promise(() => {}));
+};
+
+const getRequestedCursors = () =>
+  fetchMock.mock.calls.map(([url]) => new URL(String(url), 'https://api.example.com').searchParams.get('cursor'));
+
+const respondWithNextPage = (respond: () => Promise<Response>) => {
+  fetchMock.mockImplementation(respond).mockResolvedValueOnce(createPostPage([FIRST_POST], '2'));
+};
+
+// jsdom에는 IntersectionObserver가 없다. 브라우저처럼 보임이 바뀔 때뿐 아니라 지켜보기를 시작할 때도 알린다.
+const watchListEnd = () => {
+  const watchers = new Set<() => void>();
+  let isIntersecting = false;
+
+  class FakeIntersectionObserver {
+    private readonly notify = () => this.callback([{ isIntersecting } as IntersectionObserverEntry], this as never);
+
+    constructor(private readonly callback: IntersectionObserverCallback) {}
+
+    observe() {
+      watchers.add(this.notify);
+      queueMicrotask(() => watchers.has(this.notify) && this.notify());
+    }
+
+    unobserve() {
+      watchers.delete(this.notify);
+    }
+
+    disconnect() {
+      watchers.delete(this.notify);
+    }
+  }
+
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: FakeIntersectionObserver });
+  const show = (isShown: boolean) =>
+    act(async () => {
+      isIntersecting = isShown;
+      watchers.forEach((notify) => notify());
+    });
+
+  return { enter: () => show(true), leave: () => show(false) };
+};
 
 const getAddress = () => `${window.location.pathname}${window.location.search}`;
 
@@ -90,7 +132,7 @@ const openSearch = async (address: string) => {
   await changeAddressFromOutside(address);
 
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
       <SearchView />
     </QueryClientProvider>,
   );
@@ -100,6 +142,11 @@ const openSearch = async (address: string) => {
 const setupUser = () => userEvent.setup({ delay: null });
 
 const getSearchInput = () => screen.getByRole('textbox');
+
+// 맞는 글자를 나눠 그리므로 제목은 줄 전체인 링크의 이름으로 찾는다.
+const findResult = (title: string) => screen.findByRole('link', { name: new RegExp(title) });
+const queryResult = (title: string) => screen.queryByRole('link', { name: new RegExp(title) });
+const getResultRow = async () => within(await screen.findByRole('link'));
 
 describe('검색 화면', () => {
   beforeEach(() => {
@@ -134,7 +181,7 @@ describe('검색 화면', () => {
     expect(getAddress()).toBe('/search?query=postgresql');
 
     await announceAddress();
-    expect(await screen.findByText('postgresql 입문')).toBeVisible();
+    expect(await findResult('postgresql 입문')).toBeVisible();
     await passTime(1000);
 
     expect(getSearchedKeywords()).toEqual(['postgresql']);
@@ -223,18 +270,18 @@ describe('검색 화면', () => {
   it('메뉴의 "검색"이나 뒤로 가기로 주소가 바뀌면 입력칸과 결과가 새 주소를 따른다', async () => {
     await openSearch('/search?query=postgresql');
     expect(getSearchInput()).toHaveValue('postgresql');
-    expect(await screen.findByText('postgresql 입문')).toBeVisible();
+    expect(await findResult('postgresql 입문')).toBeVisible();
 
     await changeAddressFromOutside('/search');
 
     expect(getSearchInput()).toHaveValue('');
     expect(screen.getByText(EMPTY_STATE_TITLE)).toBeVisible();
-    expect(screen.queryByText('postgresql 입문')).not.toBeInTheDocument();
+    expect(queryResult('postgresql 입문')).not.toBeInTheDocument();
 
     await changeAddressFromOutside('/search?query=postgresql');
 
     expect(getSearchInput()).toHaveValue('postgresql');
-    expect(await screen.findByText('postgresql 입문')).toBeVisible();
+    expect(await findResult('postgresql 입문')).toBeVisible();
   });
 
   it('찾기 전에 주소가 밖에서 바뀌면 쓰던 검색어를 버리고 새 주소의 검색어를 찾는다', async () => {
@@ -250,7 +297,7 @@ describe('검색 화면', () => {
 
     expect(getAddress()).toBe('/search?query=kotlin');
     expect(getSearchInput()).toHaveValue('kotlin');
-    expect(screen.getByText('kotlin 입문')).toBeVisible();
+    expect(queryResult('kotlin 입문')).toBeVisible();
     expect(getSearchedKeywords()).toEqual(['kotlin']);
   });
 
@@ -282,7 +329,7 @@ describe('검색 화면', () => {
     await announceAddress();
 
     expect(getSearchInput()).toHaveValue('react query');
-    expect(await screen.findByText('react query 입문')).toBeVisible();
+    expect(await findResult('react query 입문')).toBeVisible();
   });
 
   it('공백만 쓰면 찾지 않고 처음 안내를 그대로 보인다', async () => {
@@ -307,5 +354,147 @@ describe('검색 화면', () => {
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(getSearchInput()).not.toHaveFocus();
+  });
+
+  it('한 글자로도 새 검색 API로 찾고, 결과 줄 전체가 그 글로 가는 링크다', async () => {
+    await openSearch('/search?query=C');
+
+    expect(await findResult('C 입문')).toHaveAttribute('href', `/posts/${createSearchPost().id}`);
+    const { pathname, search } = new URL(String(fetchMock.mock.lastCall?.[0]), 'https://api.example.com');
+    expect(`${pathname}${search}`).toBe('/open-api/search/posts?keyword=C&size=20');
+  });
+
+  it('발췌의 잘린 쪽에 말줄임표를 붙이고, 이름과 발췌에서 맞는 글자만 강조한다', async () => {
+    const excerpt = { text: '커널이 5.1 이상이면 io_uring을 쓴다', isCutAtStart: true, isCutAtEnd: true };
+    respondWithPosts(createSearchPost({ title: 'IO_URING 써 보기', excerpt }));
+    await openSearch('/search?query=io_uring');
+
+    const row = await getResultRow();
+    const snippet = row.getByTestId('search-result-snippet');
+    expect(snippet.textContent).toBe('… 커널이 5.1 이상이면 io_uring을 쓴다 …');
+    expect(row.getAllByRole('mark').map((mark) => mark.textContent)).toEqual(['IO_URING', 'io_uring']);
+  });
+
+  it('자르지 않은 발췌에는 말줄임표가 없고, 발췌가 없으면 설명 줄이 없다', async () => {
+    const excerpt = { text: '짧은 본문', isCutAtStart: false, isCutAtEnd: false };
+    respondWithPosts(createSearchPost({ id: 'short', excerpt }), createSearchPost({ id: 'empty', excerpt: null }));
+    await openSearch('/search?query=커넥션');
+
+    const snippets = await screen.findAllByTestId('search-result-snippet');
+    expect(snippets.map((snippet) => snippet.textContent)).toEqual(['짧은 본문']);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('제목에 든 태그는 글자 그대로 보인다', async () => {
+    respondWithPosts(createSearchPost({ title: '<b>글자</b>' }));
+    await openSearch('/search?query=글자');
+
+    expect(await screen.findByRole('link')).toHaveTextContent('<b>글자</b>');
+  });
+
+  it('개인 글은 글쓴이의 블로그를, 조직 글은 조직을 읽는 시간과 함께 강조 없이 보인다', async () => {
+    respondWithPosts(
+      createSearchPost({ id: 'personal', authorName: '김디비', readingMinutes: 3 }),
+      createSearchPost({ id: 'organization', organizationName: '운영 DB 길드', readingMinutes: 9 }),
+    );
+    await openSearch('/search?query=분');
+
+    expect(await screen.findByText('김디비 블로그 · 3분 읽기')).toBeVisible();
+    expect(screen.getByText('운영 DB 길드 · 9분 읽기')).toBeVisible();
+  });
+
+  it('처음 읽는 동안 자리를 채우고, 검색어를 바꾸면 새 결과가 올 때까지 앞 결과를 흐리게 남긴다', async () => {
+    holdResponses();
+    await openSearch('/search?query=react');
+    expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
+
+    fetchMock.mockImplementation(respondWithMatchingPost);
+    await changeAddressFromOutside('/search?query=postgresql');
+    expect(await findResult('postgresql 입문')).toBeVisible();
+    expect(screen.getByTestId('search-results-posts')).not.toHaveClass('opacity-60');
+
+    holdResponses();
+    await changeAddressFromOutside('/search?query=kotlin');
+    expect(queryResult('postgresql 입문')).toBeVisible();
+    expect(screen.getByTestId('search-results-posts')).toHaveClass('opacity-60');
+  });
+
+  it('맞는 글이 없으면 검색어와 함께 알리고, 검색어를 바꾸면 새 답이 올 때까지 없다고 하지 않는다', async () => {
+    respondWithPosts();
+    await openSearch('/search?query=없는낱말');
+    expect(await screen.findByText('‘없는낱말’에 맞는 결과가 없어요')).toBeVisible();
+    expect(screen.getByText('다른 낱말로 찾아보세요.')).toBeVisible();
+
+    holdResponses();
+    await changeAddressFromOutside('/search?query=새낱말');
+
+    expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
+    expect(screen.queryByText(/맞는 결과가 없어요/)).not.toBeInTheDocument();
+  });
+
+  it('첫 쪽을 받지 못하면 알리고, "다시 시도"를 누르면 다시 찾는다', async () => {
+    const user = setupUser();
+    respondWithFailure();
+    await openSearch('/search?query=postgresql');
+    expect(await screen.findByText(LOAD_ERROR_TITLE)).toBeVisible();
+
+    fetchMock.mockImplementation(respondWithMatchingPost);
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(await findResult('postgresql 입문')).toBeVisible();
+    expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('주소의 검색어가 100자를 넘으면 찾지 않고 길이를 알린다', async () => {
+    await openSearch(`/search?query=${'가'.repeat(101)}`);
+
+    expect(screen.getByText('검색어는 100자까지 쓸 수 있어요.')).toBeVisible();
+    expect(getSearchedKeywords()).toEqual([]);
+  });
+
+  it('목록 끝이 계속 보이면 마지막 쪽까지 이어서 부르고, 두 쪽에 걸쳐 온 글은 한 번만 보인다', async () => {
+    const listEnd = watchListEnd();
+    const pages = [createPostPage([FIRST_POST], '2'), createPostPage([FIRST_POST, SECOND_POST], '3')];
+    fetchMock.mockImplementation(async () => pages.shift() ?? createPostPage([THIRD_POST]));
+    await openSearch('/search?query=글');
+    expect(await findResult('첫 글')).toBeVisible();
+    expect(getRequestedCursors()).toEqual([null]);
+
+    await listEnd.enter();
+    await passTime(1000);
+
+    expect(getRequestedCursors()).toEqual([null, '2', '3']);
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('목록 끝이 보인다는 신호가 연달아 와도 다음 쪽은 한 번만 부른다', async () => {
+    const listEnd = watchListEnd();
+    respondWithNextPage(() => new Promise(() => {}));
+    await openSearch('/search?query=글');
+    await findResult('첫 글');
+
+    await listEnd.enter();
+    await listEnd.enter();
+
+    expect(getRequestedCursors()).toEqual([null, '2']);
+  });
+
+  it('다음 쪽을 받지 못하면 보이던 결과를 두고, 목록 끝이 나갔다가 다시 들어올 때 한 번 다시 부른다', async () => {
+    const listEnd = watchListEnd();
+    respondWithNextPage(async () => createResponse({ message: '서버 오류' }, 500));
+    await openSearch('/search?query=글');
+    await findResult('첫 글');
+
+    await listEnd.enter();
+    await passTime(1000);
+    expect(getRequestedCursors()).toEqual([null, '2']);
+    expect(queryResult('첫 글')).toBeVisible();
+    expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
+
+    await listEnd.leave();
+    expect(getRequestedCursors()).toEqual([null, '2']);
+    await listEnd.enter();
+    await passTime(1000);
+    expect(getRequestedCursors()).toEqual([null, '2', '2']);
   });
 });
