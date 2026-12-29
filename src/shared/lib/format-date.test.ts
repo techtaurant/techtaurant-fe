@@ -1,4 +1,4 @@
-import { formatAbsoluteDate, formatAbsoluteTime } from '@/shared/lib/format-date';
+import { formatAbsoluteDate, formatAbsoluteTime, formatMessageTime } from '@/shared/lib/format-date';
 
 const NOW_IN_KOREA = new Date('2026-12-25T14:00:00+09:00');
 
@@ -31,5 +31,28 @@ describe('한국 시각으로 보여 주는 날짜와 시각', () => {
 
   it('시각으로 읽을 수 없는 글자는 받은 그대로 보인다', () => {
     expect(formatAbsoluteTime('abc')).toBe('abc');
+  });
+
+  it('메시지의 시각은 24시간 차이가 아니라 한국 달력으로 센 날에 따라 보인다', () => {
+    const todayFirstMinutes = '2026-12-24T15:01:00Z';
+    const yesterdayLastMinute = '2026-12-24T14:59:00Z';
+    const sevenDaysAgoFirstMinutes = '2026-12-17T15:01:00Z';
+    const eightDaysAgoLastMinute = '2026-12-17T14:59:00Z';
+
+    expect(formatMessageTime(todayFirstMinutes)).toBe('00:01');
+    expect(formatMessageTime(yesterdayLastMinute)).toBe('어제');
+    expect(formatMessageTime(sevenDaysAgoFirstMinutes)).toBe('7일 전');
+    expect(formatMessageTime(eightDaysAgoLastMinute)).toBe('2026-12-17');
+  });
+
+  it('기기의 시계가 자정 앞에서 늦어 내일 쓴 것으로 보이는 메시지는 오늘 쓴 것처럼 시각만 보인다', () => {
+    jest.setSystemTime(new Date('2026-12-25T23:59:00+09:00'));
+    const tomorrowFirstMinutes = '2026-12-25T15:01:00Z';
+
+    expect(formatMessageTime(tomorrowFirstMinutes)).toBe('00:01');
+  });
+
+  it('메시지의 시각으로 읽을 수 없는 글자는 받은 그대로 보인다', () => {
+    expect(formatMessageTime('abc')).toBe('abc');
   });
 });
