@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { CATEGORY_SEARCH_PARAM } from '@/entities/category';
 import type { OrganizationResponse } from '@/shared/api/generated';
 import { getOrganizationPath } from '@/shared/config/navigation';
 import type { SearchParamsLike } from '@/shared/lib/search-params';
@@ -18,7 +19,7 @@ export const buildOrganizationDetailMetadata = (
   if (!organization) return HIDDEN_ORGANIZATION_METADATA;
 
   const isFiltered =
-    parseOrganizationTab(searchParams) !== 'posts' || Boolean(getSearchParamValue(searchParams, 'category'));
+    parseOrganizationTab(searchParams) !== 'posts' || Boolean(getSearchParamValue(searchParams, CATEGORY_SEARCH_PARAM));
 
   return {
     title: organization.name,

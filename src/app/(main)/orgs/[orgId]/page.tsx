@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { fetchOrganization } from '@/entities/organization';
+import { prefetchGetOrganizationPostList } from '@/entities/post-list';
 import { getOrganizationApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
 import { buildOrganizationDetailMetadata, OrganizationDetailView } from '@/views/organization-detail';
@@ -36,11 +37,12 @@ export default async function Page({ params }: Props) {
 
   const queryClient = new QueryClient();
   const cookieHeader = (await cookies()).toString();
+  const organizationRequest = { organizationId: orgId, options: { cache: 'no-store', cookieHeader } as const };
 
-  await fetchOrganization(queryClient, {
-    organizationId: orgId,
-    options: { cache: 'no-store', cookieHeader },
-  });
+  await Promise.all([
+    fetchOrganization(queryClient, organizationRequest),
+    prefetchGetOrganizationPostList(queryClient, organizationRequest),
+  ]);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
