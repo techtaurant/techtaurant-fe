@@ -193,12 +193,15 @@ describe('조직 글 목록', () => {
     expect(getRequestedParams('categoryId')).toEqual(['java-id']);
   });
 
-  it('이 조직에 없는 카테고리면 글을 부르지 않고, 맞는 글이 없다고 안내하며 전체 글로 가는 길을 준다', async () => {
+  it('이 조직에 없는 카테고리면 글을 부르지 않고, 맞는 글이 없다고 안내하며 다른 카테고리나 전체 글로 가는 길을 준다', async () => {
     categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 1 })]));
     renderPostList('category=other-organization/java');
 
     expect(await screen.findByText('고른 카테고리에 맞는 글이 없어요')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '전체 글 보기' })).toHaveAttribute('href', '/orgs/org-1');
+    expect(screen.getByRole('button', { name: '카테고리 보기' })).toHaveAccessibleDescription(
+      '고른 카테고리: other-organization / java',
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -235,6 +238,10 @@ describe('조직 글 목록', () => {
 
   it.each([
     { situation: '카테고리가 하나도 없으면', respondToCategories: () => respondWith([]) },
+    {
+      situation: '글이 있는 카테고리가 없으면',
+      respondToCategories: () => respondWith([createCategory({ postCount: 0 })]),
+    },
     { situation: '카테고리를 불러오지 못하면', respondToCategories: () => respondWithFailure() },
   ])('$situation 모든 글을 보이고 카테고리 버튼은 두지 않는다', async ({ respondToCategories }) => {
     categoryFetchMock.mockResolvedValue(respondToCategories());
