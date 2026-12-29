@@ -1,10 +1,11 @@
-import { Bell, FileText, House, type LucideIcon, Search, SquarePen, UserRound } from 'lucide-react';
+import { Bell, FileText, House, type LucideIcon, MessagesSquare, Search, SquarePen, UserRound } from 'lucide-react';
 
 import {
   ACTIVITY_PATH,
   DRAFT_LIST_PATH,
   getProfilePath,
   HOME_PATH,
+  ROOMS_PATH,
   SEARCH_PATH,
   WRITE_PATH,
 } from '@/shared/config/navigation';
@@ -24,6 +25,7 @@ export type ShellNavItem = {
 export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
   { label: '홈', href: HOME_PATH, icon: House },
   { label: '검색', href: SEARCH_PATH, icon: Search },
+  { label: '방', href: ROOMS_PATH, icon: MessagesSquare },
   { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true, unreadKind: 'activity' },
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
 ];
@@ -31,6 +33,7 @@ export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
 const MOBILE_TAB_ITEMS: ShellNavItem[] = [
   { label: '홈', href: HOME_PATH, icon: House },
   { label: '검색', href: SEARCH_PATH, icon: Search },
+  { label: '방', href: ROOMS_PATH, icon: MessagesSquare },
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
   { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true, unreadKind: 'activity' },
 ];
