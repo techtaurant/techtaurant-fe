@@ -43,7 +43,21 @@ const renderRoomList = () => {
   return { enterViewport, reachListEnd: () => act(async () => enterViewport()) };
 };
 
+const getSearchBox = () => screen.getByRole('searchbox', { name: '이름이나 태그로 찾기' });
+const typeKeyword = (keyword: string) => fireEvent.change(getSearchBox(), { target: { value: keyword } });
 const advanceTime = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(milliseconds));
+
+const signalListEndTwice = (enterViewport: () => void) =>
+  act(async () => {
+    enterViewport();
+    enterViewport();
+  });
+
+// 브라우저는 지켜보기를 그만둔 뒤에도 그 전에 잡은 신호를 늦게 보낼 수 있다.
+const keepLateSignals = () => {
+  jest.spyOn(window.IntersectionObserver.prototype, 'unobserve').mockImplementation(() => {});
+  jest.spyOn(window.IntersectionObserver.prototype, 'disconnect').mockImplementation(() => {});
+};
 
 const getRoomPaths = () =>
   within(screen.getByRole('navigation', { name: '모든 방' }))
@@ -59,6 +73,7 @@ describe('방 목록 화면', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.useRealTimers();
     global.fetch = originalFetch;
   });
@@ -116,10 +131,7 @@ describe('방 목록 화면', () => {
     const { enterViewport } = renderRoomList();
     await advanceTime(0);
 
-    await act(async () => {
-      enterViewport();
-      enterViewport();
-    });
+    await signalListEndTwice(enterViewport);
     await advanceTime(0);
     expect(getRequestedParams('cursor')).toEqual([null, 'cursor-2']);
     expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
@@ -144,5 +156,109 @@ describe('방 목록 화면', () => {
     await advanceTime(0);
     expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
     expect(getRequestedParams('cursor')).toEqual([null, 'cursor-2', 'cursor-2']);
+  });
+
+  it('검색칸의 이름표 "이름이나 태그로 찾기"가 화면에 보이고 검색칸의 높이는 48px이다', () => {
+    renderRoomList();
+
+    expect(screen.getByText('이름이나 태그로 찾기')).not.toHaveClass('sr-only');
+    expect(getSearchBox().closest('[data-slot="input-group"]')).toHaveClass('h-12');
+  });
+
+  it('"k", "ko", "kot"를 잇달아 넣으면 멈추고 300ms 뒤 "kot"로 한 번만 찾고, 답이 올 때까지 앞 목록이 남아 있다', async () => {
+    let respondToSearch = (_response: Response) => {};
+    renderRoomList();
+    await advanceTime(0);
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (respondToSearch = resolve)));
+
+    for (const keyword of ['k', 'ko', 'kot']) {
+      typeKeyword(keyword);
+      await advanceTime(299);
+    }
+    expect(getRequestedParams('keyword')).toEqual([null]);
+
+    await advanceTime(1);
+    expect(getRequestedParams('keyword')).toEqual([null, 'kot']);
+    expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
+
+    respondToSearch(respondWithRooms([KOTLIN]));
+    await advanceTime(0);
+    expect(getRoomPaths()).toEqual(['/rooms/room-kotlin']);
+  });
+
+  it('" 100% "를 넣으면 앞뒤 공백만 떼고 "100%"를 그대로 묻는다', async () => {
+    renderRoomList();
+    await advanceTime(0);
+
+    typeKeyword(' 100% ');
+    await advanceTime(300);
+
+    // 주소에 "%"를 그대로 이어 붙이면 읽는 쪽이 알아서 받아 줄 때도 있어, 보낸 글자를 직접 본다.
+    expect(new URL(String(fetchMock.mock.lastCall?.[0])).search).toBe('?keyword=100%25');
+  });
+
+  it('맞는 방이 없으면 검색어와 함께 알리고, "검색 지우기"를 누르면 모든 방이 돌아오며 빈 검색칸에 포커스가 간다', async () => {
+    renderRoomList();
+    await advanceTime(0);
+    fetchMock.mockResolvedValueOnce(respondWithRooms([]));
+
+    typeKeyword('없는방');
+    expect(await screen.findByText('‘없는방’에 맞는 방이 없어요')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '검색 지우기' }));
+    await advanceTime(0);
+    expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
+    expect(getSearchBox()).toHaveValue('');
+    expect(getSearchBox()).toHaveFocus();
+  });
+
+  it('맞는 방이 없던 검색어를 바꾸면, 새 답이 오기 전에는 맞는 방이 없다고 하지 않는다', async () => {
+    renderRoomList();
+    await advanceTime(0);
+    fetchMock.mockResolvedValueOnce(respondWithRooms([]));
+    typeKeyword('없는방');
+    expect(await screen.findByText('‘없는방’에 맞는 방이 없어요')).toBeInTheDocument();
+
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    typeKeyword('코틀린');
+    await advanceTime(300);
+    expect(getRequestedParams('keyword')).toEqual([null, '없는방', '코틀린']);
+    expect(screen.queryByText(/맞는 방이 없어요/)).not.toBeInTheDocument();
+  });
+
+  it('검색어를 바꿔 앞 목록이 흐리게 남은 동안 목록의 끝에 닿아도, 옛 검색어의 다음 쪽이나 새 검색어의 첫 쪽을 더 부르지 않는다', async () => {
+    fetchMock.mockResolvedValueOnce(respondWithRooms(ALL_ROOMS, 'cursor-2'));
+    const { enterViewport, reachListEnd } = renderRoomList();
+    await advanceTime(0);
+    keepLateSignals();
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    typeKeyword('kot');
+    await advanceTime(300);
+    expect(getRoomPaths()).toEqual(ALL_ROOM_PATHS);
+
+    await reachListEnd();
+    await signalListEndTwice(enterViewport);
+    expect(getRequestedParams('keyword')).toEqual([null, 'kot']);
+    expect(getRequestedParams('cursor')).toEqual([null, null]);
+  });
+
+  it('전에 찾은 검색어로 돌아가 다시 읽는 동안 앞 목록의 끝 신호가 늦게 와도, 읽던 첫 쪽을 취소하지 않는다', async () => {
+    fetchMock.mockResolvedValue(respondWithRooms(ALL_ROOMS, 'cursor-2'));
+    const { enterViewport } = renderRoomList();
+    await advanceTime(0);
+    fetchMock.mockResolvedValueOnce(respondWithRooms([KOTLIN]));
+    typeKeyword('kot');
+    await advanceTime(300);
+    typeKeyword('');
+    await advanceTime(0);
+
+    keepLateSignals();
+    fetchMock.mockReturnValueOnce(new Promise(() => {}));
+    typeKeyword('kot');
+    await advanceTime(300);
+    await signalListEndTwice(enterViewport);
+    expect(getRequestedParams('keyword')).toEqual([null, 'kot', null, 'kot']);
+    expect(getRequestedParams('cursor')).toEqual([null, null, null, null]);
+    expect(fetchMock.mock.lastCall?.[1]?.signal?.aborted).toBe(false);
   });
 });
