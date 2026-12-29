@@ -6,8 +6,16 @@ import { useState } from 'react';
 import { useUpdateProfile } from '@/features/setting/model/use-update-profile';
 import { ProfileImageField } from '@/features/setting/ui/profile-image-field';
 import { ProfileNameField } from '@/features/setting/ui/profile-name-field';
+import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/legacy-button';
 import { Modal, ModalHeader } from '@/shared/ui/modal';
+
+const SAVE_FAILED_MESSAGE = '프로필 저장에 실패했습니다. 잠시 후 다시 시도해주세요.';
+
+const getSaveErrorMessage = (error: Error) => {
+  const isRejectedByServer = error instanceof ApiError && error.httpStatus < 500 && !!error.customStatusCode;
+  return isRejectedByServer ? error.message : SAVE_FAILED_MESSAGE;
+};
 
 type Props = {
   overlayId: string;
@@ -51,7 +59,7 @@ export function ProfileEditModal({ overlayId, isOpen, name, profileImageUrl, onC
       { name: trimmedName, imageFile: profileImageFile },
       {
         onSuccess: () => onClose(),
-        onError: () => setErrorMessage('프로필 저장에 실패했습니다. 잠시 후 다시 시도해주세요.'),
+        onError: (error) => setErrorMessage(getSaveErrorMessage(error)),
       },
     );
   };
