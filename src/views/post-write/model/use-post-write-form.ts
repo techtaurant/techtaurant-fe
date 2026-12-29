@@ -18,7 +18,7 @@ import { useOpenDraftList } from '@/views/post-write/model/use-open-draft-list';
 import { useOpenPostWritePublishConfirmModal } from '@/views/post-write/model/use-open-post-write-publish-confirm-modal';
 import { usePostEditAction } from '@/views/post-write/model/use-post-edit-action';
 import { usePostWriteAutoSave } from '@/views/post-write/model/use-post-write-auto-save';
-import { useSaveDraftAction } from '@/views/post-write/model/use-save-draft-action';
+import { changeEditingPost, useSaveDraftAction } from '@/views/post-write/model/use-save-draft-action';
 import { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { useUnsavedChangesWarning } from '@/views/post-write/model/use-unsaved-changes-warning';
 
@@ -32,9 +32,8 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
   const [editedDraft, setEditedDraft] = useState<PostDraft | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  const { clearDraftId } = useDraftIdSearchParam();
+  const { clearDraftId, draftId } = useDraftIdSearchParam();
   const { editPostId, savedDraft, shouldResetToNewPost } = useSavedDraft();
-  const { isDraftSaving, saveDraft, saveDraftSilentlyOrThrow } = useSaveDraftAction();
   const openPostWritePublishConfirmModal = useOpenPostWritePublishConfirmModal();
   const { editPost, isPostEditing } = usePostEditAction();
 
@@ -56,19 +55,28 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
   const isPrivate = savedDraft?.status === PostDetailResponseStatus.PRIVATE;
   const draft = editedDraft ?? restoredDraft ?? EMPTY_DRAFT;
   const { categoryPath, content, tags, thumbnailAttachmentId, title } = draft;
+  const { editingPostRef, isDraftSaving, publishState, saveDraft, saveDraftSilentlyOrThrow } = useSaveDraftAction(
+    draft,
+    editedDraft,
+  );
 
   const { cancelScheduledSave, flushPendingSave } = usePostWriteAutoSave({
     draft,
     hasUnsavedChanges,
-    isEnabled: !isEditMode,
+    // 발행됐는지 모르면 저장하지 않는다. 이미 발행된 글을 임시 저장으로 내리거나, 새 글을 하나 더 만들 수 있다.
+    isEnabled: !isEditMode && publishState === 'idle',
     onSaveSuccess: () => setHasUnsavedChanges(false),
     save: saveDraftSilentlyOrThrow,
   });
   useUnsavedChangesWarning(hasUnsavedChanges);
   const openDraftList = useOpenDraftList({ flushPendingSave });
 
-  const updateDraft = (changes: Partial<PostDraft>) => {
-    setEditedDraft({ categoryPath, content, tags, thumbnailAttachmentId, title, ...changes });
+  // 이미지를 올리는 동안 편집기를 떠나거나 다른 글로 옮길 수 있으므로, 올리기 시작한 글에 반영한다.
+  const updateDraft = (changes: Partial<PostDraft>, editingPost = editingPostRef.current) => {
+    changeEditingPost(editingPost, changes);
+    if (editingPost !== editingPostRef.current) return;
+
+    setEditedDraft(editingPost.draft);
     setHasUnsavedChanges(true);
   };
 
@@ -86,10 +94,6 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
 
   const handleCategoryPathChange = (nextCategoryPath: string) => {
     updateDraft({ categoryPath: nextCategoryPath });
-  };
-
-  const handleThumbnailChange = (nextThumbnailAttachmentId: string) => {
-    updateDraft({ thumbnailAttachmentId: nextThumbnailAttachmentId });
   };
 
   const handleDraftSaveClick = () => {
@@ -115,7 +119,7 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
     if (focusInvalidField()) return;
 
     cancelScheduledSave();
-    openPostWritePublishConfirmModal({ categoryPath, content, tags, thumbnailAttachmentId, title });
+    openPostWritePublishConfirmModal(editingPostRef.current);
   };
 
   const handlePostEditClick = () => {
@@ -124,30 +128,46 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
     editPost({ draft: { categoryPath, content, tags, thumbnailAttachmentId, title }, isPrivate, postId: editPostId });
   };
 
+  // 확인 창은 편집기를 떠난 뒤에도 남으므로, 저장하지 않은 내용이 있는지 글에 적어 둔다.
+  useEffect(() => {
+    editingPostRef.current.hasUnsavedChanges = hasUnsavedChanges;
+  }, [draftId, editingPostRef, hasUnsavedChanges]);
+
+  // 발행한 직후 뒤로 가 주소가 다른 글로 바뀌면, 막힌 채 남지 않게 끝난 글을 비우고 그 글을 연다.
+  useEffect(() => {
+    if (!editingPostRef.current.isPublished || editingPostRef.current.id === draftId) return;
+
+    setEditedDraft(null);
+    setHasUnsavedChanges(false);
+  }, [draftId, editingPostRef]);
+
   useEffect(() => {
     if (!shouldResetToNewPost) return;
 
+    if (editingPostRef.current.id === draftId) editingPostRef.current.id = undefined;
     clearDraftId();
-  }, [clearDraftId, shouldResetToNewPost]);
+  }, [clearDraftId, draftId, editingPostRef, shouldResetToNewPost]);
 
   return {
     categoryPath,
     content,
+    editingPostRef,
     handleCategoryPathChange,
     handleContentChange,
     handleDraftSaveClick,
     handlePostEditClick,
     handlePublishClick,
     handleTagsChange,
-    handleThumbnailChange,
     handleTitleChange,
     isDraftSaving,
     isEditMode,
     isPostEditing,
+    isPublishing: publishState === 'publishing',
     lastSavedAt,
     openDraftList,
     tags,
     thumbnailAttachmentId,
     title,
+    updateDraft,
   };
 };

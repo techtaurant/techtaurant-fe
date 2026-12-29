@@ -16,24 +16,24 @@ const insertAtCursor = (content: string, insertion: string, selectionStart: numb
   return `${before}${leadingBreak}${insertion}\n${after}`;
 };
 
-type Params = {
-  content: string;
+type Params = Parameters<typeof usePostAttachmentUpload>[0] & {
   contentRef: RefObject<HTMLTextAreaElement | null>;
-  onContentChange: (content: string) => void;
 };
 
-export const usePostImageUpload = ({ content, contentRef, onContentChange }: Params) => {
-  const { isUploading, uploadImage } = usePostAttachmentUpload();
+export const usePostImageUpload = ({ contentRef, editingPostRef, updateDraft }: Params) => {
+  const { isUploading, uploadImage } = usePostAttachmentUpload({ editingPostRef, updateDraft });
 
   const handleImageSelect = (file: File) => {
+    const { content } = editingPostRef.current.draft;
     const { selectionEnd, selectionStart } = contentRef.current ?? {
       selectionEnd: content.length,
       selectionStart: content.length,
     };
 
-    uploadImage(file, (attachmentId) => {
+    uploadImage(file, (attachmentId, draft) => {
       const imageMarkdown = buildImageMarkdown(file.name, attachmentId);
-      onContentChange(insertAtCursor(content, imageMarkdown, selectionStart, selectionEnd));
+      const insertEnd = draft.content === content ? selectionEnd : selectionStart;
+      return { content: insertAtCursor(draft.content, imageMarkdown, selectionStart, insertEnd) };
     });
   };
 

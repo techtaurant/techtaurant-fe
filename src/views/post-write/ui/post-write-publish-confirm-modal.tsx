@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { CreatePostRequestStatus } from '@/shared/api/generated';
 import { Button } from '@/shared/ui/legacy-button';
 import { Modal } from '@/shared/ui/modal';
-import type { PostDraft } from '@/views/post-write/model/post-draft';
 import type { PostVisibility } from '@/views/post-write/model/post-visibility';
 import { usePublishAction } from '@/views/post-write/model/use-publish-action';
+import type { EditingPost } from '@/views/post-write/model/use-save-draft-action';
 
 type Props = {
-  draft: PostDraft;
+  editingPost: EditingPost;
   isOpen: boolean;
   onClose: () => void;
   overlayId: string;
@@ -25,13 +25,13 @@ const VISIBILITY_PUBLIC_DESCRIPTION = '모든 사용자가 이 게시물을 볼 
 const VISIBILITY_PRIVATE_TITLE = '비공개';
 const VISIBILITY_PRIVATE_DESCRIPTION = '나만 볼 수 있어요.';
 
-export function PostWritePublishConfirmModal({ draft, isOpen, onClose, overlayId }: Props) {
+export function PostWritePublishConfirmModal({ editingPost, isOpen, onClose, overlayId }: Props) {
   const [visibility, setVisibility] = useState<PostVisibility>(CreatePostRequestStatus.PUBLISHED);
 
   const isPublicSelected = visibility === CreatePostRequestStatus.PUBLISHED;
   const isPrivateSelected = visibility === CreatePostRequestStatus.PRIVATE;
 
-  const { isPublishing, publish } = usePublishAction();
+  const { isPublishing, publish } = usePublishAction(editingPost);
 
   const handleModalClose = () => {
     if (isPublishing) return;
@@ -47,7 +47,7 @@ export function PostWritePublishConfirmModal({ draft, isOpen, onClose, overlayId
   };
 
   const handlePublishClick = () => {
-    publish(draft, visibility, { onSuccess: onClose });
+    publish(visibility, { onSuccess: onClose });
   };
 
   return (
