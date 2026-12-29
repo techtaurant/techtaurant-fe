@@ -58,6 +58,7 @@ export const designSystemConfigs = [
     files: [
       'src/widgets/owner-page/ui/owner-header.tsx',
       'src/views/organization-detail/ui/organization-detail-skeleton.tsx',
+      'src/views/user-detail/ui/user-profile-header-skeleton.tsx',
     ],
     rules: {
       // 프로필과 조직의 머리는 위 여백이 24px이고, 좌우 여백은 768px부터 24px로 넓어진다.
