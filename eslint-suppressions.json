@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/entities/user/ui/user-profile-info.tsx": {
-    "design-system/type-scale": {
-      "count": 1
-    }
-  },
   "src/features/post-comments/ui/post-detail-comment-actions.tsx": {
     "shadcn/no-restyle": {
       "count": 10

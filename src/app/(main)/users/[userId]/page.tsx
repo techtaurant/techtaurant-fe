@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
+import { prefetchUserOrganizations } from '@/entities/organization';
 import { parsePostListFilters, prefetchGetPostList, toPostListApiParams } from '@/entities/post-list';
-import { fetchUserProfile, prefetchUserFollowCounts } from '@/entities/user';
+import { fetchUserProfile } from '@/entities/user';
 import { getUserProfileApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
 import { buildUserDetailMetadata, UserDetailView } from '@/views/user-detail';
@@ -42,7 +43,7 @@ export default async function Page({ params, searchParams }: Props) {
 
   await Promise.all([
     fetchUserProfile(queryClient, { userId, options }),
-    prefetchUserFollowCounts(queryClient, userId, options),
+    prefetchUserOrganizations(queryClient, { userId, options }),
   ]);
 
   if (!filters.categoryId) {

@@ -119,7 +119,7 @@ describe('좁은 화면의 카테고리 서랍', () => {
   });
 });
 
-describe('프로필을 읽지 못했을 때', () => {
+describe('프로필을 읽는 동안과 읽지 못했을 때', () => {
   const originalFetch = global.fetch;
 
   const respondWithFailure = (httpStatus: number) => {
@@ -139,6 +139,14 @@ describe('프로필을 읽지 못했을 때', () => {
     global.fetch = originalFetch;
   });
 
+  it('프로필을 읽는 동안 불러오는 중이라고 알리는 뼈대를 보인다', () => {
+    global.fetch = () => new Promise<Response>(() => {});
+
+    renderView(createQueryClient());
+
+    expect(screen.getByRole('status', { name: '프로필을 불러오는 중' })).toBeInTheDocument();
+  });
+
   it('프로필을 읽지 못하면 실패했다고 알리고 다시 시도할 수 있게 한다', async () => {
     respondWithFailure(500);
 
@@ -149,12 +157,57 @@ describe('프로필을 읽지 못했을 때', () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
-  it('로그인을 갱신한 브라우저가 없는 사용자라는 응답(404)을 받으면 없는 화면으로 보낸다', async () => {
-    respondWithFailure(404);
+  it('"다시 시도"를 누르면 다시 읽는 동안에도, 또 실패한 뒤에도 그 버튼에 포커스가 남는다', async () => {
+    respondWithFailure(500);
+    renderView(createQueryClient());
+    const retryButton = await screen.findByRole('button', { name: '다시 시도' });
+    const waitForScreenUpdate = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve)));
+    let failRetry = () => {};
+    const retryFetchMock = jest.fn().mockReturnValue(
+      new Promise((_, reject) => {
+        failRetry = () => reject(new TypeError('Failed to fetch'));
+      }),
+    );
+    global.fetch = retryFetchMock;
+
+    retryButton.focus();
+    fireEvent.click(retryButton);
+    await waitForScreenUpdate();
+
+    expect(retryFetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveFocus();
+
+    failRetry();
+    await waitForScreenUpdate();
+
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveFocus();
+  });
+
+  it('로그인을 갱신하고 다시 보낸 요청이 없는 사용자라는 응답(404)을 받으면 없는 화면으로 보낸다', async () => {
+    const createResponse = (httpStatus: number, customStatusCode: number) => {
+      const response = {
+        ok: httpStatus === 200,
+        status: httpStatus,
+        clone: () => response,
+        json: async () => ({ status: customStatusCode, data: null, message: '' }),
+      };
+      return response;
+    };
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce(createResponse(401, 3003))
+      .mockResolvedValueOnce(createResponse(200, 200))
+      .mockResolvedValueOnce(createResponse(404, 4001));
+    global.fetch = fetchMock;
 
     renderView(createQueryClient());
 
     await waitFor(() => expect(notFound).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.map(([input]) => new URL(input).pathname)).toEqual([
+      '/open-api/users/author-id',
+      '/open-api/auth/refresh',
+      '/open-api/users/author-id',
+    ]);
   });
 
   it('이미 보이는 머리는 프로필을 다시 읽지 못해도 남는다', async () => {

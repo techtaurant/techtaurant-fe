@@ -6,6 +6,7 @@ import {
   getUserFollowCountsQueryKey,
   getUserFollowersQueryKey,
   getUserFollowingsQueryKey,
+  getUserProfileQueryKey,
   useEnsureLoggedIn,
   useGetMe,
   useGetUserFollowings,
@@ -35,6 +36,7 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
       queryClient.invalidateQueries({ queryKey: getUserFollowersQueryKey(userId) }),
       queryClient.invalidateQueries({ queryKey: getUserFollowCountsQueryKey(userId) }),
       queryClient.invalidateQueries({ queryKey: getUserFollowCountsQueryKey(currentUserId) }),
+      queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(userId) }),
     ]);
     onSuccess?.(nextFollowingState);
   };
