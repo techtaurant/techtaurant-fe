@@ -3,7 +3,7 @@
  */
 import { notFound } from 'next/navigation';
 
-import Page from '@/app/(main)/users/[userId]/page';
+import Page, { generateMetadata } from '@/app/(main)/users/[userId]/page';
 
 // 실제 notFound처럼 오류를 던져 렌더링을 멈춘다.
 jest.mock('next/navigation', () => ({
@@ -12,7 +12,7 @@ jest.mock('next/navigation', () => ({
   }),
 }));
 jest.mock('next/headers', () => ({ cookies: async () => 'accessToken=expired' }));
-jest.mock('@/views/user-detail', () => ({ UserDetailView: () => null }));
+jest.mock('@/views/user-detail', () => ({ buildUserDetailMetadata: () => ({}), UserDetailView: () => null }));
 
 describe('/users/[userId] 페이지', () => {
   const fetchMock = jest.spyOn(global, 'fetch');
@@ -20,6 +20,7 @@ describe('/users/[userId] 페이지', () => {
 
   beforeEach(() => {
     jest.mocked(notFound).mockClear();
+    fetchMock.mockReset();
   });
 
   afterAll(() => {
@@ -35,11 +36,22 @@ describe('/users/[userId] 페이지', () => {
     expect(notFound).not.toHaveBeenCalled();
   });
 
-  it('응답에 사용자가 없으면 없는 화면으로 보낸다', async () => {
-    fetchMock.mockImplementation(async () => Response.json({ status: 0, data: [], message: '' }));
+  it('없는 사용자라는 응답(404)을 받으면 없는 화면으로 보낸다', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ status: 4001, data: null, message: '' }, { status: 404 }));
 
     await expect(Page(props)).rejects.toThrow('NEXT_NOT_FOUND');
 
     expect(notFound).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['화면', Page],
+    ['검색 정보', generateMetadata],
+  ])('주소의 아이디가 UUID가 아니면 %s에서 API를 부르지 않고 없는 화면으로 보낸다', async (_, load) => {
+    fetchMock.mockImplementation(async () => Response.json({ status: 400, data: null, message: '' }, { status: 400 }));
+
+    await expect(load({ params: Promise.resolve({ userId: 'nobody' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

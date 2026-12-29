@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import type { PostListFilters } from '@/entities/post-list';
 import { isDefaultPostListFilters } from '@/entities/post-list';
-import type { UserProfileImageResponse } from '@/shared/api/generated';
+import type { UserProfileResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
 
 const HIDDEN_USER_METADATA: Metadata = {
@@ -11,18 +11,22 @@ const HIDDEN_USER_METADATA: Metadata = {
 };
 
 export const buildUserDetailMetadata = (
-  profile: UserProfileImageResponse | undefined,
+  profile: UserProfileResponse | undefined,
   filters: PostListFilters,
 ): Metadata => {
   if (!profile) {
     return HIDDEN_USER_METADATA;
   }
 
-  const title = `${profile.authorName}의 글`;
+  const metadata: Metadata = {
+    title: `${profile.name}의 글`,
+    // 소개가 없을 때 빈 값을 넣으면 설명 태그가 사라진다. 키를 빼서 사이트 기본 설명을 물려받는다.
+    ...(profile.bio && { description: profile.bio.replace(/\s+/g, ' ') }),
+  };
 
   if (!isDefaultPostListFilters(filters)) {
-    return { title, robots: { index: false, follow: true } };
+    return { ...metadata, robots: { index: false, follow: true } };
   }
 
-  return { title, alternates: { canonical: getProfilePath(profile.userId) } };
+  return { ...metadata, alternates: { canonical: getProfilePath(profile.id) } };
 };

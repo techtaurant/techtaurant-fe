@@ -105,6 +105,14 @@ describe('프로필 메뉴', () => {
     expect(within(menu).getByRole('menuitem', { name: '임시 저장 글' })).toHaveAttribute('href', '/write/drafts');
   });
 
+  it('머리에 이름과 "@아이디"를 보이고 이메일은 보이지 않는다', async () => {
+    const { menu } = await openProfileMenu();
+
+    expect(within(menu).getByText(me.name)).toBeInTheDocument();
+    expect(within(menu).getByText('@amnokhee')).toBeInTheDocument();
+    expect(within(menu).queryByText(me.email)).not.toBeInTheDocument();
+  });
+
   it('"라이트"를 누르면 라이트가 골라져 저장되고 메뉴는 열려 있다', async () => {
     const { menu, trigger, user } = await openProfileMenu();
     const lightItem = within(menu).getByRole('menuitemradio', { name: '라이트' });

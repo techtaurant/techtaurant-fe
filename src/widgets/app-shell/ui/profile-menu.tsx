@@ -77,7 +77,7 @@ function ProfileMenuHeader({ user }: Pick<Props, 'user'>) {
       </span>
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-bold">{user.name}</span>
-        <span className="text-muted-foreground truncate text-sm">{user.email}</span>
+        <span className="text-muted-foreground truncate text-sm">@{user.handle}</span>
       </div>
     </div>
   );
