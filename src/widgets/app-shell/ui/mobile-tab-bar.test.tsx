@@ -50,17 +50,25 @@ describe('하단 탭', () => {
     jest.mocked(startGoogleLogin).mockClear();
   });
 
-  it('로그인한 사람에게 홈, 검색, 글쓰기, 활동, 프로필이 순서대로 있고, 검색 화면에서는 "검색"만 현재 탭이다', () => {
+  it('로그인한 사람에게 홈, 검색, 방, 글쓰기, 활동, 프로필이 순서대로 있고, 검색 화면에서는 "검색"만 현재 탭이다', () => {
     const tabBar = renderTabBar({ loginState: 'loggedIn' });
 
     expect(tabBar.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['홈', '/'],
       ['검색', '/search'],
+      ['방', '/rooms'],
       ['글쓰기', '/write'],
       ['활동', '/activity'],
       ['프로필', '/users/my-id'],
     ]);
     expect(tabBar.getAllByRole('link', { current: 'page' }).map((link) => link.textContent)).toEqual(['검색']);
+  });
+
+  it.each(['/rooms', '/rooms/room-id'])('%s에서는 "방"만 현재 탭이다', (pathname) => {
+    jest.mocked(usePathname).mockReturnValue(pathname);
+    const tabBar = renderTabBar({ loginState: 'loggedOut' });
+
+    expect(tabBar.queryAllByRole('link', { current: 'page' }).map((link) => link.textContent)).toEqual(['방']);
   });
 
   it('안 읽은 알림이 있으면 "활동"에만 점이 붙고 "활동 읽지 않은 알림 있음"으로 읽힌다', () => {

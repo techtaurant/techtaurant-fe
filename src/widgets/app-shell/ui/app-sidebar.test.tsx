@@ -89,7 +89,7 @@ describe('사이드바', () => {
     jest.useRealTimers();
   });
 
-  it('로그인한 사람의 검색 화면에서는 홈, 검색, 활동, 글쓰기 순서로 있고 "검색"만 현재 메뉴다', async () => {
+  it('로그인한 사람의 검색 화면에서는 홈, 검색, 방, 활동, 글쓰기 순서로 있고 "검색"만 현재 메뉴다', async () => {
     const { sidebar } = renderSidebar();
     await sidebar.findByRole('link', { name: '글쓰기' });
 
@@ -98,6 +98,7 @@ describe('사이드바', () => {
     expect(menu.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['홈', '/'],
       ['검색', '/search'],
+      ['방', '/rooms'],
       ['활동', '/activity'],
       ['글쓰기', '/write'],
     ]);
@@ -147,7 +148,7 @@ describe('사이드바', () => {
     expect(countUnreadCountRequests()).toBe(2);
   });
 
-  it('로그인하지 않으면 메뉴는 홈과 검색뿐이고 맨 아래에 "로그인" 버튼이 있으며, 안 읽은 알림 수를 묻지 않는다', async () => {
+  it('로그인하지 않으면 메뉴는 홈, 검색, 방뿐이고 맨 아래에 "로그인" 버튼이 있으며, 안 읽은 알림 수를 묻지 않는다', async () => {
     fetchMock.mockImplementation(respondToLoggedOutVisitor);
     const { sidebar } = renderSidebar();
     const loginButton = await sidebar.findByRole('button', { name: '로그인' });
@@ -155,7 +156,7 @@ describe('사이드바', () => {
 
     const menu = within(sidebar.getByRole('navigation', { name: '주 메뉴' }));
 
-    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '검색']);
+    expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '검색', '방']);
     expect(sidebar.getAllByRole('button').at(-1)).toBe(loginButton);
     expect(countUnreadCountRequests()).toBe(0);
   });

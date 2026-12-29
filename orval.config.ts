@@ -53,6 +53,12 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getRooms: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
           getTags: {
             query: {
               useInfinite: true,

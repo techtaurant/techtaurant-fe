@@ -133,7 +133,7 @@ test.describe('앱 셸 데스크톱 1440px', () => {
       [
         page.getByRole('link', { name: 'Buzzet 홈' }),
         page.getByRole('button', { name: '사이드바 접기' }),
-        ...['홈', '검색', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
+        ...['홈', '검색', '방', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
         page.getByRole('button', { name: new RegExp(`${myName}\\s*내 프로필`) }),
       ],
       40,
@@ -216,13 +216,13 @@ test.describe('앱 셸 가로로 눕힌 휴대폰 844×390px', () => {
 test.describe('앱 셸 모바일 390px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('하단 탭 5개와 화면 제목이 있는 56px 앱바가 보이고 사이드바는 없다', async ({ context, page }) => {
+  test('하단 탭 6개와 화면 제목이 있는 56px 앱바가 보이고 사이드바는 없다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     await page.goto('/activity');
     await waitForAppReady(page);
 
     await expect(sidebarPanel(page)).toHaveCount(0);
-    await expect(tabBar(page).getByRole('link')).toHaveText(['홈', '검색', '글쓰기', /^활동/, '프로필']);
+    await expect(tabBar(page).getByRole('link')).toHaveText(['홈', '검색', '방', '글쓰기', /^활동/, '프로필']);
     const activityTab = tabBar(page).getByRole('link', { name: /^활동/ });
     await expect(activityTab).toHaveAttribute('aria-current', 'page');
     await expect(activityTab).toHaveCSS('font-weight', '700');
@@ -276,11 +276,11 @@ test.describe('앱 셸 모바일 390px', () => {
     expect(Math.round(lastContentBottom)).toBeLessThanOrEqual(Math.round(tabBarTop));
   });
 
-  test('Tab 키로 하단 탭 5개에 닿고 포커스 링이 보인다', async ({ context, page }) => {
+  test('Tab 키로 하단 탭 6개에 닿고 포커스 링이 보인다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     await page.goto('/search');
     await waitForAppReady(page);
-    await expect(tabBar(page).getByRole('link')).toHaveCount(5);
+    await expect(tabBar(page).getByRole('link')).toHaveCount(6);
 
     await expectTabReachesWithFocusRing(page, await tabBar(page).getByRole('link').all(), 15);
   });
