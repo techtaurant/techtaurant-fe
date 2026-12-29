@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-const DESKTOP_QUERY = '(min-width: 48rem)';
+const DESKTOP_QUERY = '(min-width: 64rem)';
 
 const subscribe = (onChange: () => void) => {
   const media = window.matchMedia(DESKTOP_QUERY);

@@ -1,0 +1,135 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+import { waitForAppReady } from './common/app-ready';
+import { loginAsMember } from './common/member';
+import { createUniqueName } from './common/unique-name';
+
+// 다크 테마의 패널 색: 사이드바 #121212, 본문 패널 #181818
+const DARK_SIDEBAR = 'rgb(18, 18, 18)';
+const DARK_CARD = 'rgb(24, 24, 24)';
+
+function sidebarPanel(page: Page) {
+  return page.locator('[data-slot="sidebar-inner"]');
+}
+
+function sidebarRail(page: Page) {
+  return page.locator('[data-slot="sidebar-container"]');
+}
+
+function mainPanel(page: Page) {
+  return page.locator('[data-slot="sidebar-inset"]');
+}
+
+function tabBar(page: Page) {
+  return page.getByRole('navigation', { name: '하단 메뉴' });
+}
+
+async function widthOf(locator: Locator) {
+  return (await locator.boundingBox())?.width;
+}
+
+// 포커스 링은 box-shadow(ring)나 outline으로 그린다. 둘 중 하나라도 보이면 링이 있다고 본다.
+async function hasVisibleFocusRing(locator: Locator) {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return style.boxShadow !== 'none' || (style.outlineStyle !== 'none' && style.outlineWidth !== '0px');
+  });
+}
+
+// Tab을 눌러 가며 targets가 모두 포커스를 받는지, 받을 때 포커스 링이 보이는지 확인한다.
+async function expectTabReachesWithFocusRing(page: Page, targets: Locator[], maxTabPresses: number) {
+  const reachedTargets = new Set<number>();
+  for (let pressCount = 0; pressCount < maxTabPresses && reachedTargets.size < targets.length; pressCount += 1) {
+    await page.keyboard.press('Tab');
+    for (const [targetIndex, target] of targets.entries()) {
+      if (
+        !reachedTargets.has(targetIndex) &&
+        (await target.evaluate((element) => element === document.activeElement))
+      ) {
+        expect(await hasVisibleFocusRing(target), `${await target.textContent()} 포커스 링`).toBe(true);
+        reachedTargets.add(targetIndex);
+      }
+    }
+  }
+  expect(reachedTargets.size).toBe(targets.length);
+}
+
+test.describe('앱 셸 데스크톱 1440px', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test(
+    '펼친 사이드바 280px와 본문이 12px 둥근 별도 패널로 8px 떨어져 있고 하단 탭은 없다',
+    { tag: '@no-api' },
+    async ({ page }) => {
+      await page.goto('/search');
+
+      await expect(sidebarPanel(page)).toBeVisible();
+      await expect(tabBar(page)).toBeHidden();
+
+      expect(await widthOf(sidebarPanel(page))).toBe(280);
+      await expect(sidebarPanel(page)).toHaveCSS('border-radius', '12px');
+      await expect(mainPanel(page)).toHaveCSS('border-radius', '12px');
+      await expect(sidebarPanel(page)).toHaveCSS('background-color', DARK_SIDEBAR);
+      await expect(mainPanel(page)).toHaveCSS('background-color', DARK_CARD);
+
+      const sidebarBox = await sidebarPanel(page).boundingBox();
+      const mainBox = await mainPanel(page).boundingBox();
+      expect((mainBox?.x ?? 0) - ((sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0))).toBe(8);
+    },
+  );
+
+  test('메뉴로 화면을 옮기고 현재 항목에 aria-current를 단다', async ({ page }) => {
+    await page.goto('/');
+    const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
+
+    await mainNavigation.getByRole('link', { name: '검색' }).click();
+
+    await expect(page).toHaveURL('/search');
+    await expect(page.getByRole('heading', { level: 1, name: '검색' })).toBeVisible();
+    await expect(mainNavigation.getByRole('link', { name: '검색' })).toHaveAttribute('aria-current', 'page');
+    await expect(mainNavigation.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  test('Tab 키로 메뉴, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
+    const myName = createUniqueName('김디비');
+    await loginAsMember(context, myName);
+    await page.goto('/search');
+    // 로그인 확인이 끝나야 "활동", "글쓰기", 내 프로필이 나타난다.
+    await waitForAppReady(page);
+    const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
+
+    await expectTabReachesWithFocusRing(
+      page,
+      [
+        page.getByRole('link', { name: 'Buzzet 홈' }),
+        page.getByRole('button', { name: '사이드바 접기' }),
+        ...['홈', '검색', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
+        page.getByRole('button', { name: new RegExp(`${myName}\\s*내 프로필`) }),
+      ],
+      40,
+    );
+  });
+});
+
+test.describe('앱 셸 태블릿 1024px', () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test(
+    '72px 아이콘 레일로 접혀 목록을 숨기고, 툴팁으로 이름을 보이며, 펼칠 수 있다',
+    { tag: '@no-api' },
+    async ({ page }) => {
+      await page.goto('/search');
+
+      await expect(sidebarPanel(page)).toBeVisible();
+      await expect(tabBar(page)).toBeHidden();
+      await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+
+      await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '검색' }).hover();
+      await expect(page.locator('[data-slot="tooltip-content"]').filter({ hasText: '검색' })).toBeVisible();
+
+      await page.getByRole('button', { name: '사이드바 펼치기' }).click();
+
+      await expect.poll(() => widthOf(sidebarRail(page))).toBe(296);
+    },
+  );
+});

@@ -1,6 +1,14 @@
-import { FileText, type LucideIcon, Search, SquarePen, UserRound } from 'lucide-react';
+import { Bell, FileText, House, type LucideIcon, Search, SquarePen, UserRound } from 'lucide-react';
 
-import { DRAFT_LIST_PATH, getProfilePath, POST_LIST_PATH, SEARCH_PATH, WRITE_PATH } from '@/shared/config/navigation';
+import {
+  ACTIVITY_PATH,
+  DRAFT_LIST_PATH,
+  getProfilePath,
+  HOME_PATH,
+  POST_LIST_PATH,
+  SEARCH_PATH,
+  WRITE_PATH,
+} from '@/shared/config/navigation';
 
 export type ShellNavItem = {
   label: string;
@@ -8,6 +16,14 @@ export type ShellNavItem = {
   icon: LucideIcon;
   isLoginRequired?: boolean;
 };
+
+// 로그인해야 나타나는 메뉴를 뒤에 두어, 로그인 확인이 끝나도 앞 메뉴의 자리가 밀리지 않게 한다.
+export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
+  { label: '홈', href: HOME_PATH, icon: House },
+  { label: '검색', href: SEARCH_PATH, icon: Search },
+  { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true },
+  { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
+];
 
 export const MOBILE_TAB_ITEMS: ShellNavItem[] = [
   { label: '게시글', href: POST_LIST_PATH, icon: FileText },

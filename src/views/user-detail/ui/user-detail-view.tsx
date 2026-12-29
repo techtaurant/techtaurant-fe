@@ -64,7 +64,7 @@ export function UserDetailView({ userId }: Props) {
 
   return (
     <div className="mx-auto flex w-full max-w-350">
-      <aside className="scrollbar-hidden border-border bg-sidebar top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height))] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] md:block">
+      <aside className="scrollbar-hidden border-border bg-sidebar rounded-l-card top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height)-1rem)] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] lg:block">
         <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
       </aside>
       <div className="min-w-0 flex-1 px-4 py-6 md:px-6">
@@ -73,7 +73,7 @@ export function UserDetailView({ userId }: Props) {
           variant="outline"
           size="lg"
           onClick={openCategorySidebar}
-          className="text-foreground mb-4 rounded-full text-sm font-bold md:hidden"
+          className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
         >
           <ListTree className="size-4" aria-hidden />
           카테고리 보기

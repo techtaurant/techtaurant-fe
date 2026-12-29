@@ -300,6 +300,16 @@
   --code-string: #7a4f00;
 }
 
+/*
+ * 768px부터는 헤더 대신 사이드바를 쓴다. 셸 밖의 화면(글쓰기)은 토스트의 자리가 바뀌지 않도록 4rem을 그대로 둔다.
+ * calc()에서 길이로 셈하도록 0에도 단위를 붙인다.
+ */
+@media (width >= 48rem) {
+  :root:has([data-slot='sidebar-inset']) {
+    --app-header-height: 0rem;
+  }
+}
+
 .dark {
   --background: #121212;
   --foreground: #ffffff;
