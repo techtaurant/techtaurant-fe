@@ -32,20 +32,10 @@
       "count": 9
     }
   },
-  "src/features/post-detail-interactions/ui/post-detail-primary-actions.tsx": {
-    "shadcn/no-restyle": {
-      "count": 25
-    }
-  },
   "src/features/post-detail-interactions/ui/post-detail-read-toggle-button.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 4
     },
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
-  "src/features/post-detail-interactions/ui/post-detail-share-button.tsx": {
     "shadcn/no-restyle": {
       "count": 3
     }

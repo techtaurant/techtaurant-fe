@@ -11,7 +11,6 @@ import { cn } from '@/shared/lib/cn';
 
 type Props = {
   commentCount: number;
-  focusRequestKey: number;
   onCommentsLoaded?: () => void;
   onRequireLogin: () => void;
   postAuthorId: string;
@@ -31,7 +30,6 @@ const COMMENT_SORT_OPTIONS = [
 
 export function PostDetailCommentsSection({
   commentCount,
-  focusRequestKey,
   onCommentsLoaded,
   onRequireLogin,
   postAuthorId,
@@ -49,7 +47,7 @@ export function PostDetailCommentsSection({
 
   return (
     <section ref={ref} className="scroll-mt-below-app-header">
-      <PostDetailCommentComposer focusRequestKey={focusRequestKey} onRequireLogin={onRequireLogin} postId={postId} />
+      <PostDetailCommentComposer onRequireLogin={onRequireLogin} postId={postId} />
 
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-2">

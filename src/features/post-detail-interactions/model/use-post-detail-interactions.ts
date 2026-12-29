@@ -5,27 +5,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { PostLikeStatus } from '@/entities/post-detail';
 import { getPostDetailQueryKey, POST_LIKE_STATUS, useUpdatePostLikeStatus } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { useGetMe } from '@/entities/user';
+import { useEnsureLoggedIn } from '@/entities/user';
 
 type Params = {
   postId: string;
   likeStatus: PostLikeStatus;
-  onRequireLogin: () => void;
 };
 
-export const usePostDetailInteractions = ({ postId, likeStatus, onRequireLogin }: Params) => {
+export const usePostDetailInteractions = ({ postId, likeStatus }: Params) => {
   const queryClient = useQueryClient();
-  const { data: me, isPending: isAuthPending } = useGetMe();
+  const ensureLoggedIn = useEnsureLoggedIn();
   const likeMutation = useUpdatePostLikeStatus();
-  const isLoggedIn = !!me;
-
-  const ensureLoggedIn = () => {
-    if (isAuthPending) return false;
-    if (isLoggedIn) return true;
-
-    onRequireLogin();
-    return false;
-  };
 
   const togglePostReaction = (targetLikeStatus: PostLikeStatus) => {
     if (!ensureLoggedIn()) return;
