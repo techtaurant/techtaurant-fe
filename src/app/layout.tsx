@@ -1,7 +1,7 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import '@/app/globals.css';
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 import { LoginFailureToast } from '@/features/auth';
@@ -34,6 +34,9 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image' },
 };
+
+// 화면을 노치와 홈 표시줄 자리까지 넓힌다. 그 자리는 앱 셸이 safe-area 여백으로 비운다.
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 type Props = {
   children: ReactNode;

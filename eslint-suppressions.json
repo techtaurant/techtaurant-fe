@@ -78,11 +78,6 @@
       "count": 6
     }
   },
-  "src/features/post-search/ui/post-search-form.tsx": {
-    "shadcn/no-restyle": {
-      "count": 7
-    }
-  },
   "src/features/user-block/ui/user-block-button.tsx": {
     "shadcn/no-restyle": {
       "count": 3
@@ -246,16 +241,6 @@
   "src/views/user-detail/ui/user-follow-modal.tsx": {
     "shadcn/no-restyle": {
       "count": 4
-    }
-  },
-  "src/widgets/app-shell/ui/notification-link.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
-  "src/widgets/app-shell/ui/post-write-link.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
     }
   },
   "src/widgets/post-list-sidebar/ui/post-list-sidebar.tsx": {
