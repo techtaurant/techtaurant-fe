@@ -1,13 +1,17 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 
 import {
+  BLOCK_TARGET,
   flushQueryUpdates,
   isTargetShown,
   MASKED_REPLY_TEXT,
   renderWithConversation,
   setUpBlockableServer,
 } from '@/entities/message/testing/blockable-conversation';
+import { getUserProfileQueryKey } from '@/entities/user';
+import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { BannedUsersContent } from '@/features/setting/ui/banned-users-content';
+import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const unblockUser = async () => {
   fireEvent.click(await screen.findByRole('button', { name: '차단 해제' }));
@@ -84,5 +88,15 @@ describe('차단한 계정 목록에서 차단 해제', () => {
 
     expect(server.getRepliesRequestCount()).toBe(1);
     expect(screen.getByText(MASKED_REPLY_TEXT)).toBeInTheDocument();
+  });
+
+  it('차단을 풀면 그 사람의 프로필도 다시 읽게 한다', async () => {
+    const profileQueryKey = getUserProfileQueryKey(BLOCK_TARGET.id);
+    getQueryClient().setQueryData(profileQueryKey, { data: createUserProfile({ isBanned: true }) });
+    await openScreen();
+
+    await unblockUser();
+
+    await waitFor(() => expect(getQueryClient().getQueryState(profileQueryKey)?.isInvalidated).toBe(true));
   });
 });
