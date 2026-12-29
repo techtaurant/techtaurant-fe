@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
 
 import { getPostDetailQueryKey, useGetPostDetail } from '@/entities/post-detail';
@@ -133,6 +133,51 @@ describe('줄 링크로 연 글', () => {
     expect(getSelectedLines(container)[0]).toHaveTextContent('SELECT 2;');
     await passMoment();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('옛 글과 옛 줄 목록에 없던 줄은, 둘 다 새로 읽어 나타나면 화면 가운데로 한 번 옮긴다', async () => {
+    const { container, readAgain } = openPost('7d20c4be-1');
+    await waitForLines(container);
+    expect(getSelectedLines(container)).toEqual([]);
+
+    const editedAt = '2026-12-13T00:03:00.215785Z';
+    fetchPostDetail.mockReturnValue({ content: `${POST.content}\n\n덧붙인 문단`, updatedAt: editedAt });
+    fetchPostLines.mockReturnValue({
+      postUpdatedAt: editedAt,
+      lines: [...POST_LINES.lines, { id: '7d20c4be-1', lineNumber: 11, isCode: false }],
+    });
+    await readAgain();
+
+    await waitFor(() => expect(getSelectedLines(container)).toHaveLength(1));
+    const [line] = getSelectedLines(container);
+    expect(line).toHaveTextContent('덧붙인 문단');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    expect(scrollIntoView.mock.contexts).toEqual([line]);
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }));
+
+    await readAgain();
+    await passMoment();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('줄 목록을 받기 전에 독자가 화면을 움직였으면 줄을 표시만 하고 옮기지 않는다', async () => {
+    let sendPostLines = () => {};
+    const postLinesSent = new Promise<void>((resolve) => (sendPostLines = resolve));
+    global.fetch = jest.fn(async (url) => {
+      if (!String(url).endsWith('/lines')) return createJsonResponse(fetchPostDetail());
+
+      await postLinesSent;
+      return createJsonResponse(fetchPostLines());
+    });
+    const { container } = openPost('a8ea50b2-1');
+
+    fireEvent.wheel(await screen.findByText('비동기 I/O를 켰어요.'));
+    sendPostLines();
+    await waitForLines(container);
+    await passMoment();
+
+    expect(getSelectedLines(container)).toEqual([container.querySelector('[data-line="a8ea50b2-1"]')]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it.each([
