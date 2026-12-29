@@ -1,12 +1,12 @@
 import type { MessageResponse, UserSummaryResponse } from '@/shared/api/generated';
 
-type NullableKey = 'parentMessageId' | 'rootMessageId' | 'parentAuthor' | 'post';
+type NullableKey = 'parentMessageId' | 'rootMessageId' | 'post';
 
 // BE는 비어 있는 값을 null로 보내지만 스펙으로 만든 타입에는 null이 없어, 예시 값에서만 실제 응답대로 적는다.
 type AuthorExample = Omit<UserSummaryResponse, 'profileImageUrl'> & { profileImageUrl?: string | null };
-type MessageExample = Omit<MessageResponse, NullableKey | 'author'> & {
+type MessageExample = Omit<MessageResponse, NullableKey | 'author' | 'parentAuthor'> & {
   [Key in NullableKey]?: MessageResponse[Key] | null;
-} & { author: AuthorExample };
+} & { author: AuthorExample; parentAuthor?: AuthorExample | null };
 
 const MESSAGE: MessageExample = {
   id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c01',

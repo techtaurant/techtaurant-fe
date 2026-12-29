@@ -71,6 +71,12 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getMessageReplies: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
           getMyDrafts: {
             query: {
               useInfinite: true,
