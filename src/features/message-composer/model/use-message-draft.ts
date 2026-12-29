@@ -10,7 +10,12 @@ const MENTION_NOT_ALLOWED_STATUS_CODE = 11008;
 const MENTION_NOT_ALLOWED_MESSAGE = '언급할 수 없는 사용자가 있어요. 해당 멘션을 지우고 다시 보내 주세요.';
 const SEND_FAILED_MESSAGE = '메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.';
 
-export const useMessageDraft = (onSubmit: (submission: MessageComposerSubmission) => Promise<boolean>) => {
+type Params = {
+  replyToMessageId?: string;
+  onSubmit: (submission: MessageComposerSubmission) => Promise<boolean>;
+};
+
+export const useMessageDraft = ({ replyToMessageId, onSubmit }: Params) => {
   const [text, setText] = useState('');
   const [isSending, setIsSending] = useState(false);
   // 화면이 다시 그려지기 전에 온 Enter는 isSending이 아직 거짓이라 ref로 막는다.
@@ -40,7 +45,7 @@ export const useMessageDraft = (onSubmit: (submission: MessageComposerSubmission
 
     let isSaved = false;
     try {
-      isSaved = await onSubmit({ content });
+      isSaved = await onSubmit({ content, ...(replyToMessageId && { replyToMessageId }) });
     } catch (error) {
       toast.error(isMentionRefused(error) ? MENTION_NOT_ALLOWED_MESSAGE : SEND_FAILED_MESSAGE);
     }
