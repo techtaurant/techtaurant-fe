@@ -1,6 +1,5 @@
 'use client';
 
-import { Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
@@ -9,11 +8,10 @@ import { useGetMe } from '@/entities/user';
 import { LoginButton } from '@/features/auth/ui/login-button';
 import { SITE_NAME } from '@/shared/config';
 import { HOME_PATH } from '@/shared/config/navigation';
-import { Button } from '@/shared/ui/button';
 import { LogoMark } from '@/shared/ui/logo-mark';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { getScreenTitle } from '@/widgets/app-shell/lib/get-screen-title';
-import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
+import { ProfileMenuDrawer } from '@/widgets/app-shell/ui/profile-menu-drawer';
 
 const subscribeToScroll = (onChange: () => void) => {
   window.addEventListener('scroll', onChange, { passive: true });
@@ -51,8 +49,9 @@ export function MobileAppBar() {
         </Link>
         {screenTitle && <p className="text-lg font-bold">{screenTitle}</p>}
       </div>
-      {/* 앱바는 화면을 옮겨도 남으므로 key로 새로 만들어 열린 메뉴를 닫고, 오래된 내 정보를 다시 읽는다. */}
-      <MyMenu key={pathname} />
+      <MyMenu />
+      {/* 앱바는 화면을 옮겨도 남으므로, key로 새로 만들어 오래된 내 정보를 다시 읽는다. */}
+      <StaleMeRefresher key={pathname} />
     </header>
   );
 }
@@ -72,16 +71,12 @@ function MyMenu() {
 
   if (!me) return <LoginButton />;
 
-  return (
-    <ProfileMenu
-      user={me}
-      side="bottom"
-      align="end"
-      trigger={
-        <Button variant="ghost" size="icon-touch" aria-label="내 프로필 메뉴">
-          <Menu aria-hidden />
-        </Button>
-      }
-    />
-  );
+  return <ProfileMenuDrawer user={me} />;
+}
+
+// 그리는 것이 없다. 조회하는 컴포넌트가 새로 생기면 60초가 지난 값을 다시 읽는다.
+function StaleMeRefresher() {
+  useGetMe();
+
+  return null;
 }

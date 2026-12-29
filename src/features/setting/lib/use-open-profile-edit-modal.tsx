@@ -8,7 +8,7 @@ import { ProfileEditModal } from '@/features/setting/ui/profile-edit-modal';
 export const useOpenProfileEditModal = () => {
   const { data: me } = useGetMe();
 
-  const openProfileEditModal = () => {
+  const openProfileEditModal = (onClose?: () => void) => {
     if (!me) return;
 
     return overlay.open(({ overlayId, isOpen, unmount }) => (
@@ -17,7 +17,10 @@ export const useOpenProfileEditModal = () => {
         isOpen={isOpen}
         name={me.name}
         profileImageUrl={me.profileImageUrl}
-        onClose={unmount}
+        onClose={() => {
+          unmount();
+          onClose?.();
+        }}
       />
     ));
   };
