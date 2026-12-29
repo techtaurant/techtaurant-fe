@@ -1,15 +1,34 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { PostDetailActionBar } from '@/features/post-detail-interactions/ui/post-detail-action-bar';
+import type { PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 
+jest.mock('@/features/post-detail-interactions/ui/post-manage-menu', () => ({
+  PostManageMenu: ({ post, onDeleted }: PostManageMenuProps) => (
+    <button type="button" onClick={onDeleted}>
+      {post.title} 관리
+    </button>
+  ),
+}));
+
+const POST: PostManageMenuProps['post'] = {
+  id: 'post-id',
+  title: '비동기 I/O 켜기',
+  status: 'PUBLISHED',
+  author: { id: 'author-id', name: '김디비', profileImageUrl: '' },
+  canEdit: true,
+  canDelete: true,
+};
+
 const writeText = jest.fn<Promise<void>, [string]>();
+const onDeleted = jest.fn();
 
 const renderActionBar = () => {
   render(
     <>
-      <PostDetailActionBar postId="post-id">
+      <PostDetailActionBar post={POST} onDeleted={onDeleted}>
         <button type="button">추천</button>
       </PostDetailActionBar>
       <Toaster />
@@ -32,13 +51,17 @@ describe('글 반응 줄', () => {
     toast.dismiss();
   });
 
-  it('받은 반응과 "공유"만 차례로 보인다', () => {
+  it('받은 반응, "공유", 글 관리 메뉴만 차례로 보인다', () => {
     const actionBar = renderActionBar();
 
-    const [reaction, share, ...others] = actionBar.getAllByRole('button');
+    const [reaction, share, manage, ...others] = actionBar.getAllByRole('button');
     expect(reaction).toHaveAccessibleName('추천');
     expect(share).toHaveAccessibleName('공유');
+    expect(manage).toHaveAccessibleName('비동기 I/O 켜기 관리');
     expect(others).toEqual([]);
+
+    fireEvent.click(manage);
+    expect(onDeleted).toHaveBeenCalledTimes(1);
   });
 
   it('읽던 위치가 붙은 주소에서 "공유"를 눌러도 글 주소만 복사하고 알린다', async () => {

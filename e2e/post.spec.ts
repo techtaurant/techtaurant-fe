@@ -55,7 +55,7 @@ test.describe('블로그 글 화면', () => {
     await expectPostToBeOpen();
   });
 
-  test('제목 아래의 "글 반응" 줄에는 추천, 점수, 비추천, 공유만 있다', async ({ context, page }) => {
+  test('제목 아래의 "글 반응" 줄에는 추천, 점수, 비추천, 공유, 글 관리만 있다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     const postId = await publishPost(context, {
       title: createUniqueName('반응을 보는 글'),
@@ -67,8 +67,8 @@ test.describe('블로그 글 화면', () => {
     await waitForAppReady(page);
 
     const postReactions = page.getByRole('group', { name: '글 반응' });
-    await expect(postReactions.getByRole('button')).toHaveCount(3);
-    for (const name of ['추천', '비추천', '공유']) {
+    await expect(postReactions.getByRole('button')).toHaveCount(4);
+    for (const name of ['추천', '비추천', '공유', '글 관리']) {
       const button = postReactions.getByRole('button', { name, exact: true });
       await expect(button).toBeVisible();
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40);
