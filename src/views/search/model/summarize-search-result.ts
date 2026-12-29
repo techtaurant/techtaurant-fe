@@ -1,7 +1,11 @@
 import { FileText, type LucideIcon } from 'lucide-react';
 
-import type { SearchExcerptResponse, SearchPostResponse } from '@/shared/api/generated';
-import { getPostPath } from '@/shared/config/navigation';
+import type { SearchExcerptResponse, SearchOrganizationResponse, SearchPostResponse } from '@/shared/api/generated';
+import { getOrganizationPath, getPostPath } from '@/shared/config/navigation';
+import { getNameInitial } from '@/shared/lib/get-name-initial';
+import { getHueNumber, type HueNumber } from '@/shared/lib/hue';
+
+export type SearchResultMark = { icon: LucideIcon } | { imageUrl: string | null; text: string; hueNumber: HueNumber };
 
 export type SearchResultSummary = {
   id: string;
@@ -9,8 +13,10 @@ export type SearchResultSummary = {
   title: string;
   excerpt: SearchExcerptResponse | null;
   metaText: string;
-  mark: { icon: LucideIcon };
+  mark: SearchResultMark;
 };
+
+const formatCount = (count: number) => count.toLocaleString('ko-KR');
 
 export const summarizePostResult = (post: SearchPostResponse): SearchResultSummary => {
   const ownerLabel = post.organizationName ?? `${post.authorName} 블로그`;
@@ -22,5 +28,18 @@ export const summarizePostResult = (post: SearchPostResponse): SearchResultSumma
     excerpt: post.excerpt ?? null,
     metaText: `${ownerLabel} · ${post.readingMinutes}분 읽기`,
     mark: { icon: FileText },
+  };
+};
+
+export const summarizeOrganizationResult = (organization: SearchOrganizationResponse): SearchResultSummary => {
+  const { id, name, excerpt, logoUrl, memberCount, followerCount } = organization;
+
+  return {
+    id,
+    href: getOrganizationPath(id),
+    title: name,
+    excerpt: excerpt ?? null,
+    metaText: `멤버 ${formatCount(memberCount)}명 · 팔로워 ${formatCount(followerCount)}`,
+    mark: { imageUrl: logoUrl ?? null, text: getNameInitial(name), hueNumber: getHueNumber(id) },
   };
 };

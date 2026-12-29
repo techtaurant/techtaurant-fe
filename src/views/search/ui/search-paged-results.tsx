@@ -1,0 +1,40 @@
+import type { UseInfiniteQueryResult } from '@tanstack/react-query';
+
+import { Observer } from '@/shared/ui/intersection-observer';
+import type { ResultTabId } from '@/views/search/model/search-tabs';
+import type { SearchResultSummary } from '@/views/search/model/summarize-search-result';
+import { SearchResultList } from '@/views/search/ui/search-result-list';
+import { SearchResultsStatus } from '@/views/search/ui/search-results-status';
+
+type Props<Result> = {
+  tab: ResultTabId;
+  keyword: string;
+  list: UseInfiniteQueryResult<Result[], unknown>;
+  summarize: (result: Result) => SearchResultSummary;
+};
+
+// 종류 하나의 결과를 끝까지 이어 보인다. 종류마다 다른 것은 읽는 API와 줄에 보일 값뿐이다.
+export function SearchPagedResults<Result>({ tab, keyword, list, summarize }: Props<Result>) {
+  const { data = [], fetchNextPage, hasNextPage, isError, isPending, isPlaceholderData, refetch } = list;
+  const isEmpty = data.length === 0;
+  const readNextPage = () => {
+    fetchNextPage({ cancelRefetch: false });
+  };
+
+  return (
+    <SearchResultsStatus
+      keyword={keyword}
+      isError={isError && isEmpty}
+      // 앞 검색에 맞는 결과가 없었으면 흐리게 둘 결과도 없다.
+      isLoading={isPending || (isPlaceholderData && isEmpty)}
+      isEmpty={isEmpty}
+      onRetry={refetch}
+    >
+      <div>
+        <SearchResultList tab={tab} results={data.map(summarize)} keyword={keyword} isRefreshing={isPlaceholderData} />
+        {/* 다음 쪽을 받고도 목록 끝이 계속 보이면 이어서 부르도록, 받을 때마다 끝을 새로 지켜본다. */}
+        {hasNextPage && <Observer key={data.length} onEnter={readNextPage} />}
+      </div>
+    </SearchResultsStatus>
+  );
+}
