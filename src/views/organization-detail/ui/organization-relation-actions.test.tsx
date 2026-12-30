@@ -51,6 +51,18 @@ describe('조직 관계 행동 줄', () => {
     );
   });
 
+  it('취소가 500으로 실패하면 오류를 알리고 다시 취소할 수 있다', async () => {
+    const { cancel } = renderActions();
+    cancel.mockResolvedValueOnce(reply(500, 998));
+
+    fireEvent.click(button('가입 요청 취소'));
+
+    expect(await screen.findByText('가입 요청을 취소하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    expect(button('가입 요청 취소')).toBeVisible();
+    fireEvent.click(button('가입 요청 취소'));
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(2));
+  });
+
   it.each([
     ['가입 요청을 취소하고 성공을 알린다', reply(204), '가입 요청을 취소했어요'],
     ['이미 처리된 요청이면 알려 주고 조직을 다시 읽는다', reply(404, 9013), '이미 처리된 요청이에요'],
