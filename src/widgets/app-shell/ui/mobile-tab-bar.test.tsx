@@ -25,7 +25,8 @@ const renderTabBar = ({
   hasUnread?: boolean;
 }) => {
   jest.mocked(useGetMe).mockReturnValue(LOGIN_STATES[loginState] as ReturnType<typeof useGetMe>);
-  render(<MobileTabBar unreadKinds={{ activity: hasUnread }} />);
+  const unreadKinds = { activity: hasUnread, rooms: false };
+  render(<MobileTabBar unreadKinds={unreadKinds} />);
 
   return within(screen.getByRole('navigation', { name: '하단 메뉴' }));
 };
