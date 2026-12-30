@@ -189,6 +189,97 @@ describe('방 대화 갱신', () => {
     expect(screen.getByText('끝')).toBeInTheDocument();
   });
 
+  it('다음 쪽이 실패하면 대화 아래에서 직접 다시 시도할 때만 같은 커서를 읽는다', async () => {
+    await openRoom(page(['기존'], { hasNext: true }), page([], {}, 500), page(['이어진 대화']));
+    await reachEdge();
+    await returnToTab();
+
+    expect(cursors()).toEqual([null, '기존']);
+    const message = screen.getByText('기존');
+    const error = screen.queryByText('다음 대화를 불러오지 못했어요.');
+    expect(error).toBeInTheDocument();
+    expect(message.compareDocumentPosition(error!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    await tick();
+
+    expect(cursors()).toEqual([null, '기존', '기존']);
+    expect(screen.getByText('기존')).toBeInTheDocument();
+    expect(screen.getByText('이어진 대화')).toBeInTheDocument();
+    expect(screen.queryByText('다음 대화를 불러오지 못했어요.')).toBeNull();
+  });
+
+  it('무효화와 이전 쪽 읽기가 끝나도 보이는 아래에서 실패한 커서를 자동으로 읽지 않는다', async () => {
+    const client = await openRoom(
+      page(['기존'], { hasNext: true, nextCursor: '뒤' }),
+      page([], {}, 500),
+      page(['수정'], { ...previous, hasNext: true, nextCursor: '뒤' }),
+      page(['이전']),
+      page(['다음']),
+    );
+    await reachEdge();
+    expect(cursors()).toEqual([null, '뒤']);
+
+    await act(async () => client.invalidateQueries({ queryKey: ['messages'] }));
+    await tick();
+    await returnToTab();
+
+    expect(cursors()).toEqual([null, '뒤', null, '앞']);
+    expect(screen.getByText('이전')).toBeInTheDocument();
+    expect(screen.getByText('수정')).toBeInTheDocument();
+    expect(screen.getByText('다음 대화를 불러오지 못했어요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    await tick();
+    expect(cursors()).toEqual([null, '뒤', null, '앞', '뒤']);
+    expect(screen.getByText('다음')).toBeInTheDocument();
+  });
+
+  it('실패한 커서가 마지막이 되어도 복귀 때 건너뛰고 새 커서가 오면 자동으로 이어 읽는다', async () => {
+    const client = await openRoom(
+      page(['기존'], { hasNext: true }),
+      page([], {}, 500),
+      page(['기존']),
+      page(['수정'], { hasNext: true }),
+      page(['끝']),
+    );
+    await reachEdge();
+    await act(async () => client.invalidateQueries({ queryKey: ['messages'] }));
+    await tick();
+    await returnToTab();
+    expect(cursors()).toEqual([null, '기존', null]);
+
+    await act(async () => client.invalidateQueries({ queryKey: ['messages'] }));
+    await tick();
+
+    expect(cursors()).toEqual([null, '기존', null, null, '수정']);
+    expect(screen.getByText('끝')).toBeInTheDocument();
+    expect(screen.queryByText('다음 대화를 불러오지 못했어요.')).toBeNull();
+  });
+
+  it.each([false, true])(
+    '무효화 뒤 연속된 빈 쪽과 커서를 끝 표시까지 남기고 줄인다 (첫 쪽 hasNext=%s)',
+    async (hasNext) => {
+      const client = await openRoom(
+        page(['하나']),
+        page(['둘']),
+        page(['셋']),
+        page(['넷']),
+        page(hasNext ? ['수정'] : [], { hasNext, nextCursor: '뒤' }),
+        page([], { nextCursor: '빈1' }),
+        page([], { nextCursor: '빈2' }),
+        page([]),
+      );
+      for (let i = 0; i < 3; i++) await returnToTab();
+      expect(cache(client)?.pages).toHaveLength(4);
+
+      await act(async () => client.invalidateQueries({ queryKey: ['messages'] }));
+      await tick();
+
+      expect(cursors()).toEqual([null, '하나', '둘', '셋', null, '뒤', '빈1', '빈2']);
+      expect(cache(client)?.pages.map((p) => p.data?.nextCursor)).toEqual(hasNext ? ['뒤', '빈1'] : ['뒤']);
+      expect(cache(client)?.pageParams).toEqual(hasNext ? [undefined, '뒤'] : [undefined]);
+    },
+  );
+
   it('빈 방에 돌아오면 첫 쪽을 다시 읽어 새 메시지를 보인다', async () => {
     await openRoom(page([]), page(['첫 대화']));
     expect(screen.getByText('아직 대화가 없어요')).toBeInTheDocument();
