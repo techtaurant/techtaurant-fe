@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { createCategory } from '@/entities/category/testing/create-category';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
+import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 
@@ -46,16 +47,18 @@ const respondWithPosts = (titles: string[], nextCursor: string | null = null) =>
 const respondWithFailure = () =>
   ({ ok: false, status: 500, json: async () => ({ status: 998, data: null, message: '실패' }) }) as unknown as Response;
 
-const renderPostList = (search = '') => {
+const renderPostList = (
+  search = '',
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) => {
   mockSearch = search;
   const { enterViewport } = stubIntersectionObserver();
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const createPostList = () => (
     <QueryClientProvider client={queryClient}>
       <OrganizationPostList organizationId="org-1" />
     </QueryClientProvider>
   );
-  const { rerender } = render(createPostList());
+  const { rerender, unmount } = render(createPostList());
   // 화면이 다시 그려지기 전에 같은 신호가 또 올 수 있어 한 번에 두 번 보낸다.
   const reachListEnd = () =>
     act(async () => {
@@ -66,7 +69,7 @@ const renderPostList = (search = '') => {
     mockSearch = nextSearch;
     rerender(createPostList());
   };
-  return { reachListEnd, changeSearch };
+  return { reachListEnd, changeSearch, unmount };
 };
 
 describe('조직 글 목록', () => {
@@ -264,5 +267,26 @@ describe('조직 글 목록', () => {
     await act(async () => respondToCategoryPosts(respondWithPosts(['자바 글'])));
     expect(await screen.findByRole('link', { name: '블로그 글 자바 글' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '블로그 글 첫 글' })).not.toBeInTheDocument();
+  });
+
+  // 카테고리를 고른 주소는 서버가 글의 첫 쪽을 미리 읽지 않아, 다시 들어오면 브라우저에 남은 목록부터 쓴다.
+  it('카테고리 링크로 다시 들어오면, 떠난 사이에 차단한 사람의 글이 빠진 목록을 새로 읽는다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ id: 'java-id', path: 'java', postCount: 2 })]));
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['남는 글', '차단한 사람의 글']));
+    fetchMock.mockResolvedValueOnce(respondWithPosts(['남는 글']));
+    // 앱처럼, 받은 지 1분이 안 된 목록은 무효화하지 않으면 다시 읽지 않는다.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    const { unmount } = renderPostList('category=java', queryClient);
+    expect(await screen.findByRole('link', { name: '블로그 글 차단한 사람의 글' })).toBeInTheDocument();
+
+    unmount();
+    await refreshCachedBlockFilteredLists(queryClient);
+    renderPostList('category=java', queryClient);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: '블로그 글 차단한 사람의 글' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('link', { name: '블로그 글 남는 글' })).toBeInTheDocument();
+    expect(getRequestedParams('categoryId')).toEqual(['java-id', 'java-id']);
   });
 });
