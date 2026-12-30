@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
+import { getMessageRepliesQueryKey, getMessagesQueryKey } from '@/entities/message';
 import { getOrganizationQueryKey, getUserOrganizationsQueryKey } from '@/entities/organization';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
+import { getPostDetailQueryKey, getPostLinesQueryKey } from '@/entities/post-detail';
+import { getPostListQueryKey } from '@/entities/post-list';
 import {
   getSearchOrganizationListQueryKey,
   getSearchPostListQueryKey,
@@ -172,6 +176,50 @@ describe('조직 수정 화면', () => {
     expect(patches).toEqual([{ name: '새 길드' }]);
     expect(read).toHaveBeenCalledTimes(1);
     for (const list of lists) expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['이름을', '로고를'])('%s 저장한 뒤 방 대화와 글을 다시 열면 새 조직 정보가 보인다', async (field) => {
+    const initial = { ...admin, logoUrl: '/old.png' };
+    const { client, update } = openForm(initial);
+    const saved = field === '이름을' ? { ...initial, name: '새 길드' } : { ...initial, logoUrl: '' };
+    let organization = initial;
+    update.mockImplementation(async () => {
+      organization = saved;
+      return reply(200);
+    });
+    // 방 대화 훅은 통합 브랜치에만 있어 같은 키로 조회한다.
+    const keys = [
+      [...getMessagesQueryKey(), 'room', 'room-id', undefined],
+      getMessageRepliesQueryKey('root', 'reply'),
+      getPostDetailQueryKey('post-id'),
+      getPostListQueryKey({ authorId: 'author' }),
+      [...getPostListQueryKey(), 'categories', ['category-id']],
+    ];
+    const open = (queryKey: readonly unknown[]) => client.fetchQuery({ queryKey, queryFn: async () => organization });
+    const lines = { queryKey: getPostLinesQueryKey('post-id'), queryFn: jest.fn(async () => ['첫 줄']) };
+    expect(await Promise.all(keys.map(open))).toEqual(keys.map(() => initial));
+    await client.fetchQuery(lines);
+
+    if (field === '이름을') change(fields().name, saved.name);
+    else fireEvent.click(screen.getByRole('button', { name: '로고 지우기' }));
+    fireEvent.click(fields().save);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+
+    expect(await Promise.all(keys.map(open))).toEqual(keys.map(() => saved));
+    await client.fetchQuery(lines);
+    expect(lines.queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('로고를 키보드로 지우면 로고 바꾸기 버튼에 초점이 간다', async () => {
+    const user = userEvent.setup();
+    openForm({ ...admin, logoUrl: '/old.png' });
+    const remove = screen.getByRole('button', { name: '로고 지우기' });
+    remove.focus();
+
+    await user.keyboard('{Enter}');
+
+    expect(remove).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '로고 바꾸기' })).toHaveFocus();
   });
 
   it('403이면 조직을 다시 읽고 관리자 권한이 사라진 것을 알린다', async () => {
