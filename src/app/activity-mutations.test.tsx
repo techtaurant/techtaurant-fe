@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import type { ReactNode } from 'react';
 
 import type { CommentItem } from '@/entities/comment';
-import { useGetMyNotifications, useGetMyUnreadNotificationCount } from '@/entities/notification';
+import { useGetMyUnreadNotificationCount, useGetNotificationList } from '@/entities/notification';
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import { getMeQueryKey, getMyBannedUsersQueryKey } from '@/entities/user';
 import { useMessageAuthorBlock } from '@/features/message-interactions/model/use-message-author-block';
@@ -84,7 +84,7 @@ describe.each([
         json: async () => ({ data }),
       } as Response;
     };
-    const list = renderHook(useGetMyNotifications, { wrapper });
+    const list = renderHook(useGetNotificationList, { wrapper });
     const unread = renderHook(() => useGetMyUnreadNotificationCount(), { wrapper });
     await waitFor(() => expect(list.result.current.data).toEqual(before));
     await waitFor(() => expect(unread.result.current.data).toBe(before.length));
@@ -113,7 +113,7 @@ describe.each([
 
     await waitFor(() => expect(changed).toBe(true));
     await waitFor(() => expect(client.getMutationCache().getAll()[0].state.status).toBe('success'));
-    const current = away ? renderHook(useGetMyNotifications, { wrapper }) : list;
+    const current = away ? renderHook(useGetNotificationList, { wrapper }) : list;
     if (away) expect(current.result.current.data).not.toEqual(before);
     await waitFor(() => expect(current.result.current.data).toEqual(after));
     await waitFor(() => expect(unread.result.current.data).toBe(after.length));
