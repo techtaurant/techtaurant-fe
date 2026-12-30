@@ -117,7 +117,7 @@ describe('활동 화면', () => {
   });
 
   it.each([true, false])(
-    '로그인 만료 후 갱신 결과에 따라 목록을 다시 읽거나 실패를 알린다 (성공 %s)',
+    '로그인 만료 후 갱신 결과에 따라 목록을 다시 읽거나 로그인을 안내한다 (성공 %s)',
     async (success) => {
       const expired = {
         ok: false,
@@ -136,7 +136,11 @@ describe('활동 화면', () => {
       });
       renderActivityView();
       if (success) expect(await screen.findByRole('link', { name: /나를 팔로우해요/ })).toBeVisible();
-      else expect(await screen.findByText('알림을 불러오지 못했어요.')).toBeVisible();
+      else {
+        expect(await screen.findByRole('heading', { name: '로그인이 필요해요' })).toBeVisible();
+        expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+        expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+      }
       expect(refreshes).toBe(1);
       expect(getListRequestCount()).toBe(success ? 2 : 1);
       expect(getReadRequestBodies()).toEqual([]);
