@@ -6,6 +6,7 @@ import type * as React from 'react';
 
 import { createSearchOrganization } from '@/entities/search/testing/create-search-organization';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
+import { createSearchSummary } from '@/entities/search/testing/create-search-summary';
 import { createSearchUser } from '@/entities/search/testing/create-search-user';
 import { SearchView } from '@/views/search/ui/search-view';
 
@@ -13,11 +14,13 @@ const EMPTY_STATE_TITLE = '무엇을 찾고 있나요?';
 const LOADING_LABEL = '검색 결과를 불러오는 중';
 const LOAD_ERROR_TITLE = '검색 결과를 불러오지 못했어요.';
 const SEARCH_DELAY_MS = 300;
+const SUMMARY_PATH = '/open-api/search';
 const FIRST_POST = createSearchPost({ id: 'first', title: '첫 글' });
 const SECOND_POST = createSearchPost({ id: 'second', title: '둘째 글' });
 const THIRD_POST = createSearchPost({ id: 'third', title: '셋째 글' });
 
 const mockPush = jest.fn();
+const mockScrollTo = jest.fn();
 const mockAddress = {
   listeners: new Set<() => void>(),
   searchParams: new URLSearchParams(),
@@ -43,8 +46,9 @@ const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 const getKeyword = (url: Parameters<typeof fetch>[0]) =>
   new URL(String(url), 'https://api.example.com').searchParams.get('keyword');
 
-const getRequestedPaths = () =>
-  fetchMock.mock.calls.map(([url]) => new URL(String(url), 'https://api.example.com').pathname);
+const getPath = (url: Parameters<typeof fetch>[0]) => new URL(String(url), 'https://api.example.com').pathname;
+
+const getRequestedPaths = () => fetchMock.mock.calls.map(([url]) => getPath(url));
 
 const getSearchedKeywords = () => fetchMock.mock.calls.map(([url]) => getKeyword(url));
 
@@ -59,11 +63,31 @@ const createResponse = (body: unknown, status = 200) =>
 const createPage = (results: unknown[], nextCursor: string | null = null) =>
   createResponse({ data: { content: results, nextCursor } });
 
-const respondWithMatchingPost = async (url: Parameters<typeof fetch>[0]) =>
-  createPage([createSearchPost({ title: `${getKeyword(url)} 입문` })]);
+const createSummaryOfPosts = (posts: ReturnType<typeof createSearchPost>[]) =>
+  createResponse({ data: createSearchSummary({ posts: { totalCount: posts.length, content: posts } }) });
+
+const respondWithMatchingPost = async (url: Parameters<typeof fetch>[0]) => {
+  const posts = [createSearchPost({ title: `${getKeyword(url)} 입문` })];
+  return getPath(url) === SUMMARY_PATH ? createSummaryOfPosts(posts) : createPage(posts);
+};
+
+// 묶음 요청과 종류 목록 요청에 따로 답한다.
+const respondSeparately = (respondToSummary: () => Response, respondToList: () => Response | Promise<Response>) => {
+  fetchMock.mockImplementation(async (url) => (getPath(url) === SUMMARY_PATH ? respondToSummary() : respondToList()));
+};
 
 const respondWithResults = (...results: unknown[]) => {
-  fetchMock.mockImplementation(async () => createPage(results));
+  respondSeparately(
+    () => createSummaryOfPosts([]),
+    () => createPage(results),
+  );
+};
+
+const respondWithSummary = (...groups: Parameters<typeof createSearchSummary>) => {
+  respondSeparately(
+    () => createResponse({ data: createSearchSummary(...groups) }),
+    () => createPage([FIRST_POST]),
+  );
 };
 
 const respondWithFailure = () => {
@@ -76,10 +100,16 @@ const holdResponses = () => {
 };
 
 const getRequestedCursors = () =>
-  fetchMock.mock.calls.map(([url]) => new URL(String(url), 'https://api.example.com').searchParams.get('cursor'));
+  fetchMock.mock.calls
+    .filter(([url]) => getPath(url) !== SUMMARY_PATH)
+    .map(([url]) => new URL(String(url), 'https://api.example.com').searchParams.get('cursor'));
 
-const respondWithNextPage = (respond: () => Promise<Response>) => {
-  fetchMock.mockImplementation(respond).mockResolvedValueOnce(createPage([FIRST_POST], '2'));
+// 앞의 쪽들을 차례로 주고, 그다음부터는 respondToRest로 답한다.
+const respondWithPages = (pages: Response[], respondToRest: () => Response | Promise<Response>) => {
+  respondSeparately(
+    () => createSummaryOfPosts([]),
+    () => pages.shift() ?? respondToRest(),
+  );
 };
 
 // jsdom에는 IntersectionObserver가 없다. 브라우저처럼 보임이 바뀔 때뿐 아니라 지켜보기를 시작할 때도 알린다.
@@ -136,7 +166,7 @@ const openSearch = async (address: string) => {
   await changeAddressFromOutside(address);
 
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0, staleTime: 60_000 } } })}>
       <SearchView />
     </QueryClientProvider>,
   );
@@ -150,6 +180,11 @@ const getSearchInput = () => screen.getByRole('textbox');
 // 맞는 글자를 나눠 그리므로 제목은 줄 전체인 링크의 이름으로 찾는다.
 const findResult = (title: string) => screen.findByRole('link', { name: new RegExp(title) });
 const queryResult = (title: string) => screen.queryByRole('link', { name: new RegExp(title) });
+const getChip = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}(, 결과 \\d+개)?$`) });
+const getChipNames = () =>
+  within(screen.getByRole('group', { name: '검색 결과 종류' }))
+    .getAllByRole('button')
+    .map((chip) => chip.getAttribute('aria-label') ?? chip.textContent);
 const getResultRow = async () => within(await screen.findByRole('link'));
 
 describe('검색 화면', () => {
@@ -158,6 +193,8 @@ describe('검색 화면', () => {
     mockPush.mockReset();
     fetchMock.mockReset().mockImplementation(respondWithMatchingPost);
     global.fetch = fetchMock;
+    mockScrollTo.mockReset();
+    window.scrollTo = mockScrollTo;
   });
 
   afterEach(() => {
@@ -407,39 +444,46 @@ describe('검색 화면', () => {
     expect(screen.getByText('운영 DB 길드 · 9분 읽기')).toBeVisible();
   });
 
-  it('처음 읽는 동안 자리를 채우고, 검색어를 바꾸면 새 결과가 올 때까지 앞 결과를 흐리게 남긴다', async () => {
-    holdResponses();
-    await openSearch('/search?query=react');
-    expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
+  it.each(['', '&tab=posts'])(
+    '처음 읽는 동안 자리를 채우고, 검색어를 바꾸면 앞 결과를 흐리게 남긴다(%s)',
+    async (tab) => {
+      holdResponses();
+      await openSearch(`/search?query=react${tab}`);
+      expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
 
-    fetchMock.mockImplementation(respondWithMatchingPost);
-    await changeAddressFromOutside('/search?query=postgresql');
-    expect(await findResult('postgresql 입문')).toBeVisible();
-    expect(screen.getByTestId('search-results-posts')).not.toHaveClass('opacity-60');
+      fetchMock.mockImplementation(respondWithMatchingPost);
+      await changeAddressFromOutside(`/search?query=postgresql${tab}`);
+      expect(await findResult('postgresql 입문')).toBeVisible();
+      expect(screen.getByTestId('search-results-posts')).not.toHaveClass('opacity-60');
 
-    holdResponses();
-    await changeAddressFromOutside('/search?query=kotlin');
-    expect(queryResult('postgresql 입문')).toBeVisible();
-    expect(screen.getByTestId('search-results-posts')).toHaveClass('opacity-60');
-  });
+      holdResponses();
+      await changeAddressFromOutside(`/search?query=kotlin${tab}`);
+      expect(queryResult('postgresql 입문')).toBeVisible();
+      expect(getChipNames()).toEqual(['전체, 결과 1개', '글, 결과 1개', '조직, 결과 0개', '사람, 결과 0개']);
+      expect(screen.getByTestId('search-results-posts')).toHaveClass('opacity-60');
+    },
+  );
 
-  it('맞는 글이 없으면 검색어와 함께 알리고, 검색어를 바꾸면 새 답이 올 때까지 없다고 하지 않는다', async () => {
-    respondWithResults();
-    await openSearch('/search?query=없는낱말');
-    expect(await screen.findByText('‘없는낱말’에 맞는 결과가 없어요')).toBeVisible();
-    expect(screen.getByText('다른 낱말로 찾아보세요.')).toBeVisible();
+  it.each(['', '&tab=posts'])(
+    '맞는 결과가 없으면 알리고, 검색어를 바꾸면 새 답 전에는 없다고 하지 않는다(%s)',
+    async (tab) => {
+      respondWithResults();
+      await openSearch(`/search?query=없는낱말${tab}`);
+      expect(await screen.findByText('‘없는낱말’에 맞는 결과가 없어요')).toBeVisible();
+      expect(screen.getByText('다른 낱말로 찾아보세요.')).toBeVisible();
 
-    holdResponses();
-    await changeAddressFromOutside('/search?query=새낱말');
+      holdResponses();
+      await changeAddressFromOutside(`/search?query=새낱말${tab}`);
 
-    expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
-    expect(screen.queryByText(/맞는 결과가 없어요/)).not.toBeInTheDocument();
-  });
+      expect(screen.getByRole('status', { name: LOADING_LABEL })).toBeVisible();
+      expect(screen.queryByText(/맞는 결과가 없어요/)).not.toBeInTheDocument();
+    },
+  );
 
-  it('첫 쪽을 받지 못하면 알리고, "다시 시도"를 누르면 다시 찾는다', async () => {
+  it.each(['', '&tab=posts'])('결과를 받지 못하면 알리고, "다시 시도"를 누르면 다시 찾는다(%s)', async (tab) => {
     const user = setupUser();
     respondWithFailure();
-    await openSearch('/search?query=postgresql');
+    await openSearch(`/search?query=postgresql${tab}`);
     expect(await screen.findByText(LOAD_ERROR_TITLE)).toBeVisible();
 
     fetchMock.mockImplementation(respondWithMatchingPost);
@@ -453,13 +497,14 @@ describe('검색 화면', () => {
     await openSearch(`/search?query=${'가'.repeat(101)}`);
 
     expect(screen.getByText('검색어는 100자까지 쓸 수 있어요.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^전체/ })).not.toBeInTheDocument();
     expect(getSearchedKeywords()).toEqual([]);
   });
 
   it('목록 끝이 계속 보이면 마지막 쪽까지 이어서 부르고, 두 쪽에 걸쳐 온 글은 한 번만 보인다', async () => {
     const listEnd = watchListEnd();
     const pages = [createPage([FIRST_POST], '2'), createPage([FIRST_POST, SECOND_POST], '3')];
-    fetchMock.mockImplementation(async () => pages.shift() ?? createPage([THIRD_POST]));
+    respondWithPages(pages, () => createPage([THIRD_POST]));
     await openSearch('/search?query=글&tab=posts');
     expect(await findResult('첫 글')).toBeVisible();
     expect(getRequestedCursors()).toEqual([null]);
@@ -473,7 +518,7 @@ describe('검색 화면', () => {
 
   it('목록 끝이 보인다는 신호가 연달아 와도 다음 쪽은 한 번만 부른다', async () => {
     const listEnd = watchListEnd();
-    respondWithNextPage(() => new Promise(() => {}));
+    respondWithPages([createPage([FIRST_POST], '2')], () => new Promise(() => {}));
     await openSearch('/search?query=글&tab=posts');
     await findResult('첫 글');
 
@@ -485,7 +530,7 @@ describe('검색 화면', () => {
 
   it('다음 쪽을 받지 못하면 보이던 결과를 두고, 목록 끝이 나갔다가 다시 들어올 때 한 번 다시 부른다', async () => {
     const listEnd = watchListEnd();
-    respondWithNextPage(async () => createResponse({ message: '서버 오류' }, 500));
+    respondWithPages([createPage([FIRST_POST], '2')], () => createResponse({ message: '서버 오류' }, 500));
     await openSearch('/search?query=글&tab=posts');
     await findResult('첫 글');
 
@@ -516,8 +561,7 @@ describe('검색 화면', () => {
     expect(within(rows[0]).getByText('멤버 4명 · 팔로워 812')).toBeVisible();
     expect(within(rows[1]).getByText('멤버 1,204명 · 팔로워 812')).toBeVisible();
     expect(rows[1].querySelector('img')?.src).toContain(encodeURIComponent(logoUrl));
-    expect(getRequestedPaths()).toEqual(['/open-api/search/organizations']);
-
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/organizations']);
     fireEvent.error(rows[1].querySelector('img')!);
     expect(within(rows[1]).getByText('D')).toBeVisible();
   });
@@ -530,7 +574,7 @@ describe('검색 화면', () => {
     const row = within(await screen.findByTestId('search-results-people')).getByRole('link');
     expect(row).toHaveAttribute('href', `/users/${user.user.id}`);
     expect(within(row).getByText('@dbmin · 팔로워 1,204')).toBeVisible();
-    expect(getRequestedPaths()).toEqual(['/open-api/search/users']);
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/users']);
     const photo = row.querySelector('img')!;
     expect(row).not.toHaveTextContent('김김디비');
 
@@ -543,8 +587,9 @@ describe('검색 화면', () => {
     { tab: 'people', createResult: (id: string) => createSearchUser({ id }) },
   ])('$tab 탭도 다음 쪽을 이어 보이고 두 쪽에 걸쳐 온 것은 한 번만 보인다', async ({ tab, createResult }) => {
     const listEnd = watchListEnd();
-    respondWithResults(createResult('first'), createResult('second'));
-    fetchMock.mockResolvedValueOnce(createPage([createResult('first')], '2'));
+    respondWithPages([createPage([createResult('first')], '2')], () =>
+      createPage([createResult('first'), createResult('second')]),
+    );
     await openSearch(`/search?query=db&tab=${tab}`);
     await screen.findByRole('link');
 
@@ -556,11 +601,11 @@ describe('검색 화면', () => {
     expect(getRequestedCursors()).toEqual([null, '2']);
   });
 
-  it.each(['rooms', 'links'])('모르는 탭(%s)의 주소로 열면 글 결과를 보인다', async (tab) => {
-    await openSearch(`/search?query=db&tab=${tab}`);
+  it('모르는 탭의 주소로 열면 전체 탭을 보인다', async () => {
+    await openSearch('/search?query=db&tab=links');
 
     expect(await findResult('db 입문')).toBeVisible();
-    expect(getRequestedPaths()).toEqual(['/open-api/search/posts']);
+    expect(getChip('전체')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('탭만 있는 주소에서 글자를 쓰거나 고치면 그 탭에서 찾고, 지우면 전체로 돌아간다', async () => {
@@ -575,10 +620,16 @@ describe('검색 화면', () => {
     };
     await openSearch('/search?tab=orgs');
     expect(screen.getByText(EMPTY_STATE_TITLE)).toBeVisible();
+    expect(screen.getByText('글, 조직, 사람을 한 번에 찾아요.')).toBeVisible();
+    expect(getSearchInput()).toHaveAttribute('placeholder', '글, 조직, 사람 검색');
+    expect(screen.queryByRole('button', { name: /^전체/ })).not.toBeInTheDocument();
 
     expect(await typeAndSearch('db')).toBe('/search?query=db&tab=orgs');
     expect(await typeAndSearch('a')).toBe('/search?query=dba&tab=orgs');
-    expect(getRequestedPaths()).toEqual(['/open-api/search/organizations', '/open-api/search/organizations']);
+    expect(getRequestedPaths().filter((requestedPath) => requestedPath !== SUMMARY_PATH)).toEqual([
+      '/open-api/search/organizations',
+      '/open-api/search/organizations',
+    ]);
 
     await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
     expect(getAddress()).toBe('/search');
@@ -597,5 +648,86 @@ describe('검색 화면', () => {
 
     expect(getSearchInput()).toHaveValue('db');
     expect(getAddress()).toBe('/search?query=db');
+  });
+
+  it('칩에 종류별 수를 보이고, 전체 탭은 결과가 있는 종류만 묶어 세 개보다 많을 때 "모두 보기"를 둔다', async () => {
+    respondWithSummary({
+      posts: { totalCount: 5, content: [FIRST_POST, SECOND_POST, THIRD_POST] },
+      organizations: { totalCount: 1, content: [createSearchOrganization()] },
+    });
+    await openSearch('/search?query=db');
+
+    const posts = within(await screen.findByRole('region', { name: '글' }));
+    expect(getChipNames()).toEqual(['전체, 결과 6개', '글, 결과 5개', '조직, 결과 1개', '사람, 결과 0개']);
+    expect(posts.getAllByRole('link')).toHaveLength(3);
+    expect(posts.getByRole('button', { name: '글 5개 모두 보기' })).toBeVisible();
+    const organizations = within(screen.getByRole('region', { name: '조직' }));
+    expect(organizations.getAllByRole('link')).toHaveLength(1);
+    expect(organizations.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '사람' })).not.toBeInTheDocument();
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH]);
+  });
+
+  it('"모두 보기"와 칩으로 탭을 오가면 주소가 바뀌고 맨 위로 가며, 묶음을 다시 부르거나 방문 기록을 늘리지 않는다', async () => {
+    const user = setupUser();
+    respondWithSummary({ posts: { totalCount: 5, content: [FIRST_POST, SECOND_POST, THIRD_POST] } });
+    await openSearch('/search?query=db');
+    const historyLength = window.history.length;
+
+    await user.click(await screen.findByRole('button', { name: '글 5개 모두 보기' }));
+    expect(getAddress()).toBe('/search?query=db&tab=posts');
+    await announceAddress();
+    expect(getChip('글')).toHaveAttribute('aria-pressed', 'true');
+    expect(mockScrollTo).toHaveBeenLastCalledWith({ top: 0 });
+
+    // 고른 칩을 다시 눌러도 그대로 남는다.
+    await user.click(getChip('글'));
+    expect(getAddress()).toBe('/search?query=db&tab=posts');
+
+    await user.click(getChip('전체'));
+    expect(getAddress()).toBe('/search?query=db');
+    await announceAddress();
+
+    expect(getChip('전체')).toHaveAttribute('aria-pressed', 'true');
+    expect(getChip('글')).toHaveAttribute('aria-pressed', 'false');
+    expect(mockScrollTo).toHaveBeenCalledTimes(3);
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/posts']);
+    expect(window.history).toHaveLength(historyLength);
+  });
+
+  it('글자를 쓰고 300ms가 지나기 전에 칩을 누르면 기다리지 않고 새 글자로 그 종류를 찾는다', async () => {
+    const user = setupUser();
+    respondWithResults();
+    await openSearch('/search?query=d');
+
+    await user.type(getSearchInput(), 'b');
+    await user.click(getChip('조직'));
+    expect(getAddress()).toBe('/search?query=db&tab=orgs');
+    await announceAddress();
+    await passTime(1000);
+    await announceAddress();
+
+    expect(getAddress()).toBe('/search?query=db&tab=orgs');
+    expect(getSearchInput()).toHaveValue('db');
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, SUMMARY_PATH, '/open-api/search/organizations']);
+    expect(getSearchedKeywords()).toEqual(['d', 'db', 'db']);
+  });
+
+  it('묶음을 받지 못하면 칩에 수가 없고 전체 탭에서 알리지만, 종류 탭의 목록은 보인다', async () => {
+    const user = setupUser();
+    respondSeparately(
+      () => createResponse({ message: '서버 오류' }, 500),
+      () => createPage([FIRST_POST]),
+    );
+    await openSearch('/search?query=db');
+    expect(await screen.findByText(LOAD_ERROR_TITLE)).toBeVisible();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(getChipNames()).toEqual(['전체', '글', '조직', '사람']);
+
+    await user.click(getChip('글'));
+    await announceAddress();
+
+    expect(await findResult('첫 글')).toBeVisible();
+    expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
   });
 });
