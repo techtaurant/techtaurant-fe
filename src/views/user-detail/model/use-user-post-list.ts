@@ -1,14 +1,7 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-
 import { useSearchCategories } from '@/entities/category';
-import {
-  parsePostListFilters,
-  toPostListApiParams,
-  useGetCategoryPostList,
-  useGetPostList,
-} from '@/entities/post-list';
+import { useGetCategoryPostList, useGetPostList } from '@/entities/post-list';
 
 type Params = {
   userId: string;
@@ -16,7 +9,6 @@ type Params = {
 };
 
 export const useUserPostList = ({ userId, categoryId }: Params) => {
-  const filters = parsePostListFilters(useSearchParams());
   const { data: categories = [], isPending: isCategoriesPending } = useSearchCategories({ userId, path: '' });
   const selectedCategory = categories.find((category) => category.id === categoryId);
   const categoryIds = selectedCategory
@@ -26,7 +18,7 @@ export const useUserPostList = ({ userId, categoryId }: Params) => {
     : [];
   const hasDescendants = categoryIds.length > 1;
   const isWaitingForCategories = !!categoryId && isCategoriesPending;
-  const params = { ...toPostListApiParams(filters), authorId: userId };
+  const params = { authorId: userId };
 
   const postList = useGetPostList({
     params: { ...params, categoryId },

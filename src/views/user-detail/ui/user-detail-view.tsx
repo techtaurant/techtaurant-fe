@@ -7,20 +7,15 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useSearchCategories } from '@/entities/category';
 import { useGetUserProfile } from '@/entities/user';
-import {
-  PostCategoryFilterList,
-  PostPeriodFilter,
-  PostSortFilter,
-  usePostListFilters,
-} from '@/features/post-list-filter';
+import { PostCategoryFilterList, usePostListFilters } from '@/features/post-list-filter';
 import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/legacy-button';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { UserBlockedNotice } from '@/views/user-detail/ui/user-blocked-notice';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
-import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
 import { UserProfileHeaderSkeleton } from '@/views/user-detail/ui/user-profile-header-skeleton';
+import { UserProfileTabs, UserProfileTabsSkeleton } from '@/views/user-detail/ui/user-profile-tabs';
 
 const LOAD_ERROR_TITLE = '프로필을 불러오지 못했어요.';
 
@@ -33,12 +28,19 @@ export function UserDetailView({ userId }: Props) {
   const {
     data: profile,
     isPending: isProfilePending,
+    isFetching: isProfileFetching,
     error: profileError,
     refetch: refetchProfile,
   } = useGetUserProfile(userId);
   // 다시 읽기 시작하면 조회의 error가 비워진다. 누른 "다시 시도"가 사라져 포커스를 잃지 않게 마지막 실패를 계속 보인다.
   const [lastProfileError, setLastProfileError] = useState(profileError);
   if (profileError && profileError !== lastProfileError) setLastProfileError(profileError);
+
+  const isBanned = profile?.isBanned ?? false;
+  // 서버는 차단한 사람의 글을 글 수에서 뺀다. 차단을 풀어도 프로필을 다시 읽기 전까지는 차단한 동안의 글 수가 남는다.
+  const [isPostCountFromBlock, setIsPostCountFromBlock] = useState(false);
+  const isPostCountStillFromBlock = isBanned || (isPostCountFromBlock && isProfileFetching);
+  if (isPostCountStillFromBlock !== isPostCountFromBlock) setIsPostCountFromBlock(isPostCountStillFromBlock);
 
   const { data: categories } = useSearchCategories({ userId, path: '' });
   const categoryId = filters.categoryId;
@@ -72,7 +74,17 @@ export function UserDetailView({ userId }: Props) {
     return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchProfile} />;
   }
 
-  const isBanned = profile?.isBanned ?? false;
+  const categoryButton = (
+    <Button
+      variant="outline"
+      size="lg"
+      onClick={openCategorySidebar}
+      className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
+    >
+      <ListTree className="size-4" aria-hidden />
+      카테고리 보기
+    </Button>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-350">
@@ -85,23 +97,15 @@ export function UserDetailView({ userId }: Props) {
         {profile ? <UserProfileHeader profile={profile} /> : <UserProfileHeaderSkeleton />}
         {isBanned ? (
           <UserBlockedNotice />
+        ) : profile ? (
+          <UserProfileTabs
+            profile={profile}
+            isPostCountFromBlock={isPostCountFromBlock}
+            categoryId={categoryId}
+            categoryButton={categoryButton}
+          />
         ) : (
-          <div className="px-4 pt-2 pb-6 md:px-6">
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={openCategorySidebar}
-              className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
-            >
-              <ListTree className="size-4" aria-hidden />
-              카테고리 보기
-            </Button>
-            <div className="border-border mb-4 flex flex-col gap-3 border-b py-3 md:flex-row md:items-center md:justify-between">
-              <PostPeriodFilter />
-              <PostSortFilter />
-            </div>
-            <UserPostList userId={userId} categoryId={categoryId} />
-          </div>
+          <UserProfileTabsSkeleton />
         )}
       </div>
     </div>

@@ -199,7 +199,7 @@
   },
   "src/views/user-detail/ui/user-detail-view.tsx": {
     "design-system/page-layout": {
-      "count": 6
+      "count": 2
     },
     "shadcn/no-arbitrary-values": {
       "count": 2

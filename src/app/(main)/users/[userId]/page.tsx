@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { prefetchUserOrganizations } from '@/entities/organization';
-import { parsePostListFilters, prefetchGetPostList, toPostListApiParams } from '@/entities/post-list';
+import { parsePostListFilters, prefetchGetUserPostList } from '@/entities/post-list';
 import { fetchUserProfile } from '@/entities/user';
 import { getUserProfileApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
@@ -21,14 +21,14 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const { userId } = await params;
   if (!isUuid(userId)) notFound();
 
-  const filters = parsePostListFilters(await searchParams);
+  const userSearchParams = await searchParams;
 
   try {
     const response = await getUserProfileApi(userId, { cache: 'no-store' });
 
-    return buildUserDetailMetadata(response.data, filters);
+    return buildUserDetailMetadata(response.data, userSearchParams);
   } catch {
-    return buildUserDetailMetadata(undefined, filters);
+    return buildUserDetailMetadata(undefined, userSearchParams);
   }
 }
 
@@ -38,19 +38,21 @@ export default async function Page({ params, searchParams }: Props) {
   const { userId } = await params;
   if (!isUuid(userId)) notFound();
 
-  const filters = parsePostListFilters(await searchParams);
+  const { categoryId } = parsePostListFilters(await searchParams);
   const options = { cache: 'no-store', cookieHeader: (await cookies()).toString() } as const;
 
-  await Promise.all([
+  const [profileResponse] = await Promise.all([
     fetchUserProfile(queryClient, { userId, options }),
     prefetchUserOrganizations(queryClient, { userId, options }),
   ]);
 
-  if (!filters.categoryId) {
-    await prefetchGetPostList(queryClient, {
-      params: { ...toPostListApiParams(filters), authorId: userId },
-      options,
-    });
+  const profile = profileResponse?.data;
+  const hasPosts = !!profile && profile.personalPostCount + profile.organizationPostCount > 0;
+
+  // 차단한 사람의 빈 목록을 담아 보내면, 차단을 풀어도 글이 없는 것으로 보인다.
+  if (hasPosts && !profile.isBanned && !categoryId) {
+    const publishTarget = profile.personalPostCount > 0 ? 'PERSONAL' : 'ORGANIZATION';
+    await prefetchGetUserPostList(queryClient, { userId, params: { publishTarget }, options });
   }
 
   return (

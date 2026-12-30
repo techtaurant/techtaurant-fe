@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { getDraftDetailQueryKey, useSaveDraft } from '@/entities/post-write';
+import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
 import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
 import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
@@ -19,6 +20,7 @@ export const usePublishAction = () => {
   const queryClient = useQueryClient();
 
   const { draftId } = useDraftIdSearchParam();
+  const { data: me } = useGetMe();
   const publishMutation = useSaveDraft();
 
   const isPublishing = publishMutation.isPending;
@@ -28,6 +30,10 @@ export const usePublishAction = () => {
 
     if (publishedPostId) {
       invalidateQueries.push(queryClient.invalidateQueries({ queryKey: getDraftDetailQueryKey(publishedPostId) }));
+    }
+
+    if (me) {
+      invalidateQueries.push(queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(me.id) }));
     }
 
     await Promise.all(invalidateQueries);

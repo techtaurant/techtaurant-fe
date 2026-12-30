@@ -21,9 +21,10 @@ const EMPTY_ACTION_LABEL = '홈 피드 보기';
 
 type Props = {
   profile: UserProfileResponse;
+  isPostCountFromBlock?: boolean;
 };
 
-export function UserPostTab({ profile }: Props) {
+export function UserPostTab({ profile, isPostCountFromBlock = false }: Props) {
   const { id: userId, personalPostCount, organizationPostCount } = profile;
   const organizationSectionTitleId = useId();
 
@@ -43,6 +44,9 @@ export function UserPostTab({ profile }: Props) {
   });
 
   if (!hasPersonalPosts && organizationPostCount === 0) {
+    // 차단한 동안 읽은 글 수로는 글이 없다고 말할 수 없다.
+    if (isPostCountFromBlock) return <OwnerPostsSkeleton />;
+
     return (
       <UserTabEmpty
         icon={FileText}

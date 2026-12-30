@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 
-import type { PostListFilters } from '@/entities/post-list';
-import { isDefaultPostListFilters } from '@/entities/post-list';
+import { parsePostListFilters } from '@/entities/post-list';
 import type { UserProfileResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
+import type { SearchParamsLike } from '@/shared/lib/search-params';
+import { getSearchParamValue } from '@/shared/lib/search-params';
+import { USER_PROFILE_POSTS_TAB } from '@/views/user-detail/model/user-profile-tabs';
 
 const HIDDEN_USER_METADATA: Metadata = {
   title: '사용자',
@@ -12,7 +14,7 @@ const HIDDEN_USER_METADATA: Metadata = {
 
 export const buildUserDetailMetadata = (
   profile: UserProfileResponse | undefined,
-  filters: PostListFilters,
+  searchParams: SearchParamsLike,
 ): Metadata => {
   if (!profile) {
     return HIDDEN_USER_METADATA;
@@ -24,7 +26,10 @@ export const buildUserDetailMetadata = (
     ...(profile.bio && { description: profile.bio.replace(/\s+/g, ' ') }),
   };
 
-  if (!isDefaultPostListFilters(filters)) {
+  const tabValue = getSearchParamValue(searchParams, 'tab') ?? USER_PROFILE_POSTS_TAB.value;
+  const { categoryId } = parsePostListFilters(searchParams);
+
+  if (tabValue !== USER_PROFILE_POSTS_TAB.value || categoryId) {
     return { ...metadata, robots: { index: false, follow: true } };
   }
 
