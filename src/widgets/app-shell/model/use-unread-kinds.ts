@@ -42,7 +42,10 @@ export const useUnreadKinds = () => {
       {
         queryKey: getMyOrganizationFollowsQueryKey(),
         type: 'active',
-        predicate: ({ state }) => Date.now() - state.dataUpdatedAt > ORGANIZATION_FOLLOWS_MAX_AGE_MS,
+        predicate: ({ state }) =>
+          state.isInvalidated ||
+          state.status === 'error' ||
+          Date.now() - state.dataUpdatedAt > ORGANIZATION_FOLLOWS_MAX_AGE_MS,
       },
       { cancelRefetch: false },
     );
@@ -52,11 +55,12 @@ export const useUnreadKinds = () => {
     );
   }, [pathname, queryClient]);
 
-  const hidden = !enabled || rooms.error?.httpStatus === 401 || (rooms.isError && !rooms.data);
+  const isLibraryReady = enabled && rooms.error?.httpStatus !== 401;
+  const hidden = !isLibraryReady || (rooms.isError && !rooms.data);
   const joinedRooms = hidden ? null : rooms.data;
   const unreadKinds = {
     activity: unreadNotificationCount > 0,
     rooms: !!joinedRooms?.some((room) => room.unreadCount > 0),
   };
-  return { unreadKinds, joinedRooms, isLibraryReady: enabled };
+  return { unreadKinds, joinedRooms, isLibraryReady };
 };
