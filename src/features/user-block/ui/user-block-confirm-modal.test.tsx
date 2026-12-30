@@ -19,6 +19,7 @@ import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
+import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
 import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
@@ -93,13 +94,14 @@ describe('글 머리에서 차단', () => {
     expect(await screen.findByText(MASKED_REPLY_TEXT)).toBeInTheDocument();
   });
 
-  it('그 사람과 그 사람의 글이 남지 않게 글 목록, 글과 사람의 검색 결과, 전체 탭 묶음을 다시 읽게 한다', async () => {
+  it('그 사람과 그 사람의 글이 남지 않게 글이 담긴 목록, 사람 검색 결과, 전체 탭 묶음을 다시 읽게 한다', async () => {
     const queryClient = getQueryClient();
     const listKeys = [
       getPostListQueryKey(),
       getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
       getSearchUserListQueryKey({ keyword: '김', size: 20 }),
       getSearchSummaryQueryKey('인덱스'),
+      getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
     ];
     listKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     await openScreen();

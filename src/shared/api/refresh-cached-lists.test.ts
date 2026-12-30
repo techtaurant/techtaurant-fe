@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import {
   getGetMyPostsApiQueryKey,
+  getGetOrganizationPostsApiInfiniteQueryKey,
   getGetPostDetailApiQueryKey,
   getGetPostLinesApiQueryKey,
   getGetPostsApiInfiniteQueryKey,
@@ -31,6 +32,7 @@ const POST_LIST_KEYS = [
   // 카테고리의 글 목록은 글 목록의 키 뒤에 고른 카테고리를 덧붙인다.
   [...getGetPostsApiInfiniteQueryKey({ sort: 'LATEST' }), 'categories', ['category-id']],
   getGetSearchPostsApiInfiniteQueryKey({ keyword: '인덱스' }),
+  getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
 ];
 
 // 글은 아니지만 서버가 차단한 사람을 빼고 주는 목록이다.
@@ -47,7 +49,7 @@ const SINGLE_ITEM_KEYS = [
 ];
 
 describe('글이 담긴 목록 다시 읽기', () => {
-  it('글 목록, 카테고리의 글 목록, 검색 결과를 조건과 상관없이 모두 다시 읽게 한다', async () => {
+  it('글이 담긴 목록을 조건과 상관없이 모두 다시 읽게 한다', async () => {
     expect(await findRefreshedKeys(refreshCachedPostLists, POST_LIST_KEYS)).toEqual(POST_LIST_KEYS);
   });
 
@@ -64,7 +66,7 @@ describe('글이 담긴 목록 다시 읽기', () => {
 });
 
 describe('차단한 사람이 빠지는 목록 다시 읽기', () => {
-  it('글 목록, 카테고리의 글 목록, 검색 결과를 모두 다시 읽게 한다', async () => {
+  it('글이 담긴 목록을 모두 다시 읽게 한다', async () => {
     expect(await findRefreshedKeys(refreshCachedBlockFilteredLists, POST_LIST_KEYS)).toEqual(POST_LIST_KEYS);
   });
 
