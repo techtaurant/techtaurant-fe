@@ -389,14 +389,14 @@
 }
 
 /*
- * 방 화면은 대화 열만 스크롤하도록 화면 높이에 맞춘다. 768px 미만은 상단 앱바(h-14)와 하단 탭을 뺀 높이이고,
- * 768px 이상은 본문 패널의 위아래 여백(m-2)을 뺀 높이다.
+ * 방 화면은 대화 열만 스크롤하도록 화면 높이에 맞춘다. 768px 미만은 앱 셸의 머리와 하단 탭을 뺀 높이이고,
+ * 768px 이상은 머리와 본문 패널의 위아래 여백(m-2)을 뺀 높이다.
  */
 @utility h-room-screen {
-  height: calc(100svh - 3.5rem - var(--spacing-tab-bar) - env(safe-area-inset-bottom));
+  height: calc(100svh - var(--app-header-height) - var(--spacing-tab-bar) - env(safe-area-inset-bottom));
 
   @media (width >= 48rem) {
-    height: calc(100svh - 1rem);
+    height: calc(100svh - var(--app-header-height) - 1rem);
   }
 }
 
