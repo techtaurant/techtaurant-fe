@@ -3,6 +3,7 @@
 import { Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { PostManageMenu, type PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
 import { getPostPath } from '@/shared/config/navigation';
 import { Button } from '@/shared/ui/button';
 import { Separator } from '@/shared/ui/separator';
@@ -13,27 +14,29 @@ const SHARE_LABEL = '공유';
 const LINK_COPIED_MESSAGE = '글 링크를 복사했어요';
 const LINK_COPY_FAILED_MESSAGE = '링크를 복사하지 못했어요. 주소창에서 직접 복사해 주세요';
 
-type Props = {
-  postId: string;
+type Props = Pick<PostManageMenuProps, 'post' | 'onDeleted'> & {
   children: ReactNode;
 };
 
-export function PostDetailActionBar({ postId, children }: Props) {
+export function PostDetailActionBar({ post, children, onDeleted }: Props) {
   return (
     <div>
       <Separator />
       <div role="group" aria-label="글 반응" className="flex items-center justify-between gap-1 py-2">
         <div className="flex items-center gap-1">{children}</div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button variant="ghost" size="icon" aria-label={SHARE_LABEL} onClick={() => copyPostLink(postId)} />
-            }
-          >
-            <Send aria-hidden className="size-5" />
-          </TooltipTrigger>
-          <TooltipContent>{SHARE_LABEL}</TooltipContent>
-        </Tooltip>
+        <div className="flex items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button variant="ghost" size="icon" aria-label={SHARE_LABEL} onClick={() => copyPostLink(post.id)} />
+              }
+            >
+              <Send aria-hidden className="size-5" />
+            </TooltipTrigger>
+            <TooltipContent>{SHARE_LABEL}</TooltipContent>
+          </Tooltip>
+          <PostManageMenu post={post} onDeleted={onDeleted} />
+        </div>
       </div>
       <Separator />
     </div>

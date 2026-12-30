@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { useGetPostDetail } from '@/entities/post-detail';
@@ -9,6 +9,7 @@ import { PostDetailCommentsSection } from '@/features/post-comments';
 import { PostDetailActionBar, PostVoteControl } from '@/features/post-detail-interactions';
 import { PostLineLayer } from '@/features/post-line-comments';
 import { ApiError } from '@/shared/api/api-error';
+import { HOME_PATH } from '@/shared/config/navigation';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdownWithSourceLines } from '@/shared/lib/markdown/render-post-markdown';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
@@ -36,6 +37,7 @@ export function PostDetailView({ postId }: Props) {
   const [lastError, setLastError] = useState(error);
   if (error && error !== lastError) setLastError(error);
 
+  const router = useRouter();
   const target = useSearchParams().get('target');
 
   useRecordPostViewOnce({
@@ -103,7 +105,7 @@ export function PostDetailView({ postId }: Props) {
           />
           <div className="relative flex flex-col gap-12 pb-8 md:pb-12">
             <div className="flex flex-col gap-8">
-              <PostDetailActionBar postId={postId}>
+              <PostDetailActionBar post={post} onDeleted={() => router.replace(HOME_PATH)}>
                 <PostVoteControl postId={postId} likeStatus={post.likeStatus} likeCount={post.likeCount} />
               </PostDetailActionBar>
               <div data-testid="post-body">

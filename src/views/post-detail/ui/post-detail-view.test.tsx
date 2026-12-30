@@ -4,10 +4,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type * as PostDetailEntity from '@/entities/post-detail';
 import { useGetPostDetail } from '@/entities/post-detail';
 import type { CategoryResponse, PostDetailResponse } from '@/shared/api/generated';
+import { HOME_PATH } from '@/shared/config/navigation';
 import { PostDetailView } from '@/views/post-detail/ui/post-detail-view';
 
+const mockReplace = jest.fn();
+
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
   useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn(), useGetPostLines: () => ({}) }));
@@ -21,8 +24,11 @@ jest.mock('@/features/user-follow', () => ({ useUserFollow: () => ({}) }));
 jest.mock('@/features/user-block', () => ({ useOpenUserBlockConfirmModal: () => jest.fn() }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({
-  PostDetailActionBar: () => null,
-  PostDetailOwnerMenu: () => null,
+  PostDetailActionBar: ({ onDeleted }: { onDeleted: () => void }) => (
+    <button type="button" onClick={onDeleted}>
+      글 삭제
+    </button>
+  ),
 }));
 jest.mock('@/views/post-detail/model/use-record-post-view-once', () => ({ useRecordPostViewOnce: jest.fn() }));
 jest.mock('@/views/post-detail/ui/post-detail-header-actions', () => ({ PostDetailHeaderActions: () => null }));
@@ -68,6 +74,16 @@ const renderPost = (postCategory?: CategoryResponse) => {
     </QueryClientProvider>,
   );
 };
+
+describe('글을 지운 뒤', () => {
+  it('글 목록으로 간다', () => {
+    renderPost();
+
+    fireEvent.click(screen.getByRole('button', { name: '글 삭제' }));
+
+    expect(mockReplace.mock.calls).toEqual([[HOME_PATH]]);
+  });
+});
 
 describe('게시물 상세 카테고리 이동', () => {
   it('중첩 카테고리의 전체 경로를 작성자의 해당 카테고리 링크로 표시한다', () => {
