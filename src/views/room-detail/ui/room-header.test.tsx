@@ -4,6 +4,9 @@ import { createRoom } from '@/entities/room/testing/create-room';
 import type { RoomResponse } from '@/shared/api/generated';
 import { RoomHeader } from '@/views/room-detail/ui/room-header';
 
+// 참여와 알림 끄기 버튼은 그 기능의 테스트가 확인한다.
+jest.mock('@/features/room-membership/ui/room-membership-actions', () => ({ RoomMembershipActions: () => null }));
+
 const renderHeader = (room: RoomResponse) => render(<RoomHeader room={room} />);
 
 describe('방 머리', () => {
