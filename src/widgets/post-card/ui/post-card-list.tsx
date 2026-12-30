@@ -34,7 +34,8 @@ export function PostCardList({ posts, hasNextPage, isFetching, isFetchingNextPag
               <PostCard key={post.id} post={post} />
             ))}
           </div>
-          {hasNextPage && <Observer onEnter={handleObserverEnter} />}
+          {/* 끝이 계속 보이면 알림이 다시 오지 않으므로, 글이 늘거나 다시 읽기가 끝나면 끝을 새로 지켜본다. */}
+          {hasNextPage && <Observer key={`${posts.length}-${isRefreshing}`} onEnter={handleObserverEnter} />}
         </>
       )}
       renderEmpty={() => (

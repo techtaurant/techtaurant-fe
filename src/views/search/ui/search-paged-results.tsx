@@ -15,7 +15,7 @@ type Props<Result> = {
 
 // 종류 하나의 결과를 끝까지 이어 보인다. 종류마다 다른 것은 읽는 API와 줄에 보일 값뿐이다.
 export function SearchPagedResults<Result>({ tab, keyword, list, summarize }: Props<Result>) {
-  const { data = [], fetchNextPage, hasNextPage, isError, isPending, isPlaceholderData, refetch } = list;
+  const { data = [], fetchNextPage, hasNextPage, isError, isPending, isPlaceholderData, isRefetching, refetch } = list;
   const isEmpty = data.length === 0;
   const readNextPage = () => {
     fetchNextPage({ cancelRefetch: false });
@@ -32,8 +32,8 @@ export function SearchPagedResults<Result>({ tab, keyword, list, summarize }: Pr
     >
       <div>
         <SearchResultList tab={tab} results={data.map(summarize)} keyword={keyword} isRefreshing={isPlaceholderData} />
-        {/* 다음 쪽을 받고도 목록 끝이 계속 보이면 이어서 부르도록, 받을 때마다 끝을 새로 지켜본다. */}
-        {hasNextPage && <Observer key={data.length} onEnter={readNextPage} />}
+        {/* 끝이 계속 보이면 알림이 다시 오지 않으므로, 결과가 늘거나 다시 읽기가 끝나면 끝을 새로 지켜본다. */}
+        {hasNextPage && <Observer key={`${data.length}-${isRefetching}`} onEnter={readNextPage} />}
       </div>
     </SearchResultsStatus>
   );

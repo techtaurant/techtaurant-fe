@@ -66,7 +66,8 @@ export function PostWriteDraftListView() {
         ))}
       </ul>
 
-      {hasNextPage && <Observer onEnter={handleObserverEnter} />}
+      {/* key에 다시 읽는 상태까지 넣으면, 끝이 보일 때 시작한 다시 읽기를 다음 쪽 읽기가 취소한다. */}
+      {hasNextPage && <Observer key={drafts.length} onEnter={handleObserverEnter} />}
     </div>
   );
 }
