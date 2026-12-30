@@ -1,5 +1,5 @@
 import { createSearchSummary } from '@/entities/search/testing/create-search-summary';
-import { countSearchResults, parseSearchTab } from '@/views/search/model/search-tabs';
+import { countSearchResults, findTabWithMostResults, parseSearchTab } from '@/views/search/model/search-tabs';
 
 describe('parseSearchTab', () => {
   it('주소의 tab이 아는 값이면 그 탭이고, 없거나 모르는 값이면 전체다', () => {
@@ -20,5 +20,13 @@ describe('countSearchResults', () => {
     };
 
     expect(countSearchResults(summary)).toEqual({ all: 6, posts: 5, orgs: 1, people: 0 });
+  });
+});
+
+describe('findTabWithMostResults', () => {
+  it('결과가 가장 많은 종류이고, 수가 같으면 칩 순서에서 앞선 종류이며, 모두 0이면 없다', () => {
+    expect(findTabWithMostResults({ all: 4, posts: 2, orgs: 0, people: 2 })?.id).toBe('posts');
+    expect(findTabWithMostResults({ all: 3, posts: 1, orgs: 0, people: 2 })?.id).toBe('people');
+    expect(findTabWithMostResults({ all: 0, posts: 0, orgs: 0, people: 0 })).toBeUndefined();
   });
 });

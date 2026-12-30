@@ -766,4 +766,137 @@ describe('검색 화면', () => {
     expect(await findResult('첫 글')).toBeVisible();
     expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
   });
+
+  it('전체 탭 맨 위에 가장 잘 맞는 결과를 카드 전체가 링크인 한 칸으로 보이고, 묶음에도 그대로 두며, 종류 칩을 고르면 사라진다', async () => {
+    const user = setupUser();
+    const excerpt = { text: '운영 DB를 함께 봐요', isCutAtStart: false, isCutAtEnd: false };
+    const organization = createSearchOrganization({ excerpt });
+    const organizations = [organization, createSearchOrganization({ id: 'second', name: 'DB 모임' })];
+    const summary = createSearchSummary({
+      posts: { totalCount: 1, content: [FIRST_POST] },
+      organizations: { totalCount: 2, content: organizations },
+    });
+    respondSeparately(
+      () => createResponse({ data: { ...summary, bestMatchType: 'ORGANIZATION' } }),
+      () => createPage(organizations),
+    );
+    await openSearch('/search?query=운영');
+    const findBestResult = async () => within(await screen.findByRole('region', { name: '가장 잘 맞는 결과' }));
+
+    const card = (await findBestResult()).getByRole('link');
+    expect(card).toHaveAttribute('href', `/orgs/${organization.id}`);
+    expect(card).toHaveTextContent('운영 DB 길드');
+    expect(within(card).getByText('조직')).toBeVisible();
+    expect(within(card).getByText('멤버 4명 · 팔로워 812')).toBeVisible();
+    // 카드에는 설명과 검색어 강조가 없다.
+    expect(card).not.toHaveTextContent('함께 봐요');
+    expect(within(card).queryByRole('mark')).not.toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    expect(headings).toEqual(['가장 잘 맞는 결과', '글', '조직']);
+    const organizationGroup = within(screen.getByRole('region', { name: '조직' }));
+    expect(organizationGroup.getByRole('link', { name: /운영 DB 길드/ })).toHaveAttribute(
+      'href',
+      `/orgs/${organization.id}`,
+    );
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH]);
+
+    await user.click(getChip('조직'));
+    await announceAddress();
+
+    expect(await screen.findByTestId('search-results-orgs')).toBeVisible();
+    expect(screen.queryByRole('region', { name: '가장 잘 맞는 결과' })).not.toBeInTheDocument();
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/organizations']);
+
+    await user.click(getChip('전체'));
+    await announceAddress();
+    expect((await findBestResult()).getByRole('link')).not.toHaveClass('opacity-60');
+    holdResponses();
+    await changeAddressFromOutside('/search?query=길드');
+
+    expect((await findBestResult()).getByRole('link')).toHaveClass('opacity-60');
+  });
+
+  it('고른 종류에 결과가 없으면 결과가 가장 많은 종류를 여는 버튼 하나를 두고, 누르면 그 탭을 맨 위부터 보인다', async () => {
+    const user = setupUser();
+    const people = [createSearchUser({ id: 'first-user' }), createSearchUser({ id: 'second-user' })];
+    const summary = createSearchSummary({
+      posts: { totalCount: 1, content: [FIRST_POST] },
+      users: { totalCount: 2, content: people },
+    });
+    fetchMock.mockImplementation(async (url) => {
+      if (getPath(url) === SUMMARY_PATH) return createResponse({ data: summary });
+      return createPage(getPath(url) === '/open-api/search/users' ? people : []);
+    });
+    await openSearch('/search?query=db');
+    await screen.findByRole('region', { name: '글' });
+
+    await user.click(getChip('조직'));
+    await announceAddress();
+
+    expect(await screen.findByText('‘db’에 맞는 결과가 없어요')).toBeVisible();
+    expect(screen.getByText('다른 종류에서는 결과를 찾았어요.')).toBeVisible();
+    const suggestions = screen.getAllByRole('button', { name: /개 보기$/ });
+    expect(suggestions.map((button) => button.textContent)).toEqual(['사람 결과 2개 보기']);
+    mockScrollTo.mockClear();
+
+    await user.click(suggestions[0]);
+
+    expect(getAddress()).toBe('/search?query=db&tab=people');
+    expect(mockScrollTo).toHaveBeenCalledWith({ top: 0 });
+    await announceAddress();
+    expect(getChip('사람')).toHaveAttribute('aria-pressed', 'true');
+    // 누른 버튼은 화면이 바뀌며 사라진다.
+    expect(getChip('사람')).toHaveFocus();
+    expect(await screen.findByTestId('search-results-people')).toBeVisible();
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/organizations', '/open-api/search/users']);
+  });
+
+  it('묶음을 받지 못하면 결과가 없는 탭은 버튼 없이 다른 낱말을 권한다', async () => {
+    respondSeparately(
+      () => createResponse({ message: '서버 오류' }, 500),
+      () => createPage([]),
+    );
+    await openSearch('/search?query=db&tab=orgs');
+
+    expect(await screen.findByText('‘db’에 맞는 결과가 없어요')).toBeVisible();
+    expect(screen.getByText('다른 낱말로 찾아보세요.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /개 보기$/ })).not.toBeInTheDocument();
+  });
+
+  it('검색어를 바꾼 뒤 새 수를 받기 전에는 앞 검색어의 수로 다른 종류를 권하지 않는다', async () => {
+    const summary = createSearchSummary({ posts: { totalCount: 1, content: [FIRST_POST] } });
+    // kotlin은 목록이 먼저 오고 묶음은 끝내 답하지 않는다.
+    fetchMock.mockImplementation(async (url) => {
+      if (getPath(url) !== SUMMARY_PATH) return createPage([]);
+      return getKeyword(url) === 'db' ? createResponse({ data: summary }) : new Promise<Response>(() => {});
+    });
+    const expectNoSuggestion = async () => {
+      expect(await screen.findByText('‘kotlin’에 맞는 결과가 없어요')).toBeVisible();
+      expect(screen.getByText('다른 낱말로 찾아보세요.')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /개 보기$/ })).not.toBeInTheDocument();
+    };
+    await openSearch('/search?query=kotlin&tab=orgs');
+    await expectNoSuggestion();
+    await changeAddressFromOutside('/search?query=db&tab=orgs');
+    expect(await screen.findByRole('button', { name: '글 결과 1개 보기' })).toBeVisible();
+
+    // 받아 둔 목록이 바로 보이므로 화면이 자리 표시를 거치지 않는다.
+    await changeAddressFromOutside('/search?query=kotlin&tab=orgs');
+
+    await expectNoSuggestion();
+  });
+
+  it('받아 둔 묶음에 지금 보는 종류의 수가 남아 있어도 그 종류는 권하지 않는다', async () => {
+    const summary = createSearchSummary({
+      posts: { totalCount: 1, content: [FIRST_POST] },
+      organizations: { totalCount: 3, content: [createSearchOrganization()] },
+    });
+    respondSeparately(
+      () => createResponse({ data: summary }),
+      () => createPage([]),
+    );
+    await openSearch('/search?query=db&tab=orgs');
+
+    expect(await screen.findByRole('button', { name: /개 보기$/ })).toHaveTextContent('글 결과 1개 보기');
+  });
 });
