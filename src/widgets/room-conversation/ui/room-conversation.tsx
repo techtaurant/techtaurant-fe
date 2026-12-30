@@ -95,8 +95,9 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
                   </Fragment>
                 );
               })}
+              {/* 맨 아래를 보던 경우에만 안내까지 따라가도록 스크롤 부품이 높이를 재는 안쪽에 둔다. */}
+              {newerFailed && !isFetchingNextPage && <LoadErrorState title={NEWER_ERROR} onRetry={readNewer} />}
             </MessageScrollerContent>
-            {newerFailed && !isFetchingNextPage && <LoadErrorState title={NEWER_ERROR} onRetry={readNewer} />}
             {last?.hasNext && !newerFailed && <ConversationEdge key={last.nextCursor} read={readNewer} />}
           </MessageScrollerViewport>
           <MessageScrollerButton size="icon" />
