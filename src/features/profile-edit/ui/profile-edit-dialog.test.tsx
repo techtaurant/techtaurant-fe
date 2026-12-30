@@ -93,6 +93,9 @@ const getShownPhotoUrl = () => screen.getByRole('dialog').querySelector('img')?.
 
 const getHandleInput = () => screen.getByRole('textbox', { name: '아이디' });
 
+const placeHandleCursor = (user: ReturnType<typeof userEvent.setup>, offset: number) =>
+  user.pointer({ keys: '[MouseLeft]', target: getHandleInput(), offset });
+
 const findNameInput = () => screen.findByRole('textbox', { name: '이름' });
 
 // stubViewportWidth는 폭이 바뀐 것을 알리지 않으므로, 화면이 듣는 함수를 모아 두었다가 부른다.
@@ -521,6 +524,51 @@ describe('프로필 편집 창', () => {
     await user.paste(` @${'A'.repeat(31)} `);
 
     expect(getHandleInput()).toHaveValue('a'.repeat(30));
+  });
+
+  it('아이디 중간에 대문자를 치면 소문자로 그 자리에 들어가고, 이어 친 글자도 그 뒤에 온다', async () => {
+    const { user } = await openEditor({ ...me, handle: 'hana' });
+    await placeHandleCursor(user, 2);
+
+    await user.keyboard('Xy');
+
+    expect(getHandleInput()).toHaveValue('haxyna');
+  });
+
+  it('30자가 찬 아이디의 중간에 치면 값이 그대로이고, 이어서 지우면 커서가 있던 자리에서 지워진다', async () => {
+    const { user } = await openEditor({ ...me, handle: `${'a'.repeat(15)}${'b'.repeat(15)}` });
+    await placeHandleCursor(user, 15);
+
+    await user.keyboard('x');
+
+    expect(getHandleInput()).toHaveValue(`${'a'.repeat(15)}${'b'.repeat(15)}`);
+
+    await user.keyboard('{Backspace}');
+
+    expect(getHandleInput()).toHaveValue(`${'a'.repeat(14)}${'b'.repeat(15)}`);
+  });
+
+  it('아이디 중간에 남은 자리보다 긴 글을 붙여 넣으면 남은 만큼만 들어가고, 뒤의 글자는 남으며 커서는 넣은 글 뒤에 있다', async () => {
+    const { user } = await openEditor({ ...me, handle: `${'a'.repeat(14)}${'b'.repeat(14)}` });
+    await placeHandleCursor(user, 14);
+
+    await user.paste('cdefg');
+
+    expect(getHandleInput()).toHaveValue(`${'a'.repeat(14)}cd${'b'.repeat(14)}`);
+    expect(getHandleInput()).toHaveProperty('selectionStart', 16);
+  });
+
+  it('아이디 맨 앞에서 골뱅이표를 치면 값이 그대로이고, 이어 친 글자는 맨 앞에 들어간다', async () => {
+    const { user } = await openEditor({ ...me, handle: 'hana' });
+    await placeHandleCursor(user, 0);
+
+    await user.keyboard('@');
+
+    expect(getHandleInput()).toHaveValue('hana');
+
+    await user.keyboard('x');
+
+    expect(getHandleInput()).toHaveValue('xhana');
   });
 
   it.each([
