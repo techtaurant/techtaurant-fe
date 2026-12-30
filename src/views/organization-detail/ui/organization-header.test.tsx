@@ -1,9 +1,18 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 
 import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { OrganizationHeader } from '@/views/organization-detail/ui/organization-header';
 
+jest.mock('@/entities/user/api/use-get-me', () => ({ useGetMe: () => ({ data: undefined, isPending: false }) }));
+
 const VIEWER_ROLE_TEST_ID = 'organization-viewer-role';
+
+// 팔로우 버튼이 조회를 다시 읽게 하므로 QueryClient가 있어야 그려진다.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+);
 
 describe('조직 화면의 머리', () => {
   it('가입 요청을 받는지, 팔로워가 몇 명인지, 내 역할이 무엇인지 보인다', () => {
@@ -15,6 +24,7 @@ describe('조직 화면의 머리', () => {
           viewerRole: 'ADMIN',
         })}
       />,
+      { wrapper },
     );
 
     expect(container).toHaveTextContent('조직 블로그 · 가입 요청 받는 중');
@@ -23,7 +33,9 @@ describe('조직 화면의 머리', () => {
   });
 
   it('멤버에게는 멤버 배지를 보이고, 멤버가 아닌 사람에게는 배지를 보이지 않는다', () => {
-    const { rerender } = render(<OrganizationHeader organization={createOrganization({ viewerRole: 'MEMBER' })} />);
+    const { rerender } = render(<OrganizationHeader organization={createOrganization({ viewerRole: 'MEMBER' })} />, {
+      wrapper,
+    });
 
     expect(screen.getByTestId(VIEWER_ROLE_TEST_ID)).toHaveTextContent(/^내 역할 멤버$/);
 
@@ -34,7 +46,9 @@ describe('조직 화면의 머리', () => {
 
   it('초대로만 가입하는 조직이라고 알리고, 소개가 없으면 소개 줄을 비워 두지 않고 뺀다', () => {
     const description = '운영 DB를 다루는 사람들이 모입니다';
-    const { container, rerender } = render(<OrganizationHeader organization={createOrganization({ description })} />);
+    const { container, rerender } = render(<OrganizationHeader organization={createOrganization({ description })} />, {
+      wrapper,
+    });
 
     expect(screen.getByText(description)).toBeInTheDocument();
 

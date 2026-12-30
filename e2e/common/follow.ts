@@ -6,3 +6,7 @@ import { requestApi } from './api';
 export async function followUser(context: BrowserContext, userId: string): Promise<void> {
   await requestApi(context, 'POST', `/api/users/${userId}/follow`);
 }
+
+export async function followOrganization(context: BrowserContext, organizationId: string): Promise<void> {
+  await requestApi(context, 'POST', `/api/organizations/${organizationId}/follow`);
+}
