@@ -375,6 +375,76 @@ it('미리보기에는 2단이 하나뿐이어도 1단을 펼쳐 세 개를 받�
   expect(ids()).toEqual(['first', 'original', 'added', 'last', 'second', 'third']);
 });
 
+it('1단 다시 읽기가 실패해도 세 개에서 네 개로 늘어난 2단을 더 보면 따로 읽어 모두 펼친다', async () => {
+  // Given
+  const parent = { ...first, replyCount: 3 };
+  const { read, requests, change } = openThread(thread([parent, child, deep, second], 4));
+  read.mockResolvedValueOnce(page([parent, child, deep, deeper, second, third, reply('fourth')]));
+  fireEvent.click(more(2));
+  await screen.findByText('fourth');
+  expect(more(1)).toHaveAttribute('aria-expanded', 'false');
+  read.mockResolvedValueOnce(response(null, 500));
+  change(thread([first, child, deep, second], 4));
+  await waitFor(() => expect(requests).toEqual([readAll, readAll]));
+  await waitFor(() => expect(getQueryClient().isFetching()).toBe(0));
+  await flushQueryUpdates();
+  expect(screen.getByText('fourth')).toBeVisible();
+
+  // When
+  const inner = more(2);
+  fireEvent.click(inner);
+
+  // Then
+  await waitFor(() => expect(requests).toEqual([readAll, readAll, readChildren]));
+  expect(await screen.findByText('last')).toBeVisible();
+  expect(inner).toHaveAttribute('aria-expanded', 'true');
+  expect(ids()).toEqual(['first', 'child', 'deep', 'deeper', 'last', 'second', 'third', 'fourth']);
+});
+
+it.each(['성공', '실패'])(
+  '맨 위 메시지를 추천한 직후와 다시 읽기 %s 후에도 1단 다섯 개와 넷째 아래 세 개가 펼쳐져 있다',
+  async (result) => {
+    // Given
+    const one = reply('one');
+    const fourth = reply('fourth', root, 3);
+    const nested = ['a', 'b', 'c'].map((id) => reply(id, fourth));
+    const replies = [one, second, third, fourth, ...nested, reply('fifth')];
+    const initial = { ...thread([one, second], 5), message: { ...root, replyCount: replies.length } };
+    const changed = jest.fn();
+    const { read, change } = openThread(initial, changed);
+    const readPage = (id: string) => page(id === fourth.id ? nested : replies);
+    read.mockImplementation(async (id) => readPage(id));
+    fireEvent.click(more(3));
+    await screen.findByText('fifth');
+    expect(ids()).toEqual(['one', 'second', 'third', 'fourth', 'a', 'b', 'fifth']);
+    fireEvent.click(more(1));
+    await screen.findByText('c');
+    const shown = () => ({ ids: ids(), expanded: screen.queryAllByRole('button', { expanded: true }).length });
+    const opened = { ids: replies.map(({ id }) => id), expanded: 2 };
+    expect(shown()).toEqual(opened);
+
+    // When
+    const pending = Promise.withResolvers<void>();
+    read.mockImplementation(async (id) => {
+      await pending.promise;
+      return result === '성공' ? readPage(id) : response(null, 500);
+    });
+    change({ ...initial, message: { ...initial.message, likeStatus: 'LIKE', likeCount: 1 } });
+    const immediate = shown();
+    await act(async () => pending.resolve());
+    await waitFor(() => expect(getQueryClient().isFetching()).toBe(0));
+    await flushQueryUpdates();
+
+    // Then
+    expect({ immediate, settled: shown(), changes: changed.mock.calls, toasts: toast.getToasts().length }).toEqual({
+      immediate: opened,
+      settled: opened,
+      changes: [[true]],
+      toasts: 0,
+    });
+  },
+);
+
 it.each(['다른 묶음을 열면', '화면을 떠나면'])(
   '읽는 도중 %s 늦게 온 답글을 펼치거나 다음 쪽을 요청하지 않는다',
   async (action) => {
