@@ -5,9 +5,10 @@ import { type SyntheticEvent, useId, useRef } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/shared/ui/input-group';
 import { MAX_KEYWORD_LENGTH } from '@/views/search/config/constants';
+import { RESULT_TYPE_LABELS } from '@/views/search/model/search-tabs';
 
 const INPUT_LABEL = '검색어';
-const INPUT_PLACEHOLDER = '글 검색';
+const INPUT_PLACEHOLDER = `${RESULT_TYPE_LABELS} 검색`;
 const CLEAR_BUTTON_LABEL = '검색어 지우기';
 
 type Props = {

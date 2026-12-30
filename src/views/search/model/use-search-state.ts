@@ -45,6 +45,12 @@ export const useSearchState = () => {
     }, SEARCH_DELAY_MS);
   };
 
+  const openTab = (nextTab: SearchTabId) => {
+    clearTimeout(pendingSearchRef.current);
+    writeSearch(inputValue, nextTab);
+    window.scrollTo({ top: 0 });
+  };
+
   const clear = () => {
     setInputValue('');
     clearTimeout(pendingSearchRef.current);
@@ -83,5 +89,5 @@ export const useSearchState = () => {
     };
   }, []);
 
-  return { keyword, activeTab, inputValue, changeInput, clear };
+  return { keyword, activeTab, inputValue, changeInput, openTab, clear };
 };

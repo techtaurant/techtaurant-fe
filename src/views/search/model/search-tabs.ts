@@ -1,15 +1,30 @@
+import type { SearchSummaryResponse } from '@/shared/api/generated';
+
 export const ALL_TAB = 'all';
 
-// 화면에 보이는 순서다. id는 주소의 tab에 적는 값이다.
+// 화면에 보이는 순서다. id는 주소의 tab에 적는 값이고, summaryField는 묶음 응답에서 그 종류가 담긴 필드다.
 export const RESULT_TABS = [
-  { id: 'posts', label: '글' },
-  { id: 'orgs', label: '조직' },
-  { id: 'people', label: '사람' },
+  { id: 'posts', label: '글', summaryField: 'posts' },
+  { id: 'orgs', label: '조직', summaryField: 'organizations' },
+  { id: 'people', label: '사람', summaryField: 'users' },
 ] as const;
+
+export const SEARCH_TABS = [{ id: ALL_TAB, label: '전체' }, ...RESULT_TABS] as const;
+
+// 예: "글, 조직, 사람"
+export const RESULT_TYPE_LABELS = RESULT_TABS.map(({ label }) => label).join(', ');
 
 export type ResultTabId = (typeof RESULT_TABS)[number]['id'];
 export type SearchTabId = typeof ALL_TAB | ResultTabId;
 
 export const parseSearchTab = (tab: string | null): SearchTabId => {
   return RESULT_TABS.find(({ id }) => id === tab)?.id ?? ALL_TAB;
+};
+
+// 전체는 화면에 탭이 있는 종류만 더한다. 응답에 다른 종류가 먼저 담겨도 볼 수 없는 결과는 세지 않는다.
+export const countSearchResults = (summary: SearchSummaryResponse): Record<SearchTabId, number> => {
+  const resultCounts = RESULT_TABS.map(({ id, summaryField }) => [id, summary[summaryField].totalCount] as const);
+  const totalCount = resultCounts.reduce((total, [, count]) => total + count, 0);
+
+  return Object.fromEntries([[ALL_TAB, totalCount], ...resultCounts]) as Record<SearchTabId, number>;
 };
