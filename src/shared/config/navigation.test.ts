@@ -15,4 +15,9 @@ describe('검색 화면 주소', () => {
     expect(getSearchPath({ keyword: ' a&b ' })).toBe('/search?query=a%26b');
     expect(getSearchPath({ keyword: '  ' })).toBe('/search');
   });
+
+  it('고른 탭은 검색어 뒤에 담고, 검색어가 없어도 남는다', () => {
+    expect(getSearchPath({ keyword: 'a&b', tab: 'orgs' })).toBe('/search?query=a%26b&tab=orgs');
+    expect(getSearchPath({ keyword: '', tab: 'links' })).toBe('/search?tab=links');
+  });
 });

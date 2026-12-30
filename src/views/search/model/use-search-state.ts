@@ -4,52 +4,64 @@ import { useSearchParams } from 'next/navigation';
 import { startTransition, useEffect, useRef, useState } from 'react';
 
 import { getSearchPath } from '@/shared/config/navigation';
+import { ALL_TAB, parseSearchTab, type SearchTabId } from '@/views/search/model/search-tabs';
 
 const SEARCH_DELAY_MS = 300;
 
-const readKeyword = (searchParams: Pick<URLSearchParams, 'get'>) => (searchParams.get('query') ?? '').trim();
+const createAddress = (keyword: string, tab: SearchTabId) =>
+  getSearchPath({ keyword, tab: tab === ALL_TAB ? undefined : tab });
+
+const readSearch = (searchParams: Pick<URLSearchParams, 'get'>) => {
+  const keyword = (searchParams.get('query') ?? '').trim();
+  const activeTab = parseSearchTab(searchParams.get('tab'));
+
+  return { keyword, activeTab, address: createAddress(keyword, activeTab) };
+};
+
+// 주소창의 값은 화면에 알려지기 전에도 가장 새것이다.
+const readCurrentSearch = () => readSearch(new URLSearchParams(window.location.search));
 
 export const useSearchState = () => {
   const searchParams = useSearchParams();
-  const keyword = readKeyword(searchParams);
+  const { keyword, activeTab, address } = readSearch(searchParams);
   const [inputValue, setInputValue] = useState(keyword);
-  const [writtenKeyword, setWrittenKeyword] = useState(keyword);
-  const lastWrittenKeywordRef = useRef(keyword);
+  const [writtenAddress, setWrittenAddress] = useState(address);
+  const lastWrittenAddressRef = useRef(address);
   const pendingSearchRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const writeKeyword = (nextKeyword: string) => {
-    const trimmedKeyword = nextKeyword.trim();
-    lastWrittenKeywordRef.current = trimmedKeyword;
-    // Next.js도 주소를 transition으로 알린다. 함께 바꾸면 늦게 알려진 주소를 그 주소와 함께 적은 검색어와 견줄 수 있다.
-    startTransition(() => setWrittenKeyword(trimmedKeyword));
-    window.history.replaceState(null, '', getSearchPath({ keyword: nextKeyword }));
+  const writeSearch = (nextKeyword: string, nextTab: SearchTabId) => {
+    const nextAddress = createAddress(nextKeyword, nextTab);
+    lastWrittenAddressRef.current = nextAddress;
+    // Next.js도 주소를 transition으로 알린다. 함께 바꾸면 늦게 알려진 주소를 그때 적은 주소와 견줄 수 있다.
+    startTransition(() => setWrittenAddress(nextAddress));
+    window.history.replaceState(null, '', nextAddress);
   };
 
   const changeInput = (nextInputValue: string) => {
     setInputValue(nextInputValue);
     clearTimeout(pendingSearchRef.current);
     pendingSearchRef.current = setTimeout(() => {
-      writeKeyword(nextInputValue);
+      writeSearch(nextInputValue, readCurrentSearch().activeTab);
     }, SEARCH_DELAY_MS);
   };
 
   const clear = () => {
     setInputValue('');
     clearTimeout(pendingSearchRef.current);
-    writeKeyword('');
+    writeSearch('', ALL_TAB);
   };
 
   useEffect(() => {
     // 스스로 바꾼 주소까지 입력칸에 되돌려 쓰면 그사이 이어 쓴 글자가 지워지고 조합하던 한글이 깨진다.
-    if (keyword === writtenKeyword) return;
+    if (address === writtenAddress) return;
     // 적은 주소가 아직 알려지지 않은 때도 밖에서 바뀐 것이 아니다.
-    if (readKeyword(new URLSearchParams(window.location.search)) === lastWrittenKeywordRef.current) return;
+    if (readCurrentSearch().address === lastWrittenAddressRef.current) return;
 
-    setWrittenKeyword(keyword);
-    lastWrittenKeywordRef.current = keyword;
+    setWrittenAddress(address);
+    lastWrittenAddressRef.current = address;
     clearTimeout(pendingSearchRef.current);
     setInputValue(keyword);
-  }, [keyword, writtenKeyword]);
+  }, [address, keyword, writtenAddress]);
 
   useEffect(() => {
     const cancelPendingSearch = () => {
@@ -71,5 +83,5 @@ export const useSearchState = () => {
     };
   }, []);
 
-  return { keyword, inputValue, changeInput, clear };
+  return { keyword, activeTab, inputValue, changeInput, clear };
 };

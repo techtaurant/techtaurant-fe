@@ -14,9 +14,13 @@ export const getRoomFocusPath = (roomId: string, messageId: string) =>
 export const getOrganizationPath = (organizationId: string) => `/orgs/${organizationId}`;
 export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
 export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;
-export const getSearchPath = ({ keyword }: { keyword: string }) => {
+// 전체 탭이면 tab을 넘기지 않는다. 탭 목록은 위층(views)에 있어 여기서는 글자로 받는다.
+export const getSearchPath = ({ keyword, tab }: { keyword: string; tab?: string }) => {
   const trimmedKeyword = keyword.trim();
-  if (!trimmedKeyword) return SEARCH_PATH;
+  const addressValues = [
+    trimmedKeyword && `query=${encodeURIComponent(trimmedKeyword)}`,
+    tab && `tab=${encodeURIComponent(tab)}`,
+  ].filter(Boolean);
 
-  return `${SEARCH_PATH}?query=${encodeURIComponent(trimmedKeyword)}`;
+  return addressValues.length > 0 ? `${SEARCH_PATH}?${addressValues.join('&')}` : SEARCH_PATH;
 };

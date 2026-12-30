@@ -14,7 +14,7 @@ export function SearchResultRow({ result: { href, title, excerpt, metaText, mark
   return (
     <Item render={<Link href={href} />}>
       <ItemMedia>
-        <SearchResultMark {...mark} />
+        <SearchResultMark mark={mark} />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>
