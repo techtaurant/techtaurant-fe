@@ -34,9 +34,10 @@ const LABEL_IN_RAIL_CLASS = 'group-data-[collapsible=icon]:sr-only';
 
 type Props = {
   unreadKinds: Record<UnreadKind, boolean>;
+  onProfileEditOpen: () => void;
 };
 
-export function AppSidebar({ unreadKinds }: Props) {
+export function AppSidebar({ unreadKinds, onProfileEditOpen }: Props) {
   const pathname = usePathname();
   const { open } = useSidebar();
   const { data: me, isFetched } = useGetMe();
@@ -75,7 +76,11 @@ export function AppSidebar({ unreadKinds }: Props) {
           <SidebarMenu>
             <SidebarMenuItem>
               {/* 사이드바는 화면을 옮겨도 남으므로 key로 새로 만들어 열린 메뉴를 닫는다. */}
-              {me ? <MyProfileButton key={pathname} me={me} /> : <SidebarLoginButton />}
+              {me ? (
+                <MyProfileButton key={pathname} me={me} onProfileEditOpen={onProfileEditOpen} />
+              ) : (
+                <SidebarLoginButton />
+              )}
             </SidebarMenuItem>
           </SidebarMenu>
         )}
@@ -178,7 +183,12 @@ function SidebarLoginButton() {
   );
 }
 
-function MyProfileButton({ me }: { me: UserResponse }) {
+type MyProfileButtonProps = {
+  me: UserResponse;
+  onProfileEditOpen: () => void;
+};
+
+function MyProfileButton({ me, onProfileEditOpen }: MyProfileButtonProps) {
   const { open } = useSidebar();
 
   return (
@@ -186,6 +196,7 @@ function MyProfileButton({ me }: { me: UserResponse }) {
       user={me}
       side={open ? 'top' : 'right'}
       align={open ? 'start' : 'end'}
+      onProfileEditOpen={onProfileEditOpen}
       trigger={
         <SidebarMenuButton size="lg" tooltip="내 프로필">
           <span aria-hidden>
