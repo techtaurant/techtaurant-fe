@@ -2,8 +2,9 @@
 
 import { useId, useRef, useState } from 'react';
 
-import { useEnsureLoggedIn } from '@/entities/user';
+import { startGoogleLogin, useEnsureLoggedIn, useGetMe } from '@/entities/user';
 import { useCreateJoinRequest } from '@/features/organization-join-request/model/use-create-join-request';
+import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/shared/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/ui/field';
@@ -18,6 +19,7 @@ type Props = {
 
 export function JoinRequestButton({ organizationId, organizationName }: Props) {
   const ensureLoggedIn = useEnsureLoggedIn();
+  const { error } = useGetMe();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -36,7 +38,13 @@ export function JoinRequestButton({ organizationId, organizationName }: Props) {
     <Dialog
       open={open}
       onOpenChange={(nextOpen, event) => {
-        if (isSending || (nextOpen && !ensureLoggedIn())) return event.cancel();
+        if (isSending) return event.cancel();
+        // 내 정보 재조회가 401로 실패해도 캐시에는 이전 사용자가 남는다.
+        if (nextOpen && error instanceof ApiError && error.httpStatus === 401) {
+          startGoogleLogin();
+          return event.cancel();
+        }
+        if (nextOpen && !ensureLoggedIn()) return event.cancel();
         if (nextOpen) setOpen(true);
         else close();
       }}

@@ -23,10 +23,9 @@ export function OrganizationRelationActions({ organization }: Props) {
   const actions = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
 
-  // 요청에 응답하는 동안 사용자가 다른 곳으로 옮긴 포커스는 그대로 둔다.
   useEffect(() => {
     if (focused.current && !focused.current.isConnected && document.activeElement === document.body) {
-      actions.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+      actions.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
     }
   }, [relation]);
 
@@ -37,6 +36,10 @@ export function OrganizationRelationActions({ organization }: Props) {
         className="grid auto-cols-fr grid-flow-col gap-2"
         onFocusCapture={(event) => {
           focused.current = event.target;
+        }}
+        onBlurCapture={(event) => {
+          // 창이 닫힐 때 포털에서도 blur가 오므로 행동 줄에 남아 있는 버튼에서 떠난 경우만 지운다.
+          if (event.currentTarget.contains(event.target)) focused.current = null;
         }}
       >
         {relation === 'can-request' && <JoinRequestButton organizationId={id} organizationName={name} />}
