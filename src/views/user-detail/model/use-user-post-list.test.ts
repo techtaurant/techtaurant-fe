@@ -5,7 +5,7 @@ import { useUserPostList } from '@/views/user-detail/model/use-user-post-list';
 const mockUseSearchCategories = jest.fn();
 const mockUseGetPostList = jest.fn();
 
-jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('period=MONTH&sort=VIEW') }));
 jest.mock('@/entities/category', () => ({ useSearchCategories: () => mockUseSearchCategories() }));
 jest.mock('@/entities/post-list', () => ({
   ...jest.requireActual('@/entities/post-list'),
@@ -33,5 +33,16 @@ describe('사용자 게시물 목록 조회', () => {
     renderHook(() => useUserPostList({ userId: 'author-id' }));
 
     expect(mockUseGetPostList).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+  });
+
+  it('옛 주소에 붙은 기간과 정렬은 고칠 버튼이 없으므로 요청에 넣지 않는다', () => {
+    mockUseSearchCategories.mockReturnValue({ data: [{ id: 'macos-id', path: 'macos' }], isPending: false });
+
+    renderHook(() => useUserPostList({ userId: 'author-id', categoryId: 'macos-id' }));
+
+    expect(mockUseGetPostList).toHaveBeenCalledWith({
+      params: { authorId: 'author-id', categoryId: 'macos-id' },
+      enabled: true,
+    });
   });
 });

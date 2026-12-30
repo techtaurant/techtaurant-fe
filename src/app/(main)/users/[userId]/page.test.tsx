@@ -5,7 +5,9 @@ import { hydrate, QueryClient } from '@tanstack/react-query';
 import { notFound } from 'next/navigation';
 
 import Page, { generateMetadata } from '@/app/(main)/users/[userId]/page';
+import { getPostListQueryKey } from '@/entities/post-list';
 import { getUserProfileQueryKey } from '@/entities/user';
+import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { UserDetailView } from '@/views/user-detail';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -25,6 +27,12 @@ describe('/users/[userId] 페이지', () => {
   const props = { params: Promise.resolve({ userId: USER_ID }) };
 
   const getRequestedPaths = () => fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname);
+
+  const getPostRequests = () =>
+    fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter(({ pathname }) => pathname.endsWith('/posts'))
+      .map(({ pathname, search }) => pathname + search);
 
   // 프로필 API에만 이 응답을 준다. 다른 API를 불러서는 이 응답을 받을 수 없다.
   const respondToProfile = (httpStatus: number, body: object) => {
@@ -64,6 +72,34 @@ describe('/users/[userId] 페이지', () => {
 
     expect(getRequestedPaths()).toContain(PROFILE_API_PATH);
     expect(notFound).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { postCounts: { personalPostCount: 1, organizationPostCount: 1 }, publishTarget: 'PERSONAL' },
+    { postCounts: { organizationPostCount: 1 }, publishTarget: 'ORGANIZATION' },
+  ])('브라우저가 처음 보일 글($publishTarget)의 첫 쪽만 미리 읽어 보낸다', async ({ postCounts, publishTarget }) => {
+    respondToProfile(200, { status: 200, data: createUserProfile(postCounts), message: '' });
+
+    const { state } = (await Page(props)).props;
+
+    const browserQueryClient = new QueryClient();
+    hydrate(browserQueryClient, state);
+    expect(getPostRequests()).toEqual([`${PROFILE_API_PATH}/posts?publishTarget=${publishTarget}`]);
+    const postListQueryKey = [...getPostListQueryKey(), 'user', USER_ID, { publishTarget }];
+    expect(browserQueryClient.getQueryData(postListQueryKey)).toBeDefined();
+  });
+
+  it.each([
+    { situation: '글이 없으면', profile: {}, searchParams: {} },
+    { situation: '차단한 사람이면', profile: { isBanned: true, personalPostCount: 1 }, searchParams: {} },
+    { situation: '카테고리를 골랐으면', profile: { personalPostCount: 1 }, searchParams: { categoryId: 'c1' } },
+  ])('$situation 글을 미리 읽지 않는다', async ({ profile, searchParams }) => {
+    respondToProfile(200, { status: 200, data: createUserProfile(profile), message: '' });
+
+    await Page({ ...props, searchParams: Promise.resolve(searchParams) });
+
+    expect(getRequestedPaths()).toContain(PROFILE_API_PATH);
+    expect(getPostRequests()).toEqual([]);
   });
 
   it.each([

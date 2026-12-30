@@ -6,6 +6,7 @@ import { notFound, useSearchParams } from 'next/navigation';
 import { getCommentsQueryKey } from '@/entities/comment';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
+import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import {
   getMeQueryKey,
@@ -42,11 +43,6 @@ jest.mock('@/entities/category', () => ({
     ],
   }),
 }));
-jest.mock('@/features/post-list-filter', () => ({
-  ...jest.requireActual('@/features/post-list-filter'),
-  PostPeriodFilter: () => null,
-  PostSortFilter: () => null,
-}));
 jest.mock('@/views/user-detail/ui/user-category-sidebar', () => ({
   UserCategorySidebar: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div aria-label="카테고리 서랍" /> : null),
 }));
@@ -65,9 +61,10 @@ const setSearchParams = (query: string) => {
 
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
 
-const createQueryClientWithProfile = () => {
+const createQueryClientWithProfile = (personalPostCount = 0) => {
   const queryClient = createQueryClient();
-  queryClient.setQueryData(getUserProfileQueryKey('author-id'), { data: createUserProfile({ name: '김하나' }) });
+  const profile = createUserProfile({ id: 'author-id', name: '김하나', personalPostCount });
+  queryClient.setQueryData(getUserProfileQueryKey('author-id'), { data: profile });
   return queryClient;
 };
 
@@ -95,11 +92,13 @@ describe('사용자 카테고리 URL 선택', () => {
     expect(screen.getByLabelText('게시물 필터')).toHaveTextContent('author-id:macos-id');
   });
 
-  it('카테고리가 없는 URL에서는 전체 글을 선택한다', () => {
+  it('카테고리가 없는 URL에서는 전체 글을 선택하고 블로그 탭에 그 사람의 글을 보인다', () => {
     renderView();
 
     expect(screen.getByRole('button', { name: '전체 글' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('게시물 필터')).toHaveTextContent('author-id:all');
+    expect(screen.getByRole('tab', { name: '블로그', selected: true })).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText('아직 블로그 글이 없어요')).toBeInTheDocument();
+    expect(screen.queryByLabelText('게시물 필터')).not.toBeInTheDocument();
   });
 
   it('카테고리 변경 시 기간과 정렬 등 기존 URL 필터를 유지한다', () => {
@@ -124,6 +123,28 @@ describe('사용자 카테고리 URL 선택', () => {
       );
     },
   );
+});
+
+describe('기간과 정렬이 붙은 옛 주소', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('기간과 정렬 버튼이 없고, 글도 두 값으로 거르지 않는다', () => {
+    const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>(() => new Promise(() => {}));
+    global.fetch = fetchMock;
+    setSearchParams('period=MONTH&sort=VIEW');
+
+    renderView(createQueryClientWithProfile(1));
+
+    expect(screen.queryByRole('button', { name: '30일' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '조회순' })).not.toBeInTheDocument();
+    const requestedUrls = fetchMock.mock.calls.map(([url]) => new URL(String(url)));
+    const postRequests = requestedUrls.filter(({ pathname }) => pathname.endsWith('/posts'));
+    expect(postRequests.map(({ search }) => search)).toEqual(['?publishTarget=PERSONAL']);
+  });
 });
 
 describe('좁은 화면의 카테고리 서랍', () => {
@@ -158,12 +179,14 @@ describe('프로필을 읽는 동안과 읽지 못했을 때', () => {
     global.fetch = originalFetch;
   });
 
-  it('프로필을 읽는 동안 불러오는 중이라고 알리는 뼈대를 보인다', () => {
+  it('프로필을 읽는 동안 불러오는 중이라고 알리는 머리와 탭의 뼈대를 보인다', () => {
     global.fetch = () => new Promise<Response>(() => {});
 
     renderView(createQueryClient());
 
     expect(screen.getByRole('status', { name: '프로필을 불러오는 중' })).toBeInTheDocument();
+    const tabsSkeleton = screen.getByTestId('profile-tabs-skeleton');
+    expect(within(tabsSkeleton).getByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
   });
 
   it('프로필을 읽지 못하면 실패했다고 알리고 다시 시도할 수 있게 한다', async () => {
@@ -308,7 +331,8 @@ describe('프로필에서 차단과 차단 해제', () => {
     return within(blockDialog).getByRole('button', { name: '차단하기' });
   };
   const isBlockedScreen = () => screen.queryByText('차단한 사용자예요') !== null;
-  const isPostListShown = () => screen.queryByLabelText('게시물 필터') !== null;
+  // 확인 창이 열려 있으면 뒤의 화면이 가려지므로 가려진 탭도 찾는다.
+  const isPostListShown = () => screen.queryByRole('tabpanel', { hidden: true }) !== null;
 
   it('이름은 그대로 보이고, 팔로우 대신 "차단 해제"만 있으며, 글 목록 자리에 안내가 있다', async () => {
     await openProfile();
@@ -345,6 +369,56 @@ describe('프로필에서 차단과 차단 해제', () => {
 
     expect(isBlockedScreen()).toBe(false);
     expect(isPostListShown()).toBe(true);
+  });
+
+  it('푼 뒤에 프로필을 다시 읽는 동안에는 글이 없다고 하지 않고 뼈대를 보이며, 다시 읽으면 글이 나온다', async () => {
+    const createResponse = (data: object) =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ status: 200, message: '', data }),
+      }) as Response;
+    // 서버는 내가 차단한 사람의 개인 글을 글 수에서 뺀다. 푼 뒤에 다시 읽어야 글 수가 돌아온다.
+    const unblockedProfile = createUserProfile({ id: 'author-id', name: '김하나', personalPostCount: 1 });
+    const content = [createPostListItem({ title: '다시 보이는 글' })];
+    let sendProfile = () => {};
+    const profileReleased = new Promise<void>((resolve) => (sendProfile = resolve));
+    const { unblockButton } = await openProfile();
+    global.fetch = async (input, init) => {
+      const { pathname } = new URL(String(input));
+      if (pathname === '/open-api/users/author-id/posts') return createResponse({ content, nextCursor: null });
+      if (pathname !== '/open-api/users/author-id') return respond(input, init);
+      await profileReleased;
+      return createResponse(unblockedProfile);
+    };
+
+    fireEvent.click(unblockButton);
+    await screen.findByRole('button', { name: '팔로우' });
+
+    expect(screen.queryByText('아직 블로그 글이 없어요')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
+
+    await act(async () => sendProfile());
+
+    expect(await screen.findByRole('link', { name: '블로그 글 다시 보이는 글' })).toBeInTheDocument();
+  });
+
+  it('차단한 적이 없으면, 글이 없는 사람을 팔로우해 프로필을 다시 읽는 동안에도 빈 안내가 그대로다', async () => {
+    isBanned = false;
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(getMeQueryKey(), { data: me });
+    renderView(queryClient);
+    const followButton = await screen.findByRole('button', { name: '팔로우' });
+    await waitFor(() => expect(followButton).toBeEnabled());
+    heldRequest = PROFILE_REQUEST;
+
+    fireEvent.click(followButton);
+    await waitFor(() => expect(requests.filter((request) => request === PROFILE_REQUEST)).toHaveLength(2));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+
+    expect(screen.getByText('아직 블로그 글이 없어요')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: '글을 불러오는 중' })).not.toBeInTheDocument();
   });
 
   it('풀지 못하면 그렇다고 알리고 화면은 그대로다', async () => {

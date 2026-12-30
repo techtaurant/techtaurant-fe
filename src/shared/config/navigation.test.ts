@@ -1,4 +1,4 @@
-import { getDraftEditPath, getPostEditPath, getSearchPath } from '@/shared/config/navigation';
+import { getDraftEditPath, getPostEditPath, getProfileTabPath, getSearchPath } from '@/shared/config/navigation';
 
 describe('글쓰기 화면 주소', () => {
   it('글을 고칠 때는 글 id가 담긴 글쓰기 주소로 간다', () => {
@@ -7,6 +7,12 @@ describe('글쓰기 화면 주소', () => {
 
   it('임시 저장한 글을 이어 쓸 때는 임시 저장 id가 담긴 글쓰기 주소로 간다', () => {
     expect(getDraftEditPath('d1')).toBe('/write?draftId=d1');
+  });
+});
+
+describe('프로필 탭의 주소', () => {
+  it('고른 탭만 담아 연다', () => {
+    expect(getProfileTabPath('u1', 'messages')).toBe('/users/u1?tab=messages');
   });
 });
 
