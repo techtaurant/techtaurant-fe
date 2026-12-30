@@ -4,21 +4,22 @@ import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
 import type { useGetNotificationList } from '@/entities/notification';
 import { ROOMS_PATH } from '@/shared/config/navigation';
+import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/shared/ui/empty';
 import { Observer } from '@/shared/ui/intersection-observer';
-import { ItemGroup } from '@/shared/ui/item';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
+import type { ActivityTab } from '@/views/activity/config/activity-tabs';
 import { ActivityListSkeleton } from '@/views/activity/ui/activity-list-skeleton';
 import { ActivityRow } from '@/views/activity/ui/activity-row';
 
-const LIST_LABEL = '전체 알림';
 const LOAD_ERROR_TITLE = '알림을 불러오지 못했어요.';
 const EMPTY_TITLE = '아직 알림이 없어요';
 const EMPTY_DESCRIPTION = '방에서 대화를 나누면 나에 대한 소식이 여기에 모여요.';
 const ROOM_LIST_LINK_LABEL = '방 둘러보기';
 
 type Props = {
+  tab: ActivityTab;
   list: ReturnType<typeof useGetNotificationList>;
   onRead: (id: string) => void;
 };
@@ -27,23 +28,32 @@ export function ActivityListError(props: { onRetry: () => void; retryDisabled?: 
   return <LoadErrorState title={LOAD_ERROR_TITLE} {...props} />;
 }
 
-export function ActivityList({ list, onRead }: Props) {
+export function ActivityList({ tab, list, onRead }: Props) {
   const group = useRef<HTMLDivElement>(null);
-  const { data: notifications = [], hasNextPage } = list;
+  const { data: notifications = [], hasNextPage, isPlaceholderData } = list;
   if (list.isPending) return <ActivityListSkeleton />;
   if (list.isLoadingError) {
     return <ActivityListError onRetry={() => list.refetch()} />;
   }
-  if (!hasNextPage && !notifications.some(({ actor }) => actor)) return <EmptyActivity />;
+  if (!notifications.some(({ actor }) => actor)) {
+    if (isPlaceholderData) return <ActivityListSkeleton />;
+    if (!hasNextPage) return <EmptyActivity tab={tab} />;
+  }
 
   return (
     <>
-      <ItemGroup ref={group} aria-label={LIST_LABEL}>
+      <div
+        ref={group}
+        role="list"
+        aria-label={`${tab.label} 알림`}
+        aria-busy={isPlaceholderData}
+        className={cn('flex w-full flex-col gap-4 transition-opacity', isPlaceholderData && 'opacity-60')}
+      >
         {notifications.map((notification) => (
           <ActivityRow key={notification.id} notification={notification} onRead={onRead} />
         ))}
-      </ItemGroup>
-      <ActivityListEnd list={list} group={group} />
+      </div>
+      {!isPlaceholderData && <ActivityListEnd key={tab.value} list={list} group={group} />}
     </>
   );
 }
@@ -106,14 +116,16 @@ function ActivityListEnd({ list, group }: { list: Props['list']; group: RefObjec
   );
 }
 
-function EmptyActivity() {
+function EmptyActivity({ tab }: { tab: ActivityTab }) {
+  const title = tab.value === 'all' ? EMPTY_TITLE : `${tab.label} 알림이 아직 없어요`;
+
   return (
     <Empty>
       <EmptyHeader>
         <EmptyMedia>
           <BellOff aria-hidden className="text-muted-foreground size-10" />
         </EmptyMedia>
-        <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
+        <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{EMPTY_DESCRIPTION}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
