@@ -5,7 +5,13 @@ import { postListQueryFilters, refreshCachedPostLists } from '@/shared/api/refre
 type CachedPost = { id: string };
 type CachedPostGroup = { totalCount: number; content: CachedPost[] };
 type CachedSearchSummary = { data?: { posts: CachedPostGroup } };
-type CachedPostList = InfiniteData<{ data?: { content: CachedPost[] } }> | CachedSearchSummary | CachedPost[];
+type CachedSeriesDetail = { posts: CachedPost[]; postRanks: { postId: string }[] };
+type CachedSeries = { data?: CachedSeriesDetail };
+type CachedPostList =
+  | InfiniteData<{ data?: { content: CachedPost[] } }>
+  | CachedSearchSummary
+  | CachedSeries
+  | CachedPost[];
 
 // 다시 읽기만 시키면 목록으로 돌아갔을 때 지운 글이 잠깐 보인다. 저장된 목록에서 먼저 뺀 뒤 다시 읽는다.
 export const removeCachedPost = async (queryClient: QueryClient, postId: string) => {
@@ -14,6 +20,11 @@ export const removeCachedPost = async (queryClient: QueryClient, postId: string)
   const removeFromGroup = ({ totalCount, content }: CachedPostGroup) => {
     const remainingPosts = removePost(content);
     return { totalCount: totalCount - (content.length - remainingPosts.length), content: remainingPosts };
+  };
+  // 시리즈의 postRanks는 posts와 같은 순서라 같은 글을 함께 뺀다.
+  const removeEpisode = (series: CachedSeriesDetail) => {
+    const postRanks = series.postRanks.filter((postRank) => postRank.postId !== postId);
+    return { ...series, posts: removePost(series.posts), postRanks };
   };
 
   // 처음 읽는 중인 목록은 무효화해도 이미 나간 요청을 기다려 지운 글을 받는다. 먼저 취소해 새로 읽게 한다.
@@ -28,8 +39,11 @@ export const removeCachedPost = async (queryClient: QueryClient, postId: string)
           if (!cached) return cached;
           if (Array.isArray(cached)) return removePost(cached);
           if (!('pages' in cached)) {
-            if (!cached.data?.posts) return cached;
-            return { ...cached, data: { ...cached.data, posts: removeFromGroup(cached.data.posts) } };
+            const { data } = cached;
+            if (!data?.posts) return cached;
+            // 시리즈 상세와 전체 탭의 묶음은 모두 data.posts를 담고, 시리즈 상세에만 postRanks가 있다.
+            if ('postRanks' in data) return { ...cached, data: removeEpisode(data) };
+            return { ...cached, data: { ...data, posts: removeFromGroup(data.posts) } };
           }
 
           const pages = cached.pages.map((page) => {

@@ -7,7 +7,7 @@ import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 const SEARCH_SUMMARY_URL_PATTERN = /\/open-api\/search$/;
 
 // 여러 글을 담은 응답의 주소다. /posts로 끝나는 공개 API는 새로 생겨도 저절로 들어오고, 주소가 다른 것은 여기에 더한다.
-const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, SEARCH_SUMMARY_URL_PATTERN];
+const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, /\/open-api\/series\/[^/]+$/, SEARCH_SUMMARY_URL_PATTERN];
 
 // 사람을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 사진, 팔로워 수가 보인다.
 const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/, SEARCH_SUMMARY_URL_PATTERN];
