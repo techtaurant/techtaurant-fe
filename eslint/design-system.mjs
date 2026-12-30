@@ -52,6 +52,7 @@ export const designSystemConfigs = [
     // 페이지 가장자리와 만나는 요소를 그리는 파일이다. 이름이 -view.tsx가 아니면 여기에 직접 더한다.
     files: [
       'src/views/**/*-view.tsx',
+      'src/features/organization-edit/ui/organization-form.tsx',
       'src/app/**/loading.tsx',
       'src/views/post-detail/ui/post-detail-cover.tsx',
       'src/views/room-detail/ui/room-header.tsx',

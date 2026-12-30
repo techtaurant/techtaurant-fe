@@ -3,6 +3,7 @@ export {
   getOrganizationQueryKey,
   useGetOrganization,
 } from '@/entities/organization/api/use-get-organization';
+export { useGetOrganizationNameAvailability } from '@/entities/organization/api/use-get-organization-name-availability';
 export {
   prefetchUserOrganizations,
   useGetUserOrganizations,
