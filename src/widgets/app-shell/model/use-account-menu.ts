@@ -22,13 +22,12 @@ const logout = async () => {
 };
 
 // 데스크톱 메뉴와 모바일 시트가 함께 쓴다. 메뉴가 닫혀도 창은 남아야 하므로, 창은 메뉴의 바깥에 그린다.
-export const useAccountMenu = () => {
-  const [isProfileEditDialogOpen, setIsProfileEditDialogOpen] = useState(false);
+export const useAccountMenu = (onProfileEditOpen: () => void) => {
   const [isLanguageDialogOpen, setIsLanguageDialogOpen] = useState(false);
   const [isBannedUsersDialogOpen, setIsBannedUsersDialogOpen] = useState(false);
 
   const accountItems: AccountMenuItem[] = [
-    { label: '프로필 편집', icon: UserPen, onSelect: () => setIsProfileEditDialogOpen(true) },
+    { label: '프로필 편집', icon: UserPen, onSelect: onProfileEditOpen },
     { label: '언어', icon: Languages, onSelect: () => setIsLanguageDialogOpen(true) },
     { label: '차단한 계정', icon: Ban, onSelect: () => setIsBannedUsersDialogOpen(true) },
     { label: '로그아웃', icon: LogOut, onSelect: logout },
@@ -36,7 +35,6 @@ export const useAccountMenu = () => {
 
   return {
     accountItems,
-    profileEditDialogProps: { open: isProfileEditDialogOpen, onOpenChange: setIsProfileEditDialogOpen },
     languageDialogProps: { open: isLanguageDialogOpen, onOpenChange: setIsLanguageDialogOpen },
     bannedUsersDialogProps: { open: isBannedUsersDialogOpen, onOpenChange: setIsBannedUsersDialogOpen },
   };

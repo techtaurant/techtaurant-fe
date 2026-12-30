@@ -33,10 +33,17 @@ const createQueryClient = () => {
 
 const openProfileMenu = async (queryClient = createQueryClient()) => {
   const user = userEvent.setup();
+  const onProfileEditOpen = jest.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <ProfileMenu user={me} trigger={<button type="button">메뉴 열기</button>} side="bottom" align="end" />
+        <ProfileMenu
+          user={me}
+          trigger={<button type="button">메뉴 열기</button>}
+          side="bottom"
+          align="end"
+          onProfileEditOpen={onProfileEditOpen}
+        />
         <Toaster />
       </ThemeProvider>
     </QueryClientProvider>,
@@ -45,7 +52,7 @@ const openProfileMenu = async (queryClient = createQueryClient()) => {
 
   await user.click(trigger);
 
-  return { menu: await screen.findByRole('menu'), trigger, user };
+  return { menu: await screen.findByRole('menu'), onProfileEditOpen, trigger, user };
 };
 
 const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
@@ -149,23 +156,13 @@ describe('프로필 메뉴', () => {
     expect(accountItems.map((item) => item.textContent)).toEqual(['프로필 편집', '언어', '차단한 계정', '로그아웃']);
   });
 
-  it('"프로필 편집"을 누르면 소개 칸이 있는 창이 열려 이름을 바로 쓸 수 있고, 닫으면 메뉴를 연 버튼에 포커스가 있다', async () => {
-    const { menu, trigger, user } = await openProfileMenu();
+  it('"프로필 편집"을 누르면 메뉴가 닫히고 편집 창을 열라고 알린다', async () => {
+    const { menu, onProfileEditOpen, user } = await openProfileMenu();
 
     await user.click(within(menu).getByRole('menuitem', { name: '프로필 편집' }));
 
-    const editor = await screen.findByRole('dialog', { name: '프로필 편집' });
-    expect(within(editor).getByRole('textbox', { name: '소개' })).toBeInTheDocument();
+    expect(onProfileEditOpen).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(menu).not.toBeInTheDocument());
-    const nameInput = within(editor).getByRole('textbox', { name: '이름' });
-    await waitFor(() => expect(nameInput).toHaveFocus());
-    await user.keyboard('2');
-    expect(nameInput).toHaveValue('압록희2');
-
-    await user.keyboard('{Escape}');
-
-    await waitFor(() => expect(editor).not.toBeInTheDocument());
-    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('"차단한 계정"을 누르면 차단한 사람의 이름이 있는 창이 열린다', async () => {

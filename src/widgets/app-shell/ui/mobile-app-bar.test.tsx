@@ -20,12 +20,12 @@ const setLogin = (login: { data?: typeof ME; isFetched: boolean; isPending: bool
 
 const renderAppBar = (pathname: string) => {
   jest.mocked(usePathname).mockReturnValue(pathname);
-  const { rerender } = render(<MobileAppBar />, { wrapper: ReactQueryProvider });
+  const { rerender } = render(<MobileAppBar onProfileEditOpen={jest.fn()} />, { wrapper: ReactQueryProvider });
 
   return {
     moveTo: (nextPathname: string) => {
       jest.mocked(usePathname).mockReturnValue(nextPathname);
-      rerender(<MobileAppBar />);
+      rerender(<MobileAppBar onProfileEditOpen={jest.fn()} />);
     },
   };
 };
@@ -76,16 +76,16 @@ describe('모바일 앱바', () => {
     expect(screen.getByRole('button', { name: '내 프로필 메뉴' })).toBeInTheDocument();
   });
 
-  it.each(['프로필 편집', '언어'])('시트에서 연 "%s" 창은 화면을 옮겨도 열려 있다', async (itemName) => {
+  it('시트에서 연 "언어" 창은 화면을 옮겨도 열려 있다', async () => {
     setLogin({ data: ME, isFetched: true, isPending: false });
     const { moveTo } = renderAppBar('/posts');
     fireEvent.click(screen.getByRole('button', { name: '내 프로필 메뉴' }));
     const drawer = await screen.findByRole('dialog', { name: '내 프로필 메뉴' });
-    fireEvent.click(within(drawer).getByRole('button', { name: itemName }));
+    fireEvent.click(within(drawer).getByRole('button', { name: '언어' }));
     await waitFor(() => expect(drawer).not.toBeInTheDocument());
 
     moveTo('/search');
 
-    expect(screen.getByRole('dialog', { name: itemName })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '언어' })).toBeInTheDocument();
   });
 });

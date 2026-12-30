@@ -27,8 +27,14 @@ const renderBothMenus = () => {
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <ProfileMenu user={me} trigger={<button type="button">데스크톱 메뉴</button>} side="top" align="start" />
-        <ProfileMenuDrawer user={me} />
+        <ProfileMenu
+          user={me}
+          trigger={<button type="button">데스크톱 메뉴</button>}
+          side="top"
+          align="start"
+          onProfileEditOpen={jest.fn()}
+        />
+        <ProfileMenuDrawer user={me} onProfileEditOpen={jest.fn()} />
         <Toaster />
       </ThemeProvider>
     </QueryClientProvider>,
@@ -115,7 +121,7 @@ describe('프로필 메뉴 시트', () => {
     expect(drawer).toBeInTheDocument();
   });
 
-  it.each(['프로필 편집', '언어', '차단한 계정'])(
+  it.each(['언어', '차단한 계정'])(
     '"%s"을(를) 누르면 시트가 닫히고 그 창이 열리며, 창을 Esc로 닫으면 메뉴 버튼에 포커스가 있다',
     async (itemName) => {
       const { drawer, menuButton, user } = await openDrawer();
