@@ -11,7 +11,7 @@ import { ApiError } from '@/shared/api/api-error';
 import { openEventStream } from '@/shared/api/event-stream';
 import { getGetMeApiQueryOptions, getGetMyUnreadNotificationCountApiQueryOptions } from '@/shared/api/generated';
 
-const EVENT_NAMES = ['connected', 'heartbeat', 'notification-unread-count-changed'];
+const EVENT_NAMES = ['connected', 'heartbeat', 'notification-unread-count-changed', 'room-unread-count-changed'];
 const MIN_RETRY_DELAY = 1000;
 const MAX_RETRY_DELAY = 60 * 1000;
 
