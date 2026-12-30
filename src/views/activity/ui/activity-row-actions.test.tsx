@@ -292,6 +292,8 @@ describe('활동 맞팔로우', () => {
     ['맞팔로우', '빈 곳'],
     ['맞팔로우', '다른 버튼'],
     ['맞팔로우', '누른 행'],
+    ['맞팔로우', 'Tab 복귀'],
+    ['맞팔로우', 'Shift+Tab 복귀'],
   ])('%s 응답 뒤 스크롤 없이 포커스를 유지한다 (%s)', async (action, move) => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<unknown>();
@@ -313,11 +315,17 @@ describe('활동 맞팔로우', () => {
     await user.keyboard('{Enter}');
     if (retry) await row.findByRole('status');
     else await waitFor(() => expect(followPosts()).toHaveLength(1));
+    const returned = move === 'Tab 복귀' || move === 'Shift+Tab 복귀';
+    if (returned) {
+      if (move === 'Shift+Tab 복귀') await user.keyboard('{Tab}{Tab}');
+      await user.tab({ shift: move === 'Shift+Tab 복귀' });
+      expect(row.getByRole('button', followButton)).toHaveFocus();
+    }
     if (move === '빈 곳') await user.click(document.body);
     if (move === '다른 버튼') await user.click(other);
     const movedTo = move === '빈 곳' ? document.body : move === '다른 버튼' ? other : null;
     if (movedTo) expect(movedTo).toHaveFocus();
-    const checkScroll = watchResponseFocus();
+    const checkScroll = watchResponseFocus(returned);
     pending.resolve(retry ? followingJun : { data: { userId: jun.id } });
 
     const result = await row.findByText('맞팔로우함');
@@ -524,11 +532,13 @@ async function startFollow(button: HTMLElement) {
   };
 }
 
-function watchResponseFocus() {
+function watchResponseFocus(fromButton = false) {
   const focus = jest.spyOn(HTMLElement.prototype, 'focus');
   const scroll = jest.spyOn(Element.prototype, 'scrollIntoView');
   return (shouldFocus: boolean) => {
     expect(scroll).not.toHaveBeenCalled();
-    expect(focus.mock.calls.map(([options]) => options?.preventScroll)).toEqual(shouldFocus ? [true] : []);
+    const flags = focus.mock.calls.map(([options]) => options?.preventScroll);
+    if (fromButton) expect([[true], [true, true]]).toContainEqual(flags);
+    else expect(flags).toEqual(shouldFocus ? [true] : []);
   };
 }
