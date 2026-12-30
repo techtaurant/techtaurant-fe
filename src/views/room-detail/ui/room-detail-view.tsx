@@ -5,6 +5,7 @@ import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { RoomDetailFallback } from '@/views/room-detail/ui/room-detail-fallback';
 import { RoomDetailSkeleton } from '@/views/room-detail/ui/room-detail-skeleton';
 import { RoomHeader } from '@/views/room-detail/ui/room-header';
+import { RoomConversation } from '@/widgets/room-conversation';
 
 const LOAD_ERROR_TITLE = '방을 불러오지 못했어요.';
 
@@ -20,6 +21,7 @@ export function RoomDetailView({ roomId }: Props) {
     return (
       <div className="h-room-screen flex flex-col">
         <RoomHeader room={room} />
+        <RoomConversation key={roomId} room={room} />
       </div>
     );
   }

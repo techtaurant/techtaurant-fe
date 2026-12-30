@@ -56,13 +56,14 @@ function MessageScrollerContent({
 function MessageScrollerItem({
   className,
   scrollAnchor = false,
+  virtualized = true,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Item>) {
+}: React.ComponentProps<typeof MessageScrollerPrimitive.Item> & { virtualized?: boolean }) {
   return (
     <MessageScrollerPrimitive.Item
       data-slot="message-scroller-item"
       scrollAnchor={scrollAnchor}
-      className={cn('virtualized-message min-w-0 shrink-0', className)}
+      className={cn('min-w-0 shrink-0', virtualized && 'virtualized-message', className)}
       {...props}
     />
   );
