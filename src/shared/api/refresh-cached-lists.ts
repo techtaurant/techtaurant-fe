@@ -54,11 +54,12 @@ export const refreshCachedBlockFilteredLists = (queryClient: QueryClient) => {
 };
 
 // 조직의 이름과 로고는 다른 멤버의 프로필에도 나온다.
-export const refreshCachedOrganizationLists = (queryClient: QueryClient) => {
-  const filters = createUrlQueryFilters([
-    ...SEARCH_ORGANIZATION_LIST_URL_PATTERNS,
-    /\/open-api\/users\/[^/]+\/organizations$/,
-    /\/open-api\/search\/posts$/,
-  ]);
-  return queryClient.invalidateQueries({ ...filters, refetchType: 'all' });
-};
+export const organizationListQueryFilters = createUrlQueryFilters([
+  ...SEARCH_ORGANIZATION_LIST_URL_PATTERNS,
+  /\/open-api\/users\/[^/]+\/organizations$/,
+  /\/open-api\/search\/posts$/,
+]);
+
+// 글 본문 줄 조회는 상세 주소 뒤에 'lines'를 붙이므로 제외한다.
+export const isPostDetailQuery = ({ queryKey }: Query) =>
+  queryKey.length === 1 && typeof queryKey[0] === 'string' && /\/open-api\/posts\/[^/]+$/.test(queryKey[0]);

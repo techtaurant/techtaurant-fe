@@ -1,17 +1,34 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type Query, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { uploadAttachment } from '@/entities/attachment';
+import { getMessagesQueryKey } from '@/entities/message';
 import { getOrganizationQueryKey } from '@/entities/organization';
 import type { OrganizationFormValues } from '@/features/organization-edit/ui/organization-form';
 import type { OrganizationLogoChange } from '@/features/organization-edit/ui/organization-logo-field';
 import { updateOrganizationApi, type UpdateOrganizationRequest } from '@/shared/api/generated';
-import { refreshCachedOrganizationLists } from '@/shared/api/refresh-cached-lists';
+import {
+  isPostDetailQuery,
+  organizationListQueryFilters,
+  postListQueryFilters,
+} from '@/shared/api/refresh-cached-lists';
 
 export class LogoUploadError extends Error {}
 
 type Update = { values: OrganizationFormValues; logo: OrganizationLogoChange };
+
+const postAndMessageFilters = {
+  predicate: (query: Query) => {
+    // 검색 전체와 글 검색은 조직 목록과 함께 이미 다시 읽는다.
+    if (organizationListQueryFilters.predicate(query)) return false;
+    return (
+      query.queryKey[0] === getMessagesQueryKey()[0] ||
+      postListQueryFilters.predicate(query) ||
+      isPostDetailQuery(query)
+    );
+  },
+};
 
 export const useUpdateOrganization = (id: string, initial: OrganizationFormValues) => {
   const client = useQueryClient();
@@ -32,8 +49,14 @@ export const useUpdateOrganization = (id: string, initial: OrganizationFormValue
       }
       await updateOrganizationApi(id, changes);
     },
-    onSuccess: async () => {
-      void refreshCachedOrganizationLists(client);
+    onSuccess: async (_, { values, logo }) => {
+      // 저장 전에 시작한 조회가 뒤늦게 옛 값으로 캐시를 채우지 않게 한다.
+      await client.cancelQueries(organizationListQueryFilters);
+      void client.invalidateQueries({ ...organizationListQueryFilters, refetchType: 'all' });
+      if (values.name !== initial.name || logo.type !== 'keep') {
+        await client.cancelQueries(postAndMessageFilters);
+        void client.invalidateQueries(postAndMessageFilters);
+      }
       await client.invalidateQueries({ queryKey: getOrganizationQueryKey(id), refetchType: 'all' });
     },
   });

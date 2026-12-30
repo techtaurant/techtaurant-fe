@@ -24,6 +24,7 @@ type Props = {
 };
 
 export function OrganizationLogoField({ organization, change, onChange, disabled }: Props) {
+  const changeButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const [error, setError] = useState('');
@@ -43,6 +44,7 @@ export function OrganizationLogoField({ organization, change, onChange, disabled
   const remove = () => {
     setError('');
     onChange(organization.logoUrl ? { type: 'remove' } : { type: 'keep' });
+    changeButton.current?.focus();
   };
 
   return (
@@ -62,6 +64,7 @@ export function OrganizationLogoField({ organization, change, onChange, disabled
         )}
         <div className="flex flex-wrap gap-2">
           <Button
+            ref={changeButton}
             type="button"
             variant="outline"
             disabled={disabled}
