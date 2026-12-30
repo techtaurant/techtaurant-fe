@@ -5,6 +5,7 @@ import { Ban } from 'lucide-react';
 
 import { getCommentsQueryKey } from '@/entities/comment';
 import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getUserProfileQueryKey, useDeleteMyBannedUser, useGetMyBannedUsers } from '@/entities/user';
 import { BannedUserItem } from '@/features/setting/ui/banned-user-item';
 import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
@@ -35,6 +36,7 @@ export function BannedUsersContent() {
       return;
     }
 
+    refreshCachedNotifications(queryClient);
     await Promise.all([
       refreshCachedMessages(queryClient),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),

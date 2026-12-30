@@ -1,10 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import type { SyntheticEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { CommentItem } from '@/entities/comment';
 import { useUpdateComment } from '@/entities/comment';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { cn } from '@/shared/lib/cn';
 import { toast } from '@/shared/ui/toast';
 
@@ -26,7 +28,8 @@ export function PostDetailCommentEditor({ comment, onCancelEdit, onEditSuccess }
   const [commentContent, setCommentContent] = useState(comment.content);
   const [isEditingActionsBelow, setIsEditingActionsBelow] = useState(false);
 
-  const updateCommentMutation = useUpdateComment();
+  const queryClient = useQueryClient();
+  const updateCommentMutation = useUpdateComment(() => refreshCachedNotifications(queryClient));
   const isCommentUpdating = updateCommentMutation.isPending;
   const trimmedCommentContent = commentContent.trim();
 
