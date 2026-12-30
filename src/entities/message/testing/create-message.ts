@@ -29,6 +29,7 @@ const MESSAGE: MessageExample = {
   likeStatus: 'NONE',
   replyCount: 0,
   repostCount: 0,
+  isReposted: false,
   parentMessageId: null,
   rootMessageId: null,
   parentAuthor: null,
