@@ -60,11 +60,14 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
   });
   const isOwnUser = currentUserId === userId;
   const isFollowing = Boolean(followingsQuery.data?.some((user) => user.userId === userId));
-  const isUpdating = useIsMutating({ mutationKey }) > 0 || followingsQuery.isLoading;
+  const isFollowMutationPending = useIsMutating({ mutationKey }) > 0;
+  const isUpdating = isFollowMutationPending || followingsQuery.isFetching;
 
   const toggleFollow = () => {
     if (isOwnUser || isUpdating || !ensureLoggedIn()) return false;
-    // 같은 사람의 다른 버튼이 다시 그려지기 전에 누른 경우도 막는다.
+    // 목록 재조회나 다른 행의 요청이 시작된 직후, 버튼이 다시 그려지기 전의 입력도 막는다.
+    if (currentUserId && queryClient.isFetching({ queryKey: getUserFollowingsQueryKey(currentUserId) }) > 0)
+      return false;
     if (queryClient.isMutating({ mutationKey }) > 0) return false;
 
     const mutation = isFollowing ? unfollowMutation : followMutation;
@@ -78,6 +81,7 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
     isFollowingLoadError: followingsQuery.isLoadingError,
     refetchFollowings: followingsQuery.refetch,
     isFollowing,
+    isFollowMutationPending,
     isUpdating,
     isOwnUser,
     toggleFollow,
