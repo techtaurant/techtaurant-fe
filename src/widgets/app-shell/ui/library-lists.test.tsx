@@ -10,9 +10,15 @@ import { createRoomViewerState } from '@/entities/room/testing/create-room-viewe
 import { getMeQueryKey } from '@/entities/user';
 import { useUpdateOrganization } from '@/features/organization-edit';
 import { OrganizationFollowButton } from '@/features/organization-follow';
+import { RealtimeConnection } from '@/features/realtime';
 import { RoomMembershipActions } from '@/features/room-membership';
 import { useUserBlock } from '@/features/user-block';
-import { type PostOrganizationResponse, useGetMyOrganizationFollowsApi } from '@/shared/api/generated';
+import { FakeEventSource } from '@/shared/api/fake-event-source';
+import {
+  type PostOrganizationResponse,
+  type RoomUnreadCountPayload,
+  useGetMyOrganizationFollowsApi,
+} from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast } from '@/shared/ui/toast';
@@ -224,6 +230,122 @@ describe('참여한 방', () => {
       expect(sidebar.queryAllByTestId('unread-dot-rooms')).toHaveLength(after.unreadCount ? 1 : 0);
     },
   );
+});
+
+describe('다른 화면을 보는 동안 참여한 방의 안 읽은 수', () => {
+  const originalEventSource = globalThis.EventSource;
+  const otherRoom = createJoinedRoom({ id: 'go', name: 'Go', unreadCount: 3 });
+
+  afterEach(() => {
+    globalThis.EventSource = originalEventSource;
+  });
+
+  const openRealtimeSidebar = async (rooms = [readRoom]) => {
+    FakeEventSource.install();
+    readRooms.mockResolvedValue(respond(rooms));
+    const sidebar = openSidebar(<RealtimeConnection />);
+    await sidebar.findByText(room.name);
+    expect(FakeEventSource.active).toHaveLength(1);
+    readRooms.mockClear();
+    return sidebar;
+  };
+
+  const receiveRoomCount = (payload: RoomUnreadCountPayload) =>
+    act(async () => FakeEventSource.active[0].receive('room-unread-count-changed', payload));
+
+  it('다 읽은 방에 5를 받으면 요청 없이 그 방에 5가 보이고 방 메뉴에 점이 생긴다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar();
+    expect(sidebar.getByRole('link', { name: 'postgresql' })).toHaveTextContent(/^postgresql$/);
+    expect(sidebar.queryByTestId('unread-dot-rooms')).not.toBeInTheDocument();
+    global.fetch = jest.fn(global.fetch);
+
+    // 실행
+    await receiveRoomCount({ roomId: room.id, unreadCount: 5 });
+
+    // 확인
+    const row = await sidebar.findByRole('link', { name: 'postgresql 5개 안 읽음' });
+    expect(within(row).getByText('5')).toBeInTheDocument();
+    expect(sidebar.getByTestId('unread-dot-rooms')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('100을 받으면 그 방에 99+가 보인다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar();
+
+    // 실행
+    await receiveRoomCount({ roomId: room.id, unreadCount: 100 });
+
+    // 확인
+    const row = await sidebar.findByRole('link', { name: 'postgresql 100개 이상 안 읽음' });
+    expect(within(row).getByText('99+')).toBeInTheDocument();
+    expect(readRooms).not.toHaveBeenCalled();
+  });
+
+  it('두 방을 하나씩 읽으면 해당 방의 숫자만 사라지고 마지막 방을 읽을 때 점도 사라진다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar([room, otherRoom]);
+    expect(sidebar.getByRole('link', { name: 'postgresql 12개 안 읽음' })).toBeInTheDocument();
+    expect(sidebar.getByTestId('unread-dot-rooms')).toBeInTheDocument();
+
+    // 실행과 확인
+    await receiveRoomCount({ roomId: room.id, unreadCount: 0 });
+    expect(await sidebar.findByRole('link', { name: 'postgresql' })).toHaveTextContent(/^postgresql$/);
+    expect(sidebar.getByRole('link', { name: 'Go 3개 안 읽음' })).toHaveTextContent('3');
+    expect(sidebar.getByTestId('unread-dot-rooms')).toBeInTheDocument();
+
+    await receiveRoomCount({ roomId: otherRoom.id, unreadCount: 0 });
+    expect(await sidebar.findByRole('link', { name: 'Go' })).toHaveTextContent(/^Go$/);
+    expect(sidebar.queryByTestId('unread-dot-rooms')).not.toBeInTheDocument();
+    expect(readRooms).not.toHaveBeenCalled();
+  });
+
+  it('목록에 없는 방의 수를 받으면 참여한 방을 다시 읽어 새 방과 숫자를 보인다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar();
+    expect(sidebar.queryByText(otherRoom.name)).not.toBeInTheDocument();
+    readRooms.mockResolvedValue(respond([readRoom, otherRoom]));
+
+    // 실행
+    await receiveRoomCount({ roomId: otherRoom.id, unreadCount: otherRoom.unreadCount });
+
+    // 확인
+    expect(await sidebar.findByRole('link', { name: 'Go 3개 안 읽음' })).toBeInTheDocument();
+    expect(readRooms).toHaveBeenCalledTimes(1);
+  });
+
+  it('조회 중에 수를 받으면 한 번 더 읽어 늦게 온 옛 응답 뒤에도 최신 수가 남는다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar();
+    const pending = Promise.withResolvers<Response>();
+    readRooms.mockReturnValueOnce(pending.promise).mockResolvedValue(respond([{ ...room, unreadCount: 7 }]));
+    void client.refetchQueries({ queryKey: getMyRoomsQueryKey() });
+    await waitFor(() => expect(readRooms).toHaveBeenCalledTimes(1));
+
+    // 실행
+    await receiveRoomCount({ roomId: room.id, unreadCount: 5 });
+    await act(async () => pending.resolve(respond([readRoom])));
+
+    // 확인
+    await waitFor(() => expect(client.isFetching({ queryKey: getMyRoomsQueryKey() })).toBe(0));
+    expect(readRooms).toHaveBeenCalledTimes(2);
+    expect(await sidebar.findByRole('link', { name: 'postgresql 7개 안 읽음' })).toBeInTheDocument();
+  });
+
+  it('연결되면 참여한 방을 다시 읽어 끊긴 동안 바뀐 숫자와 점을 보인다', async () => {
+    // 준비
+    const sidebar = await openRealtimeSidebar();
+    readRooms.mockResolvedValue(respond([room]));
+
+    // 실행
+    await act(async () => FakeEventSource.active[0].receive('connected', {}));
+
+    // 확인
+    expect(await sidebar.findByRole('link', { name: 'postgresql 12개 안 읽음' })).toBeInTheDocument();
+    expect(sidebar.getByTestId('unread-dot-rooms')).toBeInTheDocument();
+    expect(readRooms).toHaveBeenCalledTimes(1);
+  });
 });
 
 const { id, name, logoUrl } = createOrganization({ name: '운영 DB 길드', logoUrl: null });
