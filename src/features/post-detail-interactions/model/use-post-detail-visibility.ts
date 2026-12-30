@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey, useUpdatePost } from '@/entities/post-detail';
 import { UpdatePostRequestStatus } from '@/shared/api/generated';
 import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
@@ -29,6 +30,7 @@ export const usePostDetailVisibility = ({ isPrivate, onError, onSuccess, postId 
       return;
     }
 
+    refreshCachedNotifications(queryClient);
     void refreshCachedMessages(queryClient);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getPostDetailQueryKey(postId) }),

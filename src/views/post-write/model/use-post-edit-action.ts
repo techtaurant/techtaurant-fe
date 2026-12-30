@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey, useUpdatePost } from '@/entities/post-detail';
 import { getDraftDetailQueryKey } from '@/entities/post-write';
 import { CreatePostRequestStatus } from '@/shared/api/generated';
@@ -24,7 +25,7 @@ export const usePostEditAction = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const updatePostMutation = useUpdatePost();
+  const updatePostMutation = useUpdatePost({ mutation: { onSuccess: () => refreshCachedNotifications(queryClient) } });
 
   const isPostEditing = updatePostMutation.isPending;
 

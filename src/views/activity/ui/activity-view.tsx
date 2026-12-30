@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/button';
 import { Empty, EmptyDescription } from '@/shared/ui/empty';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
-import { getNotificationDestination } from '@/views/activity/lib/get-notification-destination';
+import { getActivityTargetPath } from '@/views/activity/lib/get-activity-target-path';
 import { NotificationListItem } from '@/views/activity/ui/notification-list-item';
 
 export function ActivityView() {
@@ -23,14 +23,13 @@ export function ActivityView() {
   const { isPending: isMarkingRead, mutate: markNotificationsRead } = useMarkNotificationsRead();
 
   const handleNotificationClick = (notification: NotificationListItemResponse) => {
-    const destination = getNotificationDestination(notification);
-    if (!destination) return;
+    if (!notification.actor) return;
 
     if (!notification.isRead) {
       markNotificationsRead({ data: { notificationIds: [notification.id] } });
     }
 
-    router.push(destination);
+    router.push(getActivityTargetPath(notification, notification.actor.id));
   };
 
   const handleMarkAllAsRead = () => {
