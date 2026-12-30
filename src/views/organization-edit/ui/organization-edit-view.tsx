@@ -6,7 +6,14 @@ import { useState } from 'react';
 
 import { useGetOrganization } from '@/entities/organization';
 import { useEnsureLoggedIn } from '@/entities/user';
-import { OrganizationForm, type OrganizationFormValues, useUpdateOrganization } from '@/features/organization-edit';
+import {
+  LogoUploadError,
+  OrganizationForm,
+  type OrganizationFormValues,
+  type OrganizationLogoChange,
+  OrganizationLogoField,
+  useUpdateOrganization,
+} from '@/features/organization-edit';
 import { ApiError } from '@/shared/api/api-error';
 import type { OrganizationResponse } from '@/shared/api/generated';
 import { getOrganizationPath } from '@/shared/config/navigation';
@@ -17,6 +24,7 @@ import { PageColumn } from '@/shared/ui/page-column';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/toast';
 
+const LOGO_ERROR = '로고를 올리지 못했어요. 잠시 후 다시 시도해 주세요.';
 const SAVE_ERROR = '조직 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const MISSING = 9001;
 const NAME_TAKEN = 9002;
@@ -31,6 +39,9 @@ export function OrganizationEditView({ organizationId }: { organizationId: strin
       <PageColumn>
         <div role="status" aria-label="조직을 불러오는 중" className="flex flex-col gap-6">
           <Skeleton className="h-11 w-full" />
+          <div className="size-20 overflow-hidden rounded-full">
+            <Skeleton className="size-full" />
+          </div>
           <Skeleton className="h-11 w-full" />
           <Skeleton className="h-28 w-full" />
         </div>
@@ -70,6 +81,7 @@ function Editor({ organization, onDenied }: { organization: OrganizationResponse
   // 다시 읽은 값으로 비교하면 다른 관리자가 고친 내용을 덮어쓴다.
   const [initial] = useState({ ...organization, description: organization.description ?? '' });
   const { mutate, error } = useUpdateOrganization(initial.id, initial);
+  const [logo, setLogo] = useState<OrganizationLogoChange>({ type: 'keep' });
   const [isSaving, setSaving] = useState(false);
   const code = error instanceof ApiError ? error.customStatusCode : undefined;
   const href = getOrganizationPath(initial.id);
@@ -78,18 +90,26 @@ function Editor({ organization, onDenied }: { organization: OrganizationResponse
   const submit = (values: OrganizationFormValues) => {
     if (isSaving || !ensureLoggedIn()) return;
     setSaving(true);
-    mutate(values, {
-      onSuccess: () => {
-        router.replace(href);
-        toast.success('조직 정보를 저장했어요');
+    mutate(
+      { values, logo },
+      {
+        onSuccess: () => {
+          router.replace(href);
+          toast.success('조직 정보를 저장했어요');
+        },
+        onError: (failure) => {
+          const status = failure instanceof ApiError ? failure.customStatusCode : undefined;
+          if (status === FORBIDDEN) return onDenied();
+          setSaving(false);
+          if (failure instanceof LogoUploadError) {
+            setLogo({ type: 'keep' });
+            toast.error(LOGO_ERROR);
+            return;
+          }
+          if (status !== NAME_TAKEN && status !== MISSING) toast.error(SAVE_ERROR);
+        },
       },
-      onError: (failure) => {
-        const status = failure instanceof ApiError ? failure.customStatusCode : undefined;
-        if (status === FORBIDDEN) return onDenied();
-        setSaving(false);
-        if (status !== NAME_TAKEN && status !== MISSING) toast.error(SAVE_ERROR);
-      },
-    });
+    );
   };
 
   return (
@@ -98,6 +118,10 @@ function Editor({ organization, onDenied }: { organization: OrganizationResponse
         title="조직 수정"
         cancelHref={href}
         initialValues={initial}
+        logoField={
+          <OrganizationLogoField organization={initial} change={logo} onChange={setLogo} disabled={isSaving} />
+        }
+        isLogoChanged={logo.type !== 'keep'}
         excludeOrganizationId={initial.id}
         isSaving={isSaving}
         isNameTaken={code === NAME_TAKEN}

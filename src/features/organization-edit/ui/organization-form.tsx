@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { useGetOrganizationNameAvailability } from '@/entities/organization';
 import { getOrganizationNameError } from '@/features/organization-edit/lib/get-organization-name-error';
@@ -20,6 +20,8 @@ const INVITE_ONLY = '초대받은 사람만 들어올 수 있어요';
 export type OrganizationFormValues = { name: string; description: string; isAcceptingJoinRequests: boolean };
 
 type Props = {
+  logoField?: ReactNode;
+  isLogoChanged?: boolean;
   initialValues?: OrganizationFormValues;
   excludeOrganizationId?: string;
   title: string;
@@ -35,6 +37,8 @@ export function OrganizationForm({
   isSaving,
   isNameTaken,
   onSubmit,
+  logoField,
+  isLogoChanged,
   initialValues,
   excludeOrganizationId,
 }: Props) {
@@ -58,6 +62,7 @@ export function OrganizationForm({
   const taken = rejected || available === false;
   const error = taken ? NAME_TAKEN : isSettled && lengthError;
   const unchanged =
+    !isLogoChanged &&
     initialValues &&
     name.trim() === initialValues.name &&
     description === initialValues.description &&
@@ -97,6 +102,7 @@ export function OrganizationForm({
         </div>
       </div>
       <FieldGroup>
+        {logoField}
         <Field data-invalid={!!error}>
           <FieldLabel htmlFor={id}>이름</FieldLabel>
           <Input
