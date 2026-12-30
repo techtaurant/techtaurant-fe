@@ -249,6 +249,32 @@ async function failNextPage() {
   return { reachEnd, button };
 }
 
+it('목록을 다시 읽는 동안 다시 시도 버튼은 초점을 유지한 채 비활성화되고, 끝나면 최신 커서로 한 번만 요청한다', async () => {
+  const { button } = await failNextPage();
+  const user = userEvent.setup();
+  const refresh = Promise.withResolvers<unknown>();
+  load.mockReturnValueOnce(refresh.promise).mockResolvedValueOnce(last);
+  button.focus();
+
+  void client.refetchQueries({ queryKey: getNotificationListQueryKey() });
+  await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+  expect(button).toBeVisible();
+  expect(button).toHaveFocus();
+  await user.keyboard('{Enter}');
+  fireEvent.click(button);
+  expect(button).toHaveFocus();
+  expect(cursors()).toEqual([null, 'older+20', null]);
+
+  refresh.resolve(page(rows.slice(0, 20), 'updated'));
+  await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+  expect(button).toBeEnabled();
+  expect(button).toHaveFocus();
+  expect(cursors()).toEqual([null, 'older+20', null]);
+  await user.keyboard('{Enter}');
+  await screen.findByText('새 글 25');
+  expect(cursors()).toEqual([null, 'older+20', null, 'updated']);
+});
+
 it.each(['성공', '커서 변경', '실패'])(
   '재조회 뒤에도 다시 시도를 눌러야 최신 커서로 다음 쪽을 한 번만 요청한다 (%s)',
   async (result) => {
