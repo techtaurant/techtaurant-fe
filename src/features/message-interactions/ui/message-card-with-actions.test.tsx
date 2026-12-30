@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 
 import { createMessage } from '@/entities/message/testing/create-message';
 import { MessageCardWithActions } from '@/features/message-interactions/ui/message-card-with-actions';
+import { ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { toast, Toaster } from '@/shared/ui/toast';
 
 const HANA = { id: 'hana', name: '하나', handle: 'hana.dev' };
@@ -17,10 +19,17 @@ const getActionNames = (row: HTMLElement) => {
   return [...actions].map((action) => action.getAttribute('aria-label'));
 };
 
+const renderCard = (card: ReactElement) => render(card, { wrapper: ReactQueryProvider });
+
 describe('MessageCardWithActions', () => {
+  beforeEach(() => {
+    // "더 보기"가 로그인한 사람을 묻는다. 여기서는 답을 기다리는 채로 둔다.
+    global.fetch = () => new Promise(() => {});
+  });
+
   it('맨 위 메시지와 답글의 "답글 달기"는 누구의 어떤 글에 답하는지 각각 넘긴다', () => {
     const onReply = jest.fn();
-    const { container } = render(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} onReply={onReply} />);
+    const { container } = renderCard(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} onReply={onReply} />);
 
     const [messageRow, replyRow] = getRows(container);
     fireEvent.click(within(messageRow).getByRole('button', { name: '답글 달기' }));
@@ -33,7 +42,7 @@ describe('MessageCardWithActions', () => {
   });
 
   it('답글을 받을 곳이 없는 화면의 "답글 달기"는 각각 그 메시지가 보이는 주소로 가는 링크다', () => {
-    const { container } = render(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} />);
+    const { container } = renderCard(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} />);
 
     const [messageRow, replyRow] = getRows(container);
     expect(within(messageRow).getByRole('link', { name: '답글 달기' })).toHaveAttribute('href', '/rooms/db?focus=root');
@@ -43,27 +52,37 @@ describe('MessageCardWithActions', () => {
   it('방이 없는 글의 답글도 "답글 달기"를 누르면 그 글로 간다', () => {
     const postMessage = createMessage({ ...MESSAGE, kind: 'POST', rooms: [], post: POST });
     const reply = createMessage({ ...REPLY, rooms: [] });
-    const { container } = render(<MessageCardWithActions message={postMessage} replies={[reply]} />);
+    const { container } = renderCard(<MessageCardWithActions message={postMessage} replies={[reply]} />);
 
     const [, replyRow] = getRows(container);
     expect(within(replyRow).getByRole('link', { name: '답글 달기' })).toHaveAttribute('href', '/posts/post-1');
   });
 
   it('맨 위 메시지에는 "답글 달기", "공유"가 차례로 있고 답글에는 "공유"가 없다', () => {
-    const { container } = render(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} onReply={jest.fn()} />);
+    const { container } = renderCard(
+      <MessageCardWithActions message={MESSAGE} replies={[REPLY]} onReply={jest.fn()} />,
+    );
 
     // 버튼이 늘면 이 목록에 제자리로 더한다. 정하지 않은 버튼이 끼어들거나 순서가 바뀌면 실패해야 한다.
     expect(getRows(container).map(getActionNames)).toEqual([['답글 달기', '공유'], ['답글 달기']]);
   });
 
-  it('차단한 사람의 답글에는 "답글 달기"가 없다', () => {
+  it('맨 위 메시지와 답글에 각각 "더 보기"가 있다', () => {
+    const { container } = renderCard(<MessageCardWithActions message={MESSAGE} replies={[REPLY]} />);
+
+    const moreButtons = getRows(container).map((row) => within(row).getAllByRole('button', { name: '더 보기' }));
+    expect(moreButtons.map(({ length }) => length)).toEqual([1, 1]);
+  });
+
+  it('차단한 사람의 답글에는 "답글 달기"와 "더 보기"가 없다', () => {
     const bannedReply = createMessage({ ...REPLY, content: '', isBanned: true });
-    const { container } = render(
+    const { container } = renderCard(
       <MessageCardWithActions message={MESSAGE} replies={[bannedReply]} onReply={jest.fn()} />,
     );
 
     const [messageRow, bannedRow] = getRows(container);
     expect(within(messageRow).getByRole('button', { name: '답글 달기' })).toBeInTheDocument();
+    expect(within(messageRow).getByRole('button', { name: '더 보기' })).toBeInTheDocument();
     expect(within(bannedRow).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -84,7 +103,7 @@ describe('MessageCardWithActions', () => {
 
     const shareMessage = (writeText: jest.Mock) => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-      render(
+      renderCard(
         <>
           <MessageCardWithActions message={MESSAGE} />
           <Toaster />
