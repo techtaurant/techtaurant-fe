@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 
+import { createJoinedRoom } from '@/entities/room/testing/create-joined-room';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -13,6 +14,7 @@ jest.mock('next/navigation', () => ({
 }));
 
 const ME_PATH = '/api/users/me';
+const ROOMS_PATH = '/api/users/me/rooms';
 const UNREAD_COUNT_PATH = '/api/notifications/unread-count';
 const ME = { id: 'my-id', name: '압록희', email: 'me@example.com', profileImageUrl: '' };
 
@@ -30,11 +32,13 @@ const createFailureResponse = (httpStatus: number, status: number) => {
   return response as unknown as Response;
 };
 
+let rooms: ReturnType<typeof createJoinedRoom>[];
 const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 
 const respondToLoggedInUser = (unreadCountResponse: Response) => async (input: Parameters<typeof fetch>[0]) => {
   const { pathname } = new URL(String(input));
   if (pathname === ME_PATH) return createSuccessResponse(ME);
+  if (pathname === ROOMS_PATH) return createSuccessResponse(rooms);
   if (pathname === UNREAD_COUNT_PATH) return unreadCountResponse;
 
   throw new Error(`예상하지 못한 요청: ${pathname}`);
@@ -78,6 +82,7 @@ describe('사이드바', () => {
 
   beforeEach(() => {
     stubViewportWidth(1440);
+    rooms = [createJoinedRoom(), createJoinedRoom({ id: 'other', name: 'Go' })];
     jest.mocked(usePathname).mockReturnValue('/search');
     fetchMock.mockReset().mockImplementation(respondToLoggedInUser(createSuccessResponse({ unreadCount: 0 })));
     global.fetch = fetchMock;
@@ -103,6 +108,23 @@ describe('사이드바', () => {
       ['글쓰기', '/write'],
     ]);
     expect(menu.getAllByRole('link', { current: 'page' }).map((link) => link.textContent)).toEqual(['검색']);
+  });
+
+  it('참여한 방의 안 읽은 수가 모두 0이면 방에 점이 없고 한 방에 1개가 생기면 양쪽 메뉴에 점과 설명이 붙는다', async () => {
+    const { sidebar, moveTo } = renderSidebar();
+    await sidebar.findByRole('button', { name: /내 프로필/ });
+    await waitForAllResponses();
+    expect(sidebar.getByRole('link', { name: '방' })).toBeInTheDocument();
+    expect(sidebar.queryByTestId('unread-dot-rooms')).not.toBeInTheDocument();
+
+    rooms = [rooms[0], { ...rooms[1], unreadCount: 1 }];
+    moveTo('/posts');
+
+    const tabs = within(screen.getByRole('navigation', { name: '하단 메뉴' }));
+    for (const menu of [sidebar, tabs]) {
+      const link = await menu.findByRole('link', { name: '방 읽지 않은 메시지 있음' });
+      expect(within(link).getByTestId('unread-dot-rooms')).toBeInTheDocument();
+    }
   });
 
   it('안 읽은 알림이 1개면 메뉴가 "활동 읽지 않은 알림 있음"으로 읽히고 점이 있다', async () => {
@@ -159,6 +181,8 @@ describe('사이드바', () => {
     expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '검색', '방']);
     expect(sidebar.getAllByRole('button').at(-1)).toBe(loginButton);
     expect(countUnreadCountRequests()).toBe(0);
+    expect(fetchMock.mock.calls.some(([url]) => new URL(String(url)).pathname === ROOMS_PATH)).toBe(false);
+    expect(sidebar.queryByText('참여한 방')).not.toBeInTheDocument();
   });
 
   it('프로필 메뉴를 연 채 화면을 옮기면 메뉴만 닫히고 메뉴를 여는 버튼은 그대로 있다', async () => {

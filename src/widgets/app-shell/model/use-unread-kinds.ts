@@ -1,25 +1,47 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { getMyUnreadNotificationCountQueryKey, useGetMyUnreadNotificationCount } from '@/entities/notification';
+import { getMyRoomsQueryKey, useGetMyRooms } from '@/entities/room';
 import { useGetMe } from '@/entities/user';
-import type { UnreadKind } from '@/widgets/app-shell/config/navigation';
+import { ApiError } from '@/shared/api/api-error';
 
-// 로그인하지 않았거나 답이 오기 전이거나 조회에 실패하면 모두 false다.
-export const useUnreadKinds = (): Record<UnreadKind, boolean> => {
+export const useUnreadKinds = () => {
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const { data: me } = useGetMe();
+  const { data: me, error } = useGetMe();
+  const userId = error instanceof ApiError && error.httpStatus === 401 ? undefined : me?.id;
+  const [ownerId, setOwnerId] = useState<string>();
+  const enabled = !!userId && ownerId === userId;
+  const rooms = useGetMyRooms({ enabled });
   const { data: unreadNotificationCount = 0 } = useGetMyUnreadNotificationCount({ enabled: !!me });
+
+  // 계정이 바뀌면 앞 계정의 요청과 응답을 비운 다음 같은 키로 조회한다.
+  useEffect(() => {
+    let current = true;
+    void queryClient.resetQueries({ queryKey: getMyRoomsQueryKey() }).then(() => {
+      if (current) setOwnerId(userId);
+    });
+    return () => {
+      current = false;
+    };
+  }, [userId, queryClient]);
 
   // 셸은 화면을 옮겨도 남으므로 직접 다시 읽는다. 이미 읽는 중이면 그 응답을 함께 쓴다.
   useEffect(() => {
+    void queryClient.refetchQueries({ queryKey: getMyRoomsQueryKey(), type: 'active' }, { cancelRefetch: false });
     queryClient.refetchQueries(
       { queryKey: getMyUnreadNotificationCountQueryKey(), type: 'active', stale: true },
       { cancelRefetch: false },
     );
   }, [pathname, queryClient]);
 
-  return { activity: unreadNotificationCount > 0 };
+  const hidden = !enabled || rooms.error?.httpStatus === 401 || (rooms.isError && !rooms.data);
+  const joinedRooms = hidden ? null : rooms.data;
+  const unreadKinds = {
+    activity: unreadNotificationCount > 0,
+    rooms: !!joinedRooms?.some((room) => room.unreadCount > 0),
+  };
+  return { unreadKinds, joinedRooms };
 };

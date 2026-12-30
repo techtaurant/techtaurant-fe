@@ -3,6 +3,7 @@ import type { UnreadKind } from '@/widgets/app-shell/config/navigation';
 // 색만으로 알리지 않도록 메뉴 이름 뒤에 화면 낭독기용으로 붙이는 설명이다.
 const UNREAD_DESCRIPTIONS: Record<UnreadKind, string> = {
   activity: '읽지 않은 알림 있음',
+  rooms: '읽지 않은 메시지 있음',
 };
 
 type Props = {

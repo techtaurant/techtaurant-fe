@@ -4,7 +4,9 @@ import { requestApi } from './common/api';
 import { waitForAppReady } from './common/app-ready';
 import { followUser } from './common/follow';
 import { getMyUserId, loginAsMember } from './common/member';
+import { createMessage } from './common/message';
 import { publishPost } from './common/post';
+import { createRoom } from './common/room';
 import { createUniqueName } from './common/unique-name';
 
 // 다크 테마의 패널 색: 사이드바 #121212, 본문 패널 #181818
@@ -93,7 +95,10 @@ test.describe('앱 셸 데스크톱 1440px', () => {
     },
   );
 
-  test('메뉴로 화면을 옮기고 현재 항목에 aria-current를 단다', async ({ page }) => {
+  test('메뉴와 참여한 방 행으로 화면을 옮기고 현재 항목에 aria-current를 단다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const name = createUniqueName('PostgreSQL');
+    const roomId = await createRoom(context, name);
     await page.goto('/');
     const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
 
@@ -103,37 +108,56 @@ test.describe('앱 셸 데스크톱 1440px', () => {
     await expect(page.getByRole('heading', { level: 1, name: '검색' })).toBeVisible();
     await expect(mainNavigation.getByRole('link', { name: '검색' })).toHaveAttribute('aria-current', 'page');
     await expect(mainNavigation.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current', 'page');
+
+    const room = sidebarPanel(page).getByRole('link', { name });
+    await room.click();
+
+    await expect(page).toHaveURL(`/rooms/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: `#${name}` })).toBeVisible();
+    await expect(room).toHaveAttribute('aria-current', 'page');
+    await expect(mainNavigation.getByRole('link', { name: /^방/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('활동에 안 읽음 점 배지가 보인다', async ({ browser, context, page }) => {
+  test('방과 활동에 안 읽음 점 배지가 보인다', async ({ browser, context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     const myUserId = await getMyUserId(context);
     const followerContext = await browser.newContext();
     await loginAsMember(followerContext, createUniqueName('박자바'));
     await followUser(followerContext, myUserId);
+    const name = createUniqueName('Kotlin');
+    const roomId = await createRoom(context, name);
+    await createMessage(followerContext, { roomIds: [roomId], content: createUniqueName('새 메시지') });
     await followerContext.close();
 
     await page.goto('/');
 
     const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
+    await expect(sidebarPanel(page).getByRole('link', { name: `${name} 1개 안 읽음` })).toBeVisible();
+    await expect(mainNavigation.getByTestId('unread-dot-rooms')).toBeVisible();
+    await expect(mainNavigation.getByRole('link', { name: /^방\s*읽지 않은 메시지 있음$/ })).toBeVisible();
     await expect(mainNavigation.getByTestId('unread-dot-activity')).toBeVisible();
     await expect(mainNavigation.getByRole('link', { name: /^활동\s*읽지 않은 알림 있음$/ })).toBeVisible();
   });
 
-  test('Tab 키로 메뉴, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
+  test('Tab 키로 메뉴, 참여한 방, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
     const myName = createUniqueName('김디비');
     await loginAsMember(context, myName);
+    const roomName = createUniqueName('PostgreSQL');
+    await createRoom(context, roomName);
+    const room = sidebarPanel(page).getByRole('link', { name: roomName });
     await page.goto('/search');
     // 로그인 확인이 끝나야 "활동", "글쓰기", 내 프로필이 나타난다.
     await waitForAppReady(page);
     const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
 
+    await expect(room).toBeVisible();
     await expectTabReachesWithFocusRing(
       page,
       [
         page.getByRole('link', { name: 'Buzzet 홈' }),
         page.getByRole('button', { name: '사이드바 접기' }),
         ...['홈', '검색', '방', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
+        room,
         page.getByRole('button', { name: new RegExp(`${myName}\\s*내 프로필`) }),
       ],
       40,
@@ -162,6 +186,23 @@ test.describe('앱 셸 태블릿 1024px', () => {
       await expect.poll(() => widthOf(sidebarRail(page))).toBe(296);
     },
   );
+
+  test('아이콘 레일에서는 참여한 방을 숨기고 사이드바를 펼치면 보여 준다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const name = createUniqueName('React');
+    await createRoom(context, name);
+    const room = sidebarPanel(page).getByRole('link', { name });
+    await page.goto('/search');
+    await waitForAppReady(page);
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+    await expect(page.getByText('참여한 방')).toBeHidden();
+    await expect(room).toBeHidden();
+
+    await page.getByRole('button', { name: '사이드바 펼치기' }).click();
+
+    await expect(page.getByText('참여한 방')).toBeVisible();
+    await expect(room).toBeVisible();
+  });
 });
 
 test.describe('앱 셸 낮은 창 1024×300px', () => {

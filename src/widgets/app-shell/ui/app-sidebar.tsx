@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { startGoogleLogin, useGetMe, UserAvatar } from '@/entities/user';
-import type { UserResponse } from '@/shared/api/generated';
+import type { JoinedRoomResponse, UserResponse } from '@/shared/api/generated';
 import { SITE_NAME } from '@/shared/config';
 import { HOME_PATH } from '@/shared/config/navigation';
 import { LogoMark } from '@/shared/ui/logo-mark';
@@ -24,6 +24,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { type ShellNavItem, SIDEBAR_NAV_ITEMS, type UnreadKind } from '@/widgets/app-shell/config/navigation';
 import { isNavPathActive } from '@/widgets/app-shell/lib/is-nav-path-active';
+import { LibraryLists } from '@/widgets/app-shell/ui/library-lists';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
 import { UnreadDescription, UnreadDot } from '@/widgets/app-shell/ui/unread-dot';
 
@@ -33,11 +34,12 @@ const SIDEBAR_ID = 'primary-sidebar';
 const LABEL_IN_RAIL_CLASS = 'group-data-[collapsible=icon]:sr-only';
 
 type Props = {
+  joinedRooms: JoinedRoomResponse[] | null | undefined;
   unreadKinds: Record<UnreadKind, boolean>;
   onProfileEditOpen: () => void;
 };
 
-export function AppSidebar({ unreadKinds, onProfileEditOpen }: Props) {
+export function AppSidebar({ joinedRooms, unreadKinds, onProfileEditOpen }: Props) {
   const pathname = usePathname();
   const { open } = useSidebar();
   const { data: me, isFetched } = useGetMe();
@@ -68,6 +70,7 @@ export function AppSidebar({ unreadKinds, onProfileEditOpen }: Props) {
             </nav>
           </SidebarGroup>
         </div>
+        {open && joinedRooms !== null && <LibraryLists rooms={joinedRooms} pathname={pathname} />}
       </SidebarContent>
       <SidebarFooter>
         {/* 로그아웃한 방문자는 다시 읽을 때마다 isPending이 되므로, 로그인 버튼이 깜빡이지 않게 첫 응답 전인지만 본다. */}

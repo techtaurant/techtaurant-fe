@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
+  getMyRoomsQueryKey,
   getRoomDetailQueryKey,
   getRoomListQueryKey,
   getRoomViewerStatesQueryKey,
@@ -18,6 +19,7 @@ import {
   type RoomViewerStateResponse,
   unmuteRoomApi,
 } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 import { toast } from '@/shared/ui/toast';
 
 const JOINED_MESSAGE = '방에 참여했어요';
@@ -62,6 +64,7 @@ export const useRoomMembership = (roomId: string) => {
   const handleSuccess = (message: string) => {
     toast.success(message);
     void queryClient.invalidateQueries({ queryKey: getRoomListQueryKey() });
+    void refetchWithNewRequest(queryClient, getMyRoomsQueryKey());
   };
 
   // 다른 요청이 남았을 때 읽으면 옛 값이 와서 눌러 둔 버튼이 되돌아가 보인다. 끝나는 중인 자신은 아직 세어진다.
