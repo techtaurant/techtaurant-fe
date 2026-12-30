@@ -11,10 +11,11 @@ type Props<Result> = {
   keyword: string;
   list: UseInfiniteQueryResult<Result[], unknown>;
   summarize: (result: Result) => SearchResultSummary;
+  onOpenTab: (tab: ResultTabId) => void;
 };
 
 // 종류 하나의 결과를 끝까지 이어 보인다. 종류마다 다른 것은 읽는 API와 줄에 보일 값뿐이다.
-export function SearchPagedResults<Result>({ tab, keyword, list, summarize }: Props<Result>) {
+export function SearchPagedResults<Result>({ tab, keyword, list, summarize, onOpenTab }: Props<Result>) {
   const { data = [], fetchNextPage, hasNextPage, isError, isPending, isPlaceholderData, isRefetching, refetch } = list;
   const isEmpty = data.length === 0;
   const readNextPage = () => {
@@ -29,6 +30,8 @@ export function SearchPagedResults<Result>({ tab, keyword, list, summarize }: Pr
       isLoading={isPending || (isPlaceholderData && isEmpty)}
       isEmpty={isEmpty}
       onRetry={refetch}
+      tab={tab}
+      onOpenTab={onOpenTab}
     >
       <div>
         <SearchResultList tab={tab} results={data.map(summarize)} keyword={keyword} isRefreshing={isPlaceholderData} />

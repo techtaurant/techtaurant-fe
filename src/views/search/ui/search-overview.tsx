@@ -1,7 +1,8 @@
 import { useGetSearchSummary } from '@/entities/search';
 import { Button } from '@/shared/ui/button';
-import { countSearchResults, RESULT_TABS, type ResultTabId } from '@/views/search/model/search-tabs';
-import { summarizeSearchGroups } from '@/views/search/model/summarize-search-result';
+import { ALL_TAB, countSearchResults, RESULT_TABS, type ResultTabId } from '@/views/search/model/search-tabs';
+import { findBestSearchResult, summarizeSearchGroups } from '@/views/search/model/summarize-search-result';
+import { BestSearchResult } from '@/views/search/ui/best-search-result';
 import { SearchResultList } from '@/views/search/ui/search-result-list';
 import { SearchResultsStatus } from '@/views/search/ui/search-results-status';
 
@@ -14,6 +15,7 @@ export function SearchOverview({ keyword, onOpenTab }: Props) {
   const { data: summary, isError, isPending, isPlaceholderData, refetch } = useGetSearchSummary(keyword);
   const resultCounts = summary && countSearchResults(summary);
   const resultGroups = summary && summarizeSearchGroups(summary);
+  const bestSearchResult = summary && findBestSearchResult(summary);
   const isEmpty = !resultCounts?.all;
 
   return (
@@ -23,8 +25,17 @@ export function SearchOverview({ keyword, onOpenTab }: Props) {
       isLoading={isPending || (isPlaceholderData && isEmpty)}
       isEmpty={isEmpty}
       onRetry={refetch}
+      tab={ALL_TAB}
+      onOpenTab={onOpenTab}
     >
       <div className="flex flex-col gap-12">
+        {bestSearchResult && (
+          <BestSearchResult
+            result={bestSearchResult.result}
+            typeLabel={bestSearchResult.tab.label}
+            isRefreshing={isPlaceholderData}
+          />
+        )}
         {resultCounts &&
           resultGroups &&
           RESULT_TABS.filter(({ id }) => resultCounts[id] > 0).map(({ id, label }) => (
