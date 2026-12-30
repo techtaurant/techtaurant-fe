@@ -73,11 +73,6 @@
       "count": 3
     }
   },
-  "src/features/user-follow/ui/user-follow-button.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
-    }
-  },
   "src/shared/ui/legacy-badge/legacy-badge.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 1
@@ -221,16 +216,6 @@
     },
     "shadcn/no-restyle": {
       "count": 5
-    }
-  },
-  "src/views/user-detail/ui/user-follow-list.tsx": {
-    "shadcn/no-restyle": {
-      "count": 2
-    }
-  },
-  "src/views/user-detail/ui/user-follow-modal.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
     }
   },
   "src/widgets/post-list-sidebar/ui/post-list-sidebar.tsx": {

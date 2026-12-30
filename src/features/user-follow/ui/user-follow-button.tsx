@@ -1,16 +1,16 @@
 'use client';
 
 import { useUserFollow } from '@/features/user-follow/model/use-user-follow';
-import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/legacy-button';
+import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/toast';
 
 type Props = {
   userId: string;
+  variant?: 'default' | 'outline';
   className?: string;
 };
 
-export function UserFollowButton({ userId, className }: Props) {
+export function UserFollowButton({ userId, variant, className }: Props) {
   const { isAuthPending, isFollowing, isUpdating, isOwnUser, toggleFollow } = useUserFollow({
     userId,
     onError: (nextFollowingState) => {
@@ -25,12 +25,7 @@ export function UserFollowButton({ userId, className }: Props) {
   if (isAuthPending || isOwnUser) return null;
 
   return (
-    <Button
-      variant="primarySurface"
-      className={cn('h-10 min-w-30 rounded-md px-5 text-base font-semibold', className)}
-      disabled={isUpdating}
-      onClick={toggleFollow}
-    >
+    <Button variant={variant} className={className} disabled={isUpdating} focusableWhenDisabled onClick={toggleFollow}>
       {isFollowing ? '팔로잉' : '팔로우'}
     </Button>
   );

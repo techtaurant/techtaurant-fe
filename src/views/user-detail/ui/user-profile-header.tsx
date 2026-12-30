@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
+
 import type { UserProfileResponse } from '@/shared/api/generated';
-import { useOpenUserFollowModal } from '@/views/user-detail/lib/use-open-user-follow-modal';
+import { UserFollowDialog } from '@/views/user-detail/ui/user-follow-dialog';
 import { UserOrganizationList } from '@/views/user-detail/ui/user-organization-list';
 import { UserProfileActions } from '@/views/user-detail/ui/user-profile-actions';
 import { OwnerHeader } from '@/widgets/owner-page';
@@ -12,16 +14,13 @@ type Props = {
 
 export function UserProfileHeader({ profile }: Props) {
   const { id, name, handle, bio, profileImageUrl, followerCount } = profile;
-  const openUserFollowModal = useOpenUserFollowModal(id);
+  const [isFollowDialogOpen, setIsFollowDialogOpen] = useState(false);
 
   return (
     <OwnerHeader name={name} caption={`@${handle}`} avatar={{ id, name, imageUrl: profileImageUrl ?? null }}>
       {bio && <p className="text-base wrap-break-word whitespace-pre-wrap">{bio}</p>}
-      <FollowerCountButton
-        userName={name}
-        followerCount={followerCount}
-        onClick={() => openUserFollowModal('followers')}
-      />
+      <FollowerCountButton userName={name} followerCount={followerCount} onClick={() => setIsFollowDialogOpen(true)} />
+      <UserFollowDialog userId={id} open={isFollowDialogOpen} onOpenChange={setIsFollowDialogOpen} />
       <UserOrganizationList userId={id} />
       <UserProfileActions userId={id} userName={name} />
     </OwnerHeader>
