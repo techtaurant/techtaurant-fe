@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type ReactNode, type RefObject, useId } from 'react';
+import { type ChangeEvent, type FormEvent, type ReactNode, type RefObject, useId } from 'react';
 
 import { getProfileHandleError, normalizeProfileHandle } from '@/features/profile-edit/lib/get-profile-handle-error';
 import { getProfileNameError, PROFILE_NAME_MAX_LENGTH } from '@/features/profile-edit/lib/get-profile-name-error';
@@ -69,6 +69,17 @@ export function ProfileEditForm({
   const handleError = invalidHandleMessage ?? handleRejection;
   const isInvalid = invalidNameMessage !== null || invalidHandleMessage !== null;
 
+  const handleHandleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const { handle, caretPosition } = normalizeProfileHandle(input.value, input.selectionEnd ?? input.value.length);
+    // React가 값을 바꾸면 커서가 끝으로 가므로, 값이 달라질 때만 여기서 먼저 바꾸고 커서를 놓는다.
+    if (handle !== input.value) {
+      input.value = handle;
+      input.setSelectionRange(caretPosition, caretPosition);
+    }
+    onHandleChange(handle);
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isInvalid || isSaving) return;
@@ -115,7 +126,7 @@ export function ProfileEditForm({
               id={handleInputId}
               ref={handleInputRef}
               value={draft.handle}
-              onChange={(event) => onHandleChange(normalizeProfileHandle(event.target.value))}
+              onChange={handleHandleChange}
               readOnly={isSaving}
               autoCapitalize="none"
               autoCorrect="off"
