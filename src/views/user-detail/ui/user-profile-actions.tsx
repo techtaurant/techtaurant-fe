@@ -1,11 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
 import { useGetMe } from '@/entities/user';
 import { ProfileEditButton } from '@/features/profile-edit';
-import { UserBlockButton, useUserUnblock } from '@/features/user-block';
+import { useUserUnblock } from '@/features/user-block';
 import { UserFollowButton } from '@/features/user-follow';
 import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/toast';
@@ -17,7 +16,6 @@ type Props = {
 };
 
 export function UserProfileActions({ userId, userName, isBanned }: Props) {
-  const router = useRouter();
   const { data: me } = useGetMe();
   const actionsRef = useRef<HTMLDivElement>(null);
   const wasBannedRef = useRef(isBanned);
@@ -34,15 +32,12 @@ export function UserProfileActions({ userId, userName, isBanned }: Props) {
   if (me?.id === userId) return <ProfileEditButton />;
 
   return (
-    // 로그인을 확인하는 동안에는 버튼이 모두 없다. 빈 줄이 간격을 차지하지 않게 숨긴다.
-    <div ref={actionsRef} className="flex items-center gap-3 empty:hidden">
+    // 로그인을 확인하는 동안에는 버튼이 없다. 빈 줄이 간격을 차지하지 않게 숨긴다.
+    <div ref={actionsRef} className="flex empty:hidden">
       {isBanned ? (
         <UserUnblockButton userId={userId} userName={userName} />
       ) : (
-        <>
-          <UserFollowButton userId={userId} className="min-w-30" />
-          <UserBlockButton userId={userId} userName={userName} onSuccess={() => router.replace('/posts')} />
-        </>
+        <UserFollowButton userId={userId} className="min-w-30" />
       )}
     </div>
   );

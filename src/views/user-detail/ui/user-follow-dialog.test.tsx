@@ -119,6 +119,33 @@ describe('팔로워와 팔로잉 창', () => {
     expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
   });
 
+  it.each([
+    { movedTabs: ['팔로잉 1'], failedList: 'followings', name: '프론트준' },
+    { movedTabs: ['팔로잉 1', '팔로워 3'], failedList: 'followers', name: '이디비' },
+  ])(
+    '탭을 $movedTabs 순서로 누른 뒤에 키보드로 "다시 시도"를 눌러도 포커스가 열린 목록에 남는다',
+    async ({ movedTabs, failedList, name }) => {
+      const failedPath = `/open-api/users/${PROFILE.id}/${failedList}`;
+      const list = responses[failedPath];
+      delete responses[failedPath];
+      const { user, followDialog } = await openFollowDialog();
+      for (const tabName of movedTabs) {
+        await user.click(await followDialog.findByRole('tab', { name: tabName }));
+        await followDialog.findByRole('tabpanel', { name: tabName });
+      }
+      const retryButton = await followDialog.findByRole('button', { name: '다시 시도' });
+      responses[failedPath] = list;
+
+      await user.tab();
+      await user.tab();
+      expect(retryButton).toHaveFocus();
+      await user.keyboard('{Enter}');
+      await followDialog.findByRole('link', { name: new RegExp(name) });
+
+      expect(followDialog.getByRole('tabpanel')).toHaveFocus();
+    },
+  );
+
   it('내 줄과 내가 차단한 사람의 줄에는 팔로우 버튼이 없다', async () => {
     const { followDialog } = await openFollowDialog();
 

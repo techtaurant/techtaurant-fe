@@ -6,6 +6,7 @@ import type { UserProfileResponse } from '@/shared/api/generated';
 import { UserFollowDialog } from '@/views/user-detail/ui/user-follow-dialog';
 import { UserOrganizationList } from '@/views/user-detail/ui/user-organization-list';
 import { UserProfileActions } from '@/views/user-detail/ui/user-profile-actions';
+import { UserProfileMoreMenu } from '@/views/user-detail/ui/user-profile-more-menu';
 import { OwnerHeader } from '@/widgets/owner-page';
 
 type Props = {
@@ -19,7 +20,14 @@ export function UserProfileHeader({ profile }: Props) {
   return (
     <OwnerHeader name={name} caption={`@${handle}`} avatar={{ id, name, imageUrl: profileImageUrl ?? null }}>
       {bio && <p className="text-base wrap-break-word whitespace-pre-wrap">{bio}</p>}
-      <FollowerCountButton userName={name} followerCount={followerCount} onClick={() => setIsFollowDialogOpen(true)} />
+      <div className="flex items-center">
+        <FollowerCountButton
+          userName={name}
+          followerCount={followerCount}
+          onClick={() => setIsFollowDialogOpen(true)}
+        />
+        {!isBanned && <UserProfileMoreMenu userId={id} userName={name} />}
+      </div>
       <UserFollowDialog userId={id} open={isFollowDialogOpen} onOpenChange={setIsFollowDialogOpen} />
       <UserOrganizationList userId={id} />
       <UserProfileActions userId={id} userName={name} isBanned={isBanned} />
@@ -42,7 +50,7 @@ function FollowerCountButton({ userName, followerCount, onClick }: FollowerCount
       type="button"
       data-testid="profile-follower-count"
       aria-label={`${userName} 님의 팔로워 ${formattedFollowerCount}명 보기`}
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative self-start rounded-md text-sm transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-3 focus-visible:ring-3"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative rounded-md text-sm transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-3 focus-visible:ring-3"
       onClick={onClick}
     >
       팔로워 <span className="text-foreground font-bold tabular-nums">{formattedFollowerCount}</span>명

@@ -61,7 +61,7 @@ describe('프로필 머리', () => {
     expect(within(followDialog).getByRole('tab', { name: /^팔로워/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('내 프로필에만 "프로필 편집"이 있고, 다른 사람의 프로필에는 팔로우와 차단이 있다', () => {
+  it('내 프로필에만 "프로필 편집"이 있고, 다른 사람의 프로필에는 "더 보기"와 팔로우가 있다', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     queryClient.setQueryData(getMeQueryKey(), { data: { id: 'my-id', name: '김하나' } });
     const { container: myHeader } = renderHeader({ id: 'my-id' }, queryClient);
@@ -69,9 +69,9 @@ describe('프로필 머리', () => {
 
     const getActionNames = (header: HTMLElement) =>
       within(header)
-        .getAllByRole('button', { name: /^(프로필 편집|팔로우|차단)$/ })
+        .getAllByRole('button', { name: /^(프로필 편집|더 보기|팔로우|차단)$/ })
         .map((button) => button.getAttribute('aria-label') ?? button.textContent);
-    expect(getActionNames(otherHeader)).toEqual(['팔로우', '차단']);
+    expect(getActionNames(otherHeader)).toEqual(['더 보기', '팔로우']);
     expect(getActionNames(myHeader)).toEqual(['프로필 편집']);
   });
 });

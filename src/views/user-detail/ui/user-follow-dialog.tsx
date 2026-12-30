@@ -90,7 +90,13 @@ function UserFollowTabs({ userId, onUserClick }: UserFollowTabsProps) {
         </TabsList>
       </div>
       {tabs.map(({ value, query, emptyMessage }) => (
-        <TabsContent key={value} ref={panelRef} value={value} className="h-100 min-h-0 flex-initial overflow-y-auto">
+        <TabsContent
+          key={value}
+          // 두 목록에 함께 걸면, 닫히는 목록이 나중에 사라지면서 ref를 비운다.
+          ref={value === activeTab ? panelRef : undefined}
+          value={value}
+          className="h-100 min-h-0 flex-initial overflow-y-auto"
+        >
           <UserFollowList
             users={query.data ?? []}
             isPending={query.isPending}

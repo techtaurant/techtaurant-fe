@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { notFound, useSearchParams } from 'next/navigation';
 
 import { getCommentsQueryKey } from '@/entities/comment';
@@ -12,6 +13,7 @@ import {
   getUserFollowersQueryKey,
   getUserFollowingsQueryKey,
   getUserProfileQueryKey,
+  startGoogleLogin,
 } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
@@ -20,13 +22,15 @@ import { toast, Toaster } from '@/shared/ui/toast';
 import { UserDetailView } from '@/views/user-detail/ui/user-detail-view';
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => '/users/author-id',
   useSearchParams: jest.fn(),
   notFound: jest.fn(),
 }));
+jest.mock('@/entities/user/lib/start-google-login', () => ({ startGoogleLogin: jest.fn() }));
 jest.mock('@/entities/category', () => ({
   ...jest.requireActual('@/entities/category'),
   useSearchCategories: () => ({
@@ -239,8 +243,9 @@ describe('프로필을 읽는 동안과 읽지 못했을 때', () => {
   });
 });
 
-describe('차단한 사람의 프로필', () => {
+describe('프로필에서 차단과 차단 해제', () => {
   const PROFILE_REQUEST = 'GET /open-api/users/author-id';
+  const BLOCK_REQUEST = 'POST /api/users/author-id/ban';
   const UNBLOCK_REQUEST = 'DELETE /api/users/author-id/ban';
   const originalFetch = global.fetch;
   const me = { id: 'my-id', name: '나연주' };
@@ -253,7 +258,7 @@ describe('차단한 사람의 프로필', () => {
     const request = `${method} ${new URL(String(input)).pathname}`;
     requests.push(request);
     if (request === heldRequest) await new Promise(() => {});
-    if (request === UNBLOCK_REQUEST && request !== failingRequest) isBanned = false;
+    if (request.endsWith('/ban') && request !== failingRequest) isBanned = request === BLOCK_REQUEST;
     const data = {
       'GET /api/users/me': me,
       [PROFILE_REQUEST]: createUserProfile({ id: 'author-id', name: '김하나', isBanned }),
@@ -266,6 +271,11 @@ describe('차단한 사람의 프로필', () => {
       json: async () => ({ status, message: '', data: data ?? [] }),
     } as Response;
   };
+
+  beforeAll(() => {
+    // Base UI는 메뉴 항목을 고를 때 PointerEvent를 만드는데 jsdom에는 PointerEvent가 없다.
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent });
+  });
 
   beforeEach(() => {
     setSearchParams('');
@@ -287,6 +297,14 @@ describe('차단한 사람의 프로필', () => {
     renderView(queryClient);
     return { queryClient, unblockButton: await screen.findByRole('button', { name: '차단 해제' }) };
   };
+  // "더 보기"에서 확인 창을 열고 창의 "차단하기"를 돌려준다.
+  const openBlockDialog = async () => {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: '더 보기' }));
+    await user.click(await screen.findByRole('menuitem', { name: '차단하기' }));
+    const blockDialog = await screen.findByRole('alertdialog', { name: '이 사용자를 차단할까요?' });
+    return within(blockDialog).getByRole('button', { name: '차단하기' });
+  };
   const isBlockedScreen = () => screen.queryByText('차단한 사용자예요') !== null;
   const isPostListShown = () => screen.queryByLabelText('게시물 필터') !== null;
 
@@ -294,7 +312,7 @@ describe('차단한 사람의 프로필', () => {
     await openProfile();
 
     expect(screen.getByRole('heading', { level: 1, name: '김하나' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^(팔로우|차단)$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(더 보기|팔로우|차단)$/ })).not.toBeInTheDocument();
     expect(isBlockedScreen()).toBe(true);
     expect(screen.getByText('차단을 해제하면 글과 메시지를 다시 볼 수 있어요.')).toBeInTheDocument();
     expect(isPostListShown()).toBe(false);
@@ -340,6 +358,43 @@ describe('차단한 사람의 프로필', () => {
     expect(isBlockedScreen()).toBe(true);
   });
 
+  describe('차단 해제가 404로 끝날 때', () => {
+    const respondToUnblockWith404 = (customStatusCode: number) => {
+      global.fetch = async (input, init) =>
+        init?.method === 'DELETE'
+          ? ({
+              ok: false,
+              status: 404,
+              json: async () => ({ status: customStatusCode, message: '', data: null }),
+            } as Response)
+          : respond(input, init);
+    };
+
+    it('다른 탭에서 이미 풀었으면 실패라고 알리지 않고, 프로필을 다시 읽어 팔로우와 글 목록이 돌아온다', async () => {
+      const { unblockButton } = await openProfile();
+      isBanned = false;
+      respondToUnblockWith404(1005);
+
+      fireEvent.click(unblockButton);
+
+      expect(await screen.findByRole('button', { name: '팔로우' })).toBeInTheDocument();
+      expect(isPostListShown()).toBe(true);
+      await waitFor(() => expect(requests.filter((request) => request === PROFILE_REQUEST)).toHaveLength(2));
+      expect(isBlockedScreen()).toBe(false);
+      expect(screen.queryByText(/차단을 해제하지 못했어요/)).not.toBeInTheDocument();
+    });
+
+    it('까닭이 다르면 풀지 못했다고 알리고 화면은 그대로다', async () => {
+      const { unblockButton } = await openProfile();
+      respondToUnblockWith404(404);
+
+      fireEvent.click(unblockButton);
+
+      expect(await screen.findByText(/차단을 해제하지 못했어요/)).toBeInTheDocument();
+      expect(isBlockedScreen()).toBe(true);
+    });
+  });
+
   it('"차단 해제"를 빠르게 두 번 눌러도 요청은 한 번이다', async () => {
     const { unblockButton } = await openProfile();
 
@@ -350,35 +405,141 @@ describe('차단한 사람의 프로필', () => {
     expect(requests.filter((request) => request === UNBLOCK_REQUEST)).toHaveLength(1);
   });
 
-  it('풀면 메시지, 글 목록, 댓글, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다', async () => {
-    const { queryClient, unblockButton } = await openProfile();
-    const getUserQueryKeys = (userId: string) => [
-      getUserProfileQueryKey(userId),
-      getUserFollowersQueryKey(userId),
-      getUserFollowingsQueryKey(userId),
-      getUserFollowCountsQueryKey(userId),
-    ];
-    const outdatedQueryKeys = [
-      [...getMessagesQueryKey(), 'read-before'],
-      getPostListQueryKey(),
-      getCommentsQueryKey(),
-      getMyBannedUsersQueryKey(),
-      ...getUserQueryKeys(me.id),
-      ...getUserQueryKeys('author-id'),
-    ];
-    const receivedAt = Date.now() - 1000;
-    [...outdatedQueryKeys, ...getUserQueryKeys('unrelated-id')].forEach((queryKey) =>
-      queryClient.setQueryData(queryKey, (cached: unknown) => cached ?? { data: [] }, { updatedAt: receivedAt }),
+  describe('차단', () => {
+    beforeEach(() => {
+      isBanned = false;
+      mockReplace.mockClear();
+      jest.mocked(startGoogleLogin).mockClear();
+    });
+
+    const openProfileToBlock = async () => {
+      const queryClient = createQueryClient();
+      queryClient.setQueryData(getMeQueryKey(), { data: me });
+      renderView(queryClient);
+      return {
+        moreButton: await screen.findByRole('button', { name: '더 보기' }),
+        confirmButton: await openBlockDialog(),
+      };
+    };
+
+    it('차단하면 다른 화면으로 가지 않고 글 목록 대신 안내가 보이며, 포커스가 "차단 해제"로 이어진다', async () => {
+      const { moreButton, confirmButton } = await openProfileToBlock();
+
+      fireEvent.click(confirmButton);
+
+      expect(await screen.findByText('김하나님을 차단했어요')).toBeInTheDocument();
+      expect(isBlockedScreen()).toBe(true);
+      expect(isPostListShown()).toBe(false);
+      expect(moreButton).not.toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: '차단 해제' })).toHaveFocus());
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['늦어도', () => (heldRequest = PROFILE_REQUEST)],
+      ['실패해도', () => (failingRequest = PROFILE_REQUEST)],
+    ])(
+      '프로필을 다시 읽는 요청이 %s 창이 닫히고, 차단하기 전 화면이 다시 나타나지 않는다',
+      async (_, breakProfileRequest) => {
+        const { confirmButton } = await openProfileToBlock();
+        breakProfileRequest();
+
+        fireEvent.click(confirmButton);
+        await screen.findByText('김하나님을 차단했어요');
+        await waitFor(() => expect(requests.filter((request) => request === PROFILE_REQUEST)).toHaveLength(2));
+        await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(isBlockedScreen()).toBe(true);
+        expect(isPostListShown()).toBe(false);
+      },
     );
 
-    fireEvent.click(unblockButton);
-    await screen.findByRole('button', { name: '팔로우' });
+    it('차단하지 못하면 그렇다고 알리고 창과 화면은 그대로다', async () => {
+      failingRequest = BLOCK_REQUEST;
+      const { confirmButton } = await openProfileToBlock();
 
-    const isReadAgain = (queryKey: readonly unknown[]) => {
-      const { isInvalidated, dataUpdatedAt } = queryClient.getQueryState(queryKey)!;
-      return isInvalidated || dataUpdatedAt > receivedAt;
-    };
-    expect(outdatedQueryKeys.filter((queryKey) => !isReadAgain(queryKey))).toEqual([]);
-    expect(getUserQueryKeys('unrelated-id').filter(isReadAgain)).toEqual([]);
+      fireEvent.click(confirmButton);
+
+      expect(await screen.findByText('김하나님을 차단하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+      expect(confirmButton).toBeEnabled();
+      expect(isBlockedScreen()).toBe(false);
+      expect(isPostListShown()).toBe(true);
+    });
+
+    it('"차단하기"를 빠르게 두 번 눌러도 요청은 한 번이다', async () => {
+      const { confirmButton } = await openProfileToBlock();
+
+      fireEvent.click(confirmButton);
+      fireEvent.click(confirmButton);
+      await screen.findByText('김하나님을 차단했어요');
+
+      expect(requests.filter((request) => request === BLOCK_REQUEST)).toHaveLength(1);
+    });
+
+    it('확인 창에서 취소하면 차단하지 않고 포커스가 "더 보기"로 돌아온다', async () => {
+      const { moreButton } = await openProfileToBlock();
+
+      await userEvent.click(screen.getByRole('button', { name: '취소' }));
+
+      await waitFor(() => expect(moreButton).toHaveFocus());
+      expect(requests).not.toContain(BLOCK_REQUEST);
+    });
+
+    it('로그인하지 않고 "차단하기"를 누르면 확인 창 대신 로그인이 시작된다', async () => {
+      failingRequest = 'GET /api/users/me';
+      renderView(createQueryClient());
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole('button', { name: '더 보기' }));
+      await user.click(await screen.findByRole('menuitem', { name: '차단하기' }));
+
+      expect(startGoogleLogin).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
   });
+
+  it.each([
+    ['차단하면', false, '차단 해제'],
+    ['풀면', true, '팔로우'],
+  ])(
+    '%s 메시지, 글 목록, 댓글, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다',
+    async (_, isBannedBefore, nextButtonName) => {
+      isBanned = isBannedBefore;
+      const queryClient = createQueryClient();
+      queryClient.setQueryData(getMeQueryKey(), { data: me });
+      renderView(queryClient);
+      await screen.findByRole('button', { name: isBannedBefore ? '차단 해제' : '팔로우' });
+      const getUserQueryKeys = (userId: string) => [
+        getUserProfileQueryKey(userId),
+        getUserFollowersQueryKey(userId),
+        getUserFollowingsQueryKey(userId),
+        getUserFollowCountsQueryKey(userId),
+      ];
+      const outdatedQueryKeys = [
+        [...getMessagesQueryKey(), 'read-before'],
+        getPostListQueryKey(),
+        getCommentsQueryKey(),
+        getMyBannedUsersQueryKey(),
+        ...getUserQueryKeys(me.id),
+        ...getUserQueryKeys('author-id'),
+      ];
+      const receivedAt = Date.now() - 1000;
+      [...outdatedQueryKeys, ...getUserQueryKeys('unrelated-id')].forEach((queryKey) =>
+        queryClient.setQueryData(queryKey, (cached: unknown) => cached ?? { data: [] }, { updatedAt: receivedAt }),
+      );
+
+      if (isBannedBefore) fireEvent.click(screen.getByRole('button', { name: '차단 해제' }));
+      else fireEvent.click(await openBlockDialog());
+      await screen.findByRole('button', { name: nextButtonName });
+
+      const isReadAgain = (queryKey: readonly unknown[]) => {
+        const { isInvalidated, dataUpdatedAt } = queryClient.getQueryState(queryKey)!;
+        return isInvalidated || dataUpdatedAt > receivedAt;
+      };
+      expect(outdatedQueryKeys.filter((queryKey) => !isReadAgain(queryKey))).toEqual([]);
+      expect(getUserQueryKeys('unrelated-id').filter(isReadAgain)).toEqual([]);
+    },
+  );
 });

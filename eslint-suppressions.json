@@ -68,11 +68,6 @@
       "count": 6
     }
   },
-  "src/features/user-block/ui/user-block-button.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/shared/ui/legacy-badge/legacy-badge.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 1
