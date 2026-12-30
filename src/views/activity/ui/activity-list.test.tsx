@@ -1,19 +1,30 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { getNotificationListQueryKey } from '@/entities/notification';
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import { getMeQueryKey, getUserFollowingsQueryKey } from '@/entities/user';
 import { LoginRequired } from '@/features/auth';
+import { RealtimeConnection } from '@/features/realtime';
+import { useUserBlock, useUserUnblock } from '@/features/user-block';
 import { ApiError } from '@/shared/api/api-error';
 import { customFetch } from '@/shared/api/custom-fetch';
+import { FakeEventSource } from '@/shared/api/fake-event-source';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { ActivityView } from '@/views/activity/ui/activity-view';
 
 jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
 
+let mockTab = '';
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/activity',
+  useSearchParams: () => new URLSearchParams(mockTab ? { tab: mockTab } : {}),
+}));
+
 const client = getQueryClient();
+const originalEventSource = globalThis.EventSource;
 const request = jest.mocked(customFetch);
 const load = jest.fn<Promise<unknown>, [cursor: string | null, size: string | null]>();
 const rows = Array.from({ length: 25 }, (_, index) =>
@@ -41,12 +52,14 @@ function openActivity() {
 }
 
 beforeEach(() => {
+  mockTab = '';
   client.setQueryData(getMeQueryKey(), { data: { id: 'me' } });
   load.mockReset();
   request.mockReset().mockImplementation(async (url) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname === '/api/notifications/unread-count') return { data: { unreadCount: 25 } };
     if (pathname === '/api/notifications/read') return { data: { notifications: [] } };
+    if (pathname === '/api/users/author/ban') return {};
     if (pathname === '/api/users/me') return { data: { id: 'me' } };
     if (pathname === '/api/notifications') return load(searchParams.get('cursor'), searchParams.get('size'));
     throw new Error(pathname);
@@ -54,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  globalThis.EventSource = originalEventSource;
   jest.restoreAllMocks();
   jest.useRealTimers();
   client.clear();
@@ -61,6 +75,162 @@ afterEach(() => {
 
 const expectAllRows = () =>
   expect(screen.getAllByText(/^새 글 /).map((node) => node.textContent)).toEqual(rows.map((row) => row.actionText));
+
+const reply = createNotification({
+  id: 'reply',
+  type: 'POST_COMMENT',
+  category: 'REPLY',
+  actionText: '내 글에 댓글을 남겼어요',
+});
+const mentionEmpty = '멘션 알림이 아직 없어요';
+
+function openTab(tab: string) {
+  stubIntersectionObserver();
+  mockTab = tab;
+  const { rerender } = render(<ActivityView />, { wrapper: ReactQueryProvider });
+  return (nextTab: string) => {
+    mockTab = nextTab;
+    rerender(<ActivityView />);
+  };
+}
+
+const requestedCategories = () =>
+  request.mock.calls
+    .map(([url]) => new URL(url))
+    .filter(({ pathname }) => pathname === '/api/notifications')
+    .map(({ searchParams }) => searchParams.get('category'));
+
+it('멘션이 없으면 멘션 알림이 아직 없다고 안내한다', async () => {
+  load.mockResolvedValue(page([]));
+  openTab('mention');
+
+  expect(await screen.findByText(mentionEmpty)).toBeVisible();
+  expect(requestedCategories()).toEqual(['MENTION']);
+});
+
+it('멘션을 불러오는 동안 답글이 흐리게 남고 목록에 처리 중이라고 표시한다', async () => {
+  const pending = Promise.withResolvers<unknown>();
+  load.mockResolvedValueOnce(page([reply])).mockReturnValueOnce(pending.promise);
+  const changeTab = openTab('reply');
+  await screen.findByText(reply.actionText);
+
+  changeTab('mention');
+
+  const list = screen.getByRole('list');
+  expect(list).toHaveAttribute('aria-busy', 'true');
+  expect(list).toHaveClass('opacity-60');
+  expect(screen.getByText(reply.actionText)).toBeVisible();
+  expect(requestedCategories()).toEqual(['REPLY', 'MENTION']);
+  pending.resolve(page([]));
+  expect(await screen.findByText(mentionEmpty)).toBeVisible();
+  expect(screen.queryByText(reply.actionText)).toBeNull();
+});
+
+it('빈 멘션에서 답글로 옮기면 답글이 올 때까지 빈 화면 대신 뼈대를 보여 준다', async () => {
+  const pending = Promise.withResolvers<unknown>();
+  load.mockResolvedValueOnce(page([])).mockReturnValueOnce(pending.promise);
+  const changeTab = openTab('mention');
+  await waitFor(() => expect(screen.queryByRole('status', loading)).toBeNull());
+
+  changeTab('reply');
+
+  expect(screen.getByRole('status', loading)).toBeVisible();
+  expect(screen.queryByText('답글 알림이 아직 없어요')).toBeNull();
+  expect(screen.queryByText(mentionEmpty)).toBeNull();
+  pending.resolve(page([reply]));
+  const list = await screen.findByRole('list', { name: '답글 알림' });
+  expect(list).toHaveTextContent(reply.actionText);
+  expect(list).not.toHaveAttribute('aria-busy', 'true');
+  expect(list).not.toHaveClass('opacity-60');
+});
+
+it('같은 답글 탭도 계정별로 따로 저장하고 계정을 바꾸면 앞 사람의 답글을 바로 숨긴다', async () => {
+  const pending = Promise.withResolvers<unknown>();
+  load.mockResolvedValueOnce(page([reply])).mockReturnValueOnce(pending.promise);
+  openTab('reply');
+  await screen.findByText(reply.actionText);
+
+  client.setQueryData(getMeQueryKey(), { data: { id: 'other' } });
+  await waitFor(() => expect(screen.queryByText(reply.actionText)).toBeNull());
+  pending.resolve(page([]));
+
+  expect(requestedCategories()).toEqual(['REPLY', 'REPLY']);
+  await screen.findByText('답글 알림이 아직 없어요');
+  for (const viewerId of ['me', 'other']) {
+    const queryKey = getNotificationListQueryKey({ size: 20, viewerId });
+    expect(client.getQueriesData({ queryKey })).toHaveLength(1);
+  }
+});
+
+it('답글에서 멘션으로 옮기다 로그인이 만료되면 답글을 숨기고 로그인을 안내한다', async () => {
+  load.mockResolvedValueOnce(page([reply])).mockRejectedValueOnce(new ApiError({ httpStatus: 401 }));
+  const changeTab = openTab('reply');
+  await screen.findByText(reply.actionText);
+
+  changeTab('mention');
+
+  expect(requestedCategories()).toEqual(['REPLY', 'MENTION']);
+  expect(await screen.findByRole('heading', { name: '로그인이 필요해요' })).toBeVisible();
+  expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
+  expect(screen.queryByText(reply.actionText)).toBeNull();
+  expect(screen.queryByRole('button', retry)).toBeNull();
+});
+
+it.each(['읽음 처리', '새 알림 수신', '차단', '차단 해제'])(
+  '%s 뒤에는 보고 있는 답글과 다시 연 추천·전체 목록을 모두 새로 조회한다',
+  async (action) => {
+    const like = createNotification({
+      id: 'like',
+      type: 'POST_LIKE',
+      category: 'LIKE',
+      actionText: '내 글을 추천했어요',
+    });
+    load
+      .mockResolvedValueOnce(page([like, reply]))
+      .mockResolvedValueOnce(page([like]))
+      .mockResolvedValueOnce(page([reply]));
+    const changeTab = openTab('');
+    await screen.findByText(reply.actionText);
+    changeTab('upvote');
+    expect(requestedCategories()).toEqual([null, 'LIKE']);
+    await waitFor(() => expect(screen.queryByText(reply.actionText)).toBeNull());
+    expect(await screen.findByText(like.actionText)).toBeVisible();
+    changeTab('reply');
+    await screen.findByText(reply.actionText);
+    expect(requestedCategories()).toEqual([null, 'LIKE', 'REPLY']);
+    request.mockClear();
+    load.mockResolvedValue(page([]));
+
+    if (action === '읽음 처리') {
+      fireEvent.click(screen.getByRole('button', { name: '모두 읽음' }));
+      await waitFor(() => {
+        const body = request.mock.calls.find(([url]) => url.endsWith('/notifications/read'))?.[1]?.body;
+        expect(body && JSON.parse(String(body)).notificationIds).toEqual([reply.id]);
+      });
+    } else if (action === '새 알림 수신') {
+      FakeEventSource.install();
+      render(<RealtimeConnection />, { wrapper: ReactQueryProvider });
+      act(() => FakeEventSource.active[0].receive('notification-unread-count-changed', { unreadCount: 26 }));
+    } else {
+      const params = { userId: 'author', onSuccess: jest.fn(), onError: jest.fn() };
+      const { result } = renderHook(() => ({ ...useUserBlock(params), ...useUserUnblock(params) }), {
+        wrapper: ReactQueryProvider,
+      });
+      await act(async () => {
+        if (action === '차단') await result.current.blockUser();
+        else await result.current.unblockUser();
+      });
+      expect(params.onError).not.toHaveBeenCalled();
+    }
+
+    await screen.findByText('답글 알림이 아직 없어요');
+    changeTab('upvote');
+    await screen.findByText('추천 알림이 아직 없어요');
+    changeTab('');
+    await screen.findByText(empty);
+    expect(requestedCategories()).toEqual(expect.arrayContaining(['REPLY', 'LIKE', null]));
+  },
+);
 
 it('처음에는 20개만 보이고 끝에 닿으면 남은 5개가 순서대로 붙는다', async () => {
   load.mockResolvedValueOnce(first).mockResolvedValueOnce(last);
