@@ -1,10 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-import {
-  getGetMyNotificationsApiQueryKey,
-  getGetMyUnreadNotificationCountApiQueryKey,
-  useMarkNotificationsReadApi,
-} from '@/shared/api/generated';
+import { getMyUnreadNotificationCountQueryKey } from '@/entities/notification/api/use-get-my-unread-notification-count';
+import { getNotificationListQueryKey } from '@/entities/notification/api/use-get-notification-list';
+import { useMarkNotificationsReadApi } from '@/shared/api/generated';
 import { toast } from '@/shared/ui/toast';
 
 export const useMarkNotificationsRead = () => {
@@ -14,8 +12,8 @@ export const useMarkNotificationsRead = () => {
     mutation: {
       onSuccess: () => {
         return Promise.all([
-          queryClient.invalidateQueries({ queryKey: getGetMyNotificationsApiQueryKey() }),
-          queryClient.invalidateQueries({ queryKey: getGetMyUnreadNotificationCountApiQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getNotificationListQueryKey() }),
+          queryClient.invalidateQueries({ queryKey: getMyUnreadNotificationCountQueryKey() }),
         ]);
       },
       onError: () => {

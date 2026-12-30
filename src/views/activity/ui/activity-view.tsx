@@ -1,28 +1,36 @@
 'use client';
 
 import {
-  useGetMyNotifications,
   useGetMyUnreadNotificationCount,
+  useGetNotificationList,
   useMarkNotificationsRead,
 } from '@/entities/notification';
+import { useGetMe } from '@/entities/user';
+import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/button';
-import { Empty, EmptyDescription } from '@/shared/ui/empty';
-import { ItemGroup } from '@/shared/ui/item';
-import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
-import { ActivityRow } from '@/views/activity/ui/activity-row';
-
-const LIST_LABEL = '전체 알림';
+import { ActivityList, ActivityListError } from '@/views/activity/ui/activity-list';
+import { ActivityListSkeleton } from '@/views/activity/ui/activity-list-skeleton';
 
 export function ActivityView() {
-  const { data: notifications = [], isLoadingError, isPending, refetch } = useGetMyNotifications();
+  const { data: me, error, isPending, refetch } = useGetMe();
+  if (isPending) return <ActivityListSkeleton />;
+  if (!me || (error instanceof ApiError && error.httpStatus === 401)) {
+    return <ActivityListError onRetry={() => refetch()} />;
+  }
+
+  return <AccountActivity key={me.id} viewerId={me.id} />;
+}
+
+function AccountActivity({ viewerId }: { viewerId: string }) {
+  const list = useGetNotificationList(viewerId);
   const { data: unreadCount = 0 } = useGetMyUnreadNotificationCount();
   const { isPending: isMarkingRead, mutate: markNotificationsRead } = useMarkNotificationsRead();
 
   const markRead = (id: string) => markNotificationsRead({ data: { notificationIds: [id] } });
 
   const handleMarkAllAsRead = () => {
-    const notificationIds = notifications
+    const notificationIds = (list.data ?? [])
       .filter((notification) => !notification.isRead)
       .map((notification) => notification.id);
 
@@ -31,31 +39,18 @@ export function ActivityView() {
     markNotificationsRead({ data: { notificationIds } });
   };
 
+  const isMarkAllDisabled = unreadCount === 0 || isMarkingRead || !list.data || list.error?.httpStatus === 401;
+
   return (
     <PageColumn>
       <div className="flex flex-col gap-6 pb-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl">활동</h1>
-          <Button variant="ghost" disabled={unreadCount === 0 || isMarkingRead} onClick={handleMarkAllAsRead}>
+          <Button variant="ghost" disabled={isMarkAllDisabled} onClick={handleMarkAllAsRead}>
             모두 읽음
           </Button>
         </div>
-        {isPending && (
-          <Empty>
-            <EmptyDescription>불러오는 중...</EmptyDescription>
-          </Empty>
-        )}
-        {isLoadingError && <LoadErrorState title="알림을 불러오지 못했습니다." onRetry={refetch} />}
-        {!isPending && !isLoadingError && !notifications.some(({ actor }) => actor) && (
-          <Empty>
-            <EmptyDescription>새 알림이 없습니다.</EmptyDescription>
-          </Empty>
-        )}
-        <ItemGroup aria-label={LIST_LABEL}>
-          {notifications.map((notification) => (
-            <ActivityRow key={notification.id} notification={notification} onRead={markRead} />
-          ))}
-        </ItemGroup>
+        <ActivityList list={list} onRead={markRead} />
       </div>
     </PageColumn>
   );
