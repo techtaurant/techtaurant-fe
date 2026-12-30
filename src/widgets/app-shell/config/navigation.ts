@@ -1,10 +1,21 @@
-import { Bell, FileText, House, type LucideIcon, MessagesSquare, Search, SquarePen, UserRound } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  FileText,
+  House,
+  type LucideIcon,
+  MessagesSquare,
+  Search,
+  SquarePen,
+  UserRound,
+} from 'lucide-react';
 
 import {
   ACTIVITY_PATH,
   DRAFT_LIST_PATH,
   getProfilePath,
   HOME_PATH,
+  ORGANIZATION_CREATE_PATH,
   ROOMS_PATH,
   SEARCH_PATH,
   WRITE_PATH,
@@ -49,5 +60,6 @@ export const getProfileMenuContentItems = (userId: string): ShellNavItem[] => [
   { label: '임시 저장 글', href: DRAFT_LIST_PATH, icon: FileText },
 ];
 
-// 화면을 만드는 이슈가 한 줄씩 더한다. 비어 있는 동안에는 "도구" 묶음을 그리지 않는다.
-export const PROFILE_MENU_TOOL_ITEMS: ShellNavItem[] = [];
+export const PROFILE_MENU_TOOL_ITEMS: ShellNavItem[] = [
+  { label: '조직 만들기', href: ORGANIZATION_CREATE_PATH, icon: Building2 },
+];

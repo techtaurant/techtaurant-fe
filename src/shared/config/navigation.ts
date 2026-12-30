@@ -5,6 +5,7 @@ export const DRAFT_LIST_PATH = '/write/drafts';
 export const WRITE_PATH = '/write';
 export const ACTIVITY_PATH = '/activity';
 export const ROOMS_PATH = '/rooms';
+export const ORGANIZATION_CREATE_PATH = '/orgs/new';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
