@@ -2,6 +2,7 @@
 
 import { type FormEvent, type ReactNode, type RefObject, useId } from 'react';
 
+import { getProfileHandleError, normalizeProfileHandle } from '@/features/profile-edit/lib/get-profile-handle-error';
 import { getProfileNameError, PROFILE_NAME_MAX_LENGTH } from '@/features/profile-edit/lib/get-profile-name-error';
 import {
   type EditableProfile,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/shared/ui/input-group';
 import { Textarea } from '@/shared/ui/textarea';
 
 const PROFILE_BIO_MAX_LENGTH = 160;
@@ -24,9 +26,13 @@ type Props = {
   initialProfile: EditableProfile;
   draft: EditableProfile;
   nameInputRef: RefObject<HTMLInputElement | null>;
+  handleInputRef: RefObject<HTMLInputElement | null>;
   isSaving: boolean;
   isNameTaken: boolean;
+  // 서버가 아이디를 거절한 이유다.
+  handleRejection: string | null;
   onNameChange: (name: string) => void;
+  onHandleChange: (handle: string) => void;
   onBioChange: (bio: string) => void;
   onSave: (changes: ProfileChanges) => void;
   onClose: () => void;
@@ -39,24 +45,33 @@ export function ProfileEditForm({
   initialProfile,
   draft,
   nameInputRef,
+  handleInputRef,
   isSaving,
   isNameTaken,
+  handleRejection,
   onNameChange,
+  onHandleChange,
   onBioChange,
   onSave,
   onClose,
 }: Props) {
   const nameInputId = useId();
   const nameErrorId = useId();
+  const handleInputId = useId();
+  const handleRuleId = useId();
+  const handleErrorId = useId();
   const bioInputId = useId();
   const bioCountId = useId();
 
   const invalidNameMessage = getProfileNameError(draft.name.trim(), initialProfile.name.trim());
   const nameError = invalidNameMessage ?? (isNameTaken ? NAME_TAKEN_MESSAGE : null);
+  const invalidHandleMessage = draft.handle === initialProfile.handle ? null : getProfileHandleError(draft.handle);
+  const handleError = invalidHandleMessage ?? handleRejection;
+  const isInvalid = invalidNameMessage !== null || invalidHandleMessage !== null;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (invalidNameMessage || isSaving) return;
+    if (isInvalid || isSaving) return;
 
     const changes = getProfileChanges(initialProfile, draft);
     if (Object.keys(changes).length === 0 && !isImageChanged) onClose();
@@ -70,7 +85,7 @@ export function ProfileEditForm({
           취소
         </Button>
         <div className="justify-self-center">{title}</div>
-        <Button type="submit" className="justify-self-end" disabled={invalidNameMessage !== null || isSaving}>
+        <Button type="submit" className="justify-self-end" disabled={isInvalid || isSaving}>
           저장
         </Button>
       </div>
@@ -91,6 +106,27 @@ export function ProfileEditForm({
             className="h-11"
           />
           {nameError && <FieldError id={nameErrorId}>{nameError}</FieldError>}
+        </Field>
+        <Field data-invalid={handleError !== null}>
+          <FieldLabel htmlFor={handleInputId}>아이디</FieldLabel>
+          <InputGroup className="h-11">
+            <InputGroupAddon aria-hidden>@</InputGroupAddon>
+            <InputGroupInput
+              id={handleInputId}
+              ref={handleInputRef}
+              value={draft.handle}
+              onChange={(event) => onHandleChange(normalizeProfileHandle(event.target.value))}
+              readOnly={isSaving}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={handleError !== null}
+              aria-describedby={handleError ? `${handleRuleId} ${handleErrorId}` : handleRuleId}
+            />
+          </InputGroup>
+          <FieldDescription id={handleRuleId}>영문 소문자, 숫자, 점, 밑줄, 붙임표로 3~30자</FieldDescription>
+          {handleError && <FieldError id={handleErrorId}>{handleError}</FieldError>}
         </Field>
         <Field>
           <FieldLabel htmlFor={bioInputId}>소개</FieldLabel>

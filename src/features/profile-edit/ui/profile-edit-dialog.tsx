@@ -4,7 +4,11 @@ import { useRef, useState } from 'react';
 
 import { useGetMe } from '@/entities/user';
 import { getProfileImageError } from '@/features/profile-edit/lib/get-profile-image-error';
-import { type ProfileChanges, useUpdateMyProfile } from '@/features/profile-edit/model/use-update-my-profile';
+import {
+  HandleNotAllowedError,
+  type ProfileChanges,
+  useUpdateMyProfile,
+} from '@/features/profile-edit/model/use-update-my-profile';
 import { ProfileEditForm } from '@/features/profile-edit/ui/profile-edit-form';
 import { ProfileImageField } from '@/features/profile-edit/ui/profile-image-field';
 import { ApiError } from '@/shared/api/api-error';
@@ -17,9 +21,17 @@ const DIALOG_TITLE = '프로필 편집';
 const SAVED_MESSAGE = '프로필을 저장했어요';
 const SAVE_FAILED_MESSAGE = '프로필을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const NAME_TAKEN_STATUS_CODE = 1009;
+const HANDLE_TAKEN_STATUS_CODE = 1011;
 
 const isNameTakenError = (error: Error | null) =>
   error instanceof ApiError && error.customStatusCode === NAME_TAKEN_STATUS_CODE;
+
+const getHandleRejection = (error: Error | null) => {
+  if (error instanceof HandleNotAllowedError) return '쓸 수 없는 아이디예요.';
+
+  const isHandleTaken = error instanceof ApiError && error.customStatusCode === HANDLE_TAKEN_STATUS_CODE;
+  return isHandleTaken ? '이미 사용 중인 아이디예요.' : null;
+};
 
 // 서버가 거절한 까닭은 다시 시도해도 그대로이므로 서버의 문구를 보인다.
 const getSaveErrorMessage = (error: Error) => {
@@ -35,12 +47,13 @@ type Props = {
 export function ProfileEditDialog({ open, onOpenChange }: Props) {
   const isMobile = useIsMobile();
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const handleInputRef = useRef<HTMLInputElement>(null);
   const { data: me } = useGetMe();
   const { mutate: updateMyProfile, reset: clearSaveError, error } = useUpdateMyProfile();
   // 조회 라이브러리의 isPending은 한 박자 늦게 바뀌어, 빠르게 두 번 누르면 요청이 두 번 나간다.
   const [isSaving, setIsSaving] = useState(false);
   // 폭이 바뀌면 창과 시트가 바뀌며 폼이 새로 만들어지므로, 쓰던 값을 둘의 바깥에 둔다.
-  const [initialProfile, setInitialProfile] = useState({ name: '', bio: '' });
+  const [initialProfile, setInitialProfile] = useState({ name: '', handle: '', bio: '' });
   const [draft, setDraft] = useState(initialProfile);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -51,7 +64,7 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      const savedProfile = { name: me.name, bio: me.bio ?? '' };
+      const savedProfile = { name: me.name, handle: me.handle, bio: me.bio ?? '' };
       setInitialProfile(savedProfile);
       setDraft(savedProfile);
       setImageFile(null);
@@ -87,6 +100,7 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
         },
         onError: (saveError) => {
           if (isNameTakenError(saveError)) nameInputRef.current?.focus();
+          else if (getHandleRejection(saveError)) handleInputRef.current?.focus();
           else toast.error(getSaveErrorMessage(saveError));
         },
         onSettled: () => setIsSaving(false),
@@ -108,11 +122,17 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
     initialProfile,
     draft,
     nameInputRef,
+    handleInputRef,
     isSaving,
     isNameTaken: isNameTakenError(error),
+    handleRejection: getHandleRejection(error),
     onNameChange: (name: string) => {
       setDraft({ ...draft, name });
-      clearSaveError();
+      if (isNameTakenError(error)) clearSaveError();
+    },
+    onHandleChange: (handle: string) => {
+      setDraft({ ...draft, handle });
+      if (getHandleRejection(error)) clearSaveError();
     },
     onBioChange: (bio: string) => setDraft({ ...draft, bio }),
     onSave: saveProfile,

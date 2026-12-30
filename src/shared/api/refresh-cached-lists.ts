@@ -12,6 +12,9 @@ const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/, SEARCH_SUMM
 // 조직을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 로고, 멤버와 팔로워 수가 보인다.
 const SEARCH_ORGANIZATION_LIST_URL_PATTERNS = [/\/open-api\/search\/organizations$/, SEARCH_SUMMARY_URL_PATTERN];
 
+// 팔로워와 팔로잉 목록의 주소다. 줄에 이름, 아이디, 사진이 보인다.
+const FOLLOW_LIST_URL_PATTERNS = [/\/open-api\/users\/[^/]+\/follow(ers|ings)$/];
+
 // 서버가 보는 사람이 차단한 사람을 빼고 주는 목록이다. 글이 바뀔 때는 다시 읽을 필요가 없는 목록도 여기에는 더한다.
 const BLOCK_FILTERED_URL_PATTERNS = [...POST_LIST_URL_PATTERNS, ...SEARCH_USER_LIST_URL_PATTERNS];
 
@@ -33,6 +36,11 @@ export const refreshCachedPostLists = (queryClient: QueryClient) => {
 // 사람의 이름, 소개, 사진, 팔로워 수가 바뀌면 부른다.
 export const refreshCachedSearchUserLists = (queryClient: QueryClient) => {
   return queryClient.invalidateQueries(createUrlQueryFilters(SEARCH_USER_LIST_URL_PATTERNS));
+};
+
+// 팔로우 목록에 보이는 사람의 이름, 아이디, 사진이 바뀌면 부른다.
+export const refreshCachedFollowLists = (queryClient: QueryClient) => {
+  return queryClient.invalidateQueries(createUrlQueryFilters(FOLLOW_LIST_URL_PATTERNS));
 };
 
 // 조직의 이름, 소개, 로고, 멤버 수, 팔로워 수가 바뀌면 부른다.
