@@ -3,6 +3,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { waitForAppReady } from './common/app-ready';
 import { followUser } from './common/follow';
 import { getMyUserId, loginAsMember } from './common/member';
+import { publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
 
 async function createFollower(browser: Browser, memberId: string, name: string) {
@@ -80,5 +81,40 @@ test.describe('1440px', () => {
     expect(box).not.toBeNull();
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await expect(page).toHaveURL(`/users/${id}`);
+  });
+});
+
+function getActivityRows(page: Page) {
+  return page.getByTestId('app-shell-content').getByRole('listitem');
+}
+
+test.describe('활동 화면 (모바일 390px 하단 탭)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('마지막 알림 행이 하단 탭에 가려지지 않는다', async ({ browser, page }) => {
+    const author = await browser.newContext();
+    const name = createUniqueName('글쓴이');
+    try {
+      await loginAsMember(page.context(), createUniqueName('독자'));
+      await loginAsMember(author, name);
+      await followUser(page.context(), await getMyUserId(author));
+      for (let index = 0; index < 12; index++) {
+        await publishPost(author, { title: createUniqueName('새 글'), content: '본문', tags: ['e2e'] });
+      }
+    } finally {
+      await author.close();
+    }
+    await page.goto('/activity');
+    await waitForAppReady(page);
+    await expect(getActivityRows(page).first()).toBeVisible();
+    await expect(getActivityRows(page).filter({ hasText: name })).toHaveCount(12);
+
+    const lastRow = getActivityRows(page).last();
+    await lastRow.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+    const lastRowBox = await lastRow.boundingBox();
+    const tabBarBox = await page.getByRole('navigation', { name: '하단 메뉴' }).boundingBox();
+    expect(lastRowBox && tabBarBox && lastRowBox.y + lastRowBox.height <= tabBarBox.y).toBe(true);
   });
 });

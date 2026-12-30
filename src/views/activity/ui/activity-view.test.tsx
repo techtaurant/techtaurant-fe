@@ -136,7 +136,7 @@ describe('활동 화면', () => {
       });
       renderActivityView();
       if (success) expect(await screen.findByRole('link', { name: /나를 팔로우해요/ })).toBeVisible();
-      else expect(await screen.findByText('알림을 불러오지 못했습니다.')).toBeVisible();
+      else expect(await screen.findByText('알림을 불러오지 못했어요.')).toBeVisible();
       expect(refreshes).toBe(1);
       expect(getListRequestCount()).toBe(success ? 2 : 1);
       expect(getReadRequestBodies()).toEqual([]);
@@ -195,21 +195,6 @@ describe('활동 화면', () => {
     expect(screen.getByRole('button', { name: '모두 읽음' })).toBeDisabled();
   });
 
-  it('알림이 하나도 없으면 새 알림이 없다고 알린다', async () => {
-    respondWithNotifications([]);
-    renderActivityView();
-
-    expect(await screen.findByText('새 알림이 없습니다.')).toBeInTheDocument();
-  });
-
-  it('알림을 불러오지 못하면 비었다고 하지 않고 실패를 알린다', async () => {
-    fetchMock.mockRejectedValue(new Error('API Error: 500'));
-    renderActivityView();
-
-    expect(await screen.findByText('알림을 불러오지 못했습니다.')).toBeInTheDocument();
-    expect(screen.queryByText('새 알림이 없습니다.')).not.toBeInTheDocument();
-  });
-
   it('알림을 불러오지 못했을 때 "다시 시도"를 누르면 알림이 보인다', async () => {
     fetchMock.mockRejectedValue(new Error('API Error: 500'));
     renderActivityView();
@@ -219,7 +204,7 @@ describe('활동 화면', () => {
     fireEvent.click(retryButton);
 
     expect(await screen.findByRole('link', { name: /나를 팔로우해요/ })).toBeInTheDocument();
-    expect(screen.queryByText('알림을 불러오지 못했습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/알림을 불러오지 못/)).not.toBeInTheDocument();
   });
 
   it('이미 보이는 알림은 다시 불러오다 실패해도 그대로 있다', async () => {
@@ -239,7 +224,7 @@ describe('활동 화면', () => {
     await waitFor(() => expect(markAllAsReadButton).toBeEnabled());
 
     expect(screen.getByRole('link', { name: /나를 팔로우해요/ })).toBeInTheDocument();
-    expect(screen.queryByText('알림을 불러오지 못했습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/알림을 불러오지 못/)).not.toBeInTheDocument();
   });
 
   it('조직 초대와 팔로우를 차례로 누르면 각각 읽음으로 바꾸고 조직과 프로필로 간다', async () => {

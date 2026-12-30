@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { useGetMyNotifications } from '@/entities/notification';
+import { useGetNotificationList } from '@/entities/notification';
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import { getMeQueryKey } from '@/entities/user';
 import { useDeletePostDetail } from '@/features/post-detail-interactions/model/use-delete-post-detail';
@@ -66,7 +66,7 @@ describe.each([
           json: async () => ({ data }),
         } as Response;
       };
-      const list = renderHook(useGetMyNotifications, { wrapper });
+      const list = renderHook(useGetNotificationList, { wrapper });
       await waitFor(() => expect(list.result.current.data).toEqual(before));
       if (away) list.unmount();
       const actions = renderHook(useActions, { wrapper });
@@ -76,7 +76,7 @@ describe.each([
       });
 
       await waitFor(() => expect(client.isMutating()).toBe(0));
-      const current = away ? renderHook(useGetMyNotifications, { wrapper }) : list;
+      const current = away ? renderHook(useGetNotificationList, { wrapper }) : list;
       if (away) expect(current.result.current.data).not.toEqual(before);
       await waitFor(() => expect(current.result.current.data).toEqual(after));
     },

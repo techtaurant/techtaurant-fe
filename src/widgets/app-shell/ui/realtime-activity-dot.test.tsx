@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 
-import { useGetMyNotifications } from '@/entities/notification';
+import { useGetNotificationList } from '@/entities/notification';
 import { RealtimeConnection } from '@/features/realtime';
 import { FakeEventSource } from '@/shared/api/fake-event-source';
 import type { NotificationUnreadCountResponse } from '@/shared/api/generated';
@@ -41,7 +41,7 @@ const respond = async (input: Parameters<typeof fetch>[0]) => {
 
 // 알림 목록이 있는 활동 화면은 위층(views)이라 여기서 가져올 수 없어, 같은 조회로 목록만 그린다.
 function OpenNotificationList() {
-  const { data: notifications = [] } = useGetMyNotifications();
+  const { data: notifications = [] } = useGetNotificationList();
 
   return notifications.map(({ id, payloadHtml }) => <p key={id}>{payloadHtml}</p>);
 }

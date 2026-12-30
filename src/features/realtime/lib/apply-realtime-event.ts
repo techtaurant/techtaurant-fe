@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import {
-  getMyNotificationsQueryKey,
   getMyUnreadNotificationCountQueryKey,
+  getNotificationListQueryKey,
   setUnreadNotificationCount,
 } from '@/entities/notification';
 import { getMyRoomsQueryKey, setRoomUnreadCount } from '@/entities/room';
@@ -35,5 +35,5 @@ export const applyRealtimeEvent = (queryClient: QueryClient, eventName: string, 
     void refetchWithNewRequest(queryClient, getMyUnreadNotificationCountQueryKey());
   }
 
-  void refetchWithNewRequest(queryClient, getMyNotificationsQueryKey());
+  void refetchWithNewRequest(queryClient, getNotificationListQueryKey());
 };

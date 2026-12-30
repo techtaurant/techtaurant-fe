@@ -102,6 +102,7 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getMyNotifications: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
           getMyDrafts: {
             query: {
               useInfinite: true,

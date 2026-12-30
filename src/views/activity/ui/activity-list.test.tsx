@@ -1,0 +1,214 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { getNotificationListQueryKey } from '@/entities/notification';
+import { createNotification } from '@/entities/notification/testing/create-notification';
+import { getMeQueryKey, getUserFollowingsQueryKey } from '@/entities/user';
+import { LoginRequired } from '@/features/auth';
+import { ApiError } from '@/shared/api/api-error';
+import { customFetch } from '@/shared/api/custom-fetch';
+import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
+import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
+import { ActivityView } from '@/views/activity/ui/activity-view';
+
+jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
+
+const client = getQueryClient();
+const request = jest.mocked(customFetch);
+const load = jest.fn<Promise<unknown>, [cursor: string | null, size: string | null]>();
+const rows = Array.from({ length: 25 }, (_, index) =>
+  createNotification({ id: String(index), type: 'FOLLOWER_POST', actionText: `새 글 ${index + 1}` }),
+);
+const page = (content: typeof rows, nextCursor: string | null = null) => ({
+  data: { content, nextCursor, hasNext: nextCursor !== null, size: content.length },
+});
+const first = page(rows.slice(0, 20), 'older+20');
+const last = page(rows.slice(20));
+const empty = '아직 알림이 없어요';
+const failure = '알림을 불러오지 못했어요.';
+const retry = { name: '다시 시도' };
+const loading = { name: '알림을 불러오는 중' };
+
+function openActivity() {
+  const { enterViewport } = stubIntersectionObserver();
+  render(
+    <LoginRequired>
+      <ActivityView />
+    </LoginRequired>,
+    { wrapper: ReactQueryProvider },
+  );
+  return () => act(() => enterViewport());
+}
+
+beforeEach(() => {
+  client.setQueryData(getMeQueryKey(), { data: { id: 'me' } });
+  load.mockReset();
+  request.mockReset().mockImplementation(async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/notifications/unread-count') return { data: { unreadCount: 25 } };
+    if (pathname === '/api/notifications/read') return { data: { notifications: [] } };
+    if (pathname === '/api/users/me') return { data: { id: 'me' } };
+    if (pathname === '/api/notifications') return load(searchParams.get('cursor'), searchParams.get('size'));
+    throw new Error(pathname);
+  });
+});
+
+afterEach(() => client.clear());
+
+const expectAllRows = () =>
+  expect(screen.getAllByText(/^새 글 /).map((node) => node.textContent)).toEqual(rows.map((row) => row.actionText));
+
+it('처음에는 20개만 보이고 끝에 닿으면 남은 5개가 순서대로 붙는다', async () => {
+  load.mockResolvedValueOnce(first).mockResolvedValueOnce(last);
+  const reachEnd = openActivity();
+  expect(await screen.findAllByRole('listitem')).toHaveLength(20);
+  expect(load.mock.calls).toEqual([[null, '20']]);
+
+  reachEnd();
+
+  await screen.findByText('새 글 25');
+  expectAllRows();
+  reachEnd();
+  expect(load.mock.calls).toEqual([
+    [null, '20'],
+    ['older+20', '20'],
+  ]);
+});
+
+it('첫 쪽의 계정이 모두 사라졌으면 빈 화면을 건너뛰고 다음 알림을 보여 준다', async () => {
+  const missing = rows.slice(0, 20).map((row) => Object.assign({ ...row }, { actor: null }));
+  load.mockResolvedValueOnce(page(missing, 'older+20')).mockResolvedValueOnce(last);
+  const reachEnd = openActivity();
+  await waitFor(() => expect(screen.queryByRole('status', loading)).toBeNull());
+
+  expect(screen.queryByText(empty)).toBeNull();
+  reachEnd();
+  expect(await screen.findByText('새 글 21')).toBeVisible();
+  expect(screen.getAllByRole('listitem')).toHaveLength(5);
+});
+
+it('이어 읽기에 실패하면 앞 행 아래에서 다시 시도를 눌러야 실패한 쪽만 다시 읽는다', async () => {
+  load.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(last);
+  const reachEnd = openActivity();
+  await screen.findByText('새 글 20');
+  reachEnd();
+
+  const button = await screen.findByRole('button', retry);
+  expect(screen.getByText('새 글 20')).toAppearBefore(button);
+  expect(screen.getByText(failure)).toBeVisible();
+  expect(screen.getAllByRole('listitem')).toHaveLength(20);
+  reachEnd();
+  expect(load).toHaveBeenCalledTimes(2);
+  fireEvent.click(button);
+
+  await screen.findByText('새 글 25');
+  expect(load.mock.calls.map(([cursor]) => cursor)).toEqual([null, 'older+20', 'older+20']);
+  expect(screen.queryByRole('button', retry)).toBeNull();
+});
+
+it('알림이 없으면 방을 둘러보러 갈 수 있다', async () => {
+  load.mockResolvedValue(page([]));
+  openActivity();
+
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(screen.getByRole('link', { name: '방 둘러보기' })).toHaveAttribute('href', '/rooms');
+});
+
+it('처음 읽기에 실패하면 빈 화면 대신 안내와 다시 시도를 보여 주고 누르면 알림을 읽는다', async () => {
+  load.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(last);
+  openActivity();
+  const button = await screen.findByRole('button', retry);
+  expect(screen.getByText(failure)).toBeVisible();
+  expect(screen.queryByText(empty)).toBeNull();
+  expect(screen.queryByRole('link', { name: '방 둘러보기' })).toBeNull();
+
+  fireEvent.click(button);
+
+  expect(await screen.findByText('새 글 21')).toBeVisible();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(failure)).toBeNull();
+});
+
+it('처음 읽는 동안 네 행의 뼈대와 불러오는 중 안내가 있다', () => {
+  load.mockReturnValue(new Promise(() => {}));
+  openActivity();
+
+  const status = screen.getByRole('status', loading);
+  expect(status).toBeVisible();
+  expect(Array.from(status.children).filter((row) => row.querySelector('[data-slot="skeleton"]'))).toHaveLength(4);
+});
+
+it.each([true, false])(
+  '모두 읽으면 두 쪽을 다시 읽고 둘째 쪽이 실패해도 기존 목록만 유지한다 (성공 %s)',
+  async (success) => {
+    load.mockResolvedValueOnce(first).mockResolvedValueOnce(last);
+    const reachEnd = openActivity();
+    await screen.findByText('새 글 20');
+    reachEnd();
+    await screen.findByText('새 글 25');
+    const read = rows.map((row) => ({ ...row, isRead: true }));
+    load.mockResolvedValueOnce(page(read.slice(0, 20), 'refreshed'));
+    if (success) load.mockResolvedValueOnce(page(read.slice(20)));
+    else load.mockRejectedValueOnce(new Error());
+
+    const button = screen.getByRole('button', { name: '모두 읽음' });
+    fireEvent.click(button);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(load.mock.calls[3][0]).toBe('refreshed');
+
+    const body = request.mock.calls.find(([url]) => url.endsWith('/notifications/read'))?.[1]?.body;
+    expect(JSON.parse(String(body)).notificationIds).toEqual(rows.map((row) => row.id));
+    expectAllRows();
+    await waitFor(() => expect(screen.queryAllByTestId('activity-unread-dot')).toHaveLength(success ? 0 : 25));
+    expect(screen.queryByText(/알림을 불러오지 못/)).toBeNull();
+    expect(screen.queryByRole('button', retry)).toBeNull();
+  },
+);
+
+it('같은 사람을 맞팔로우한 뒤 목록 앞에 새 알림이 붙어도 누른 행의 결과에 포커스가 남는다', async () => {
+  const follow = createNotification();
+  const follows = [follow, { ...follow, id: 'again' }];
+  client.setQueryData(getUserFollowingsQueryKey('me'), { data: [] });
+  load.mockResolvedValueOnce(page(follows)).mockResolvedValue(page([rows[0], ...follows]));
+  openActivity();
+  const buttons = await screen.findAllByRole('button', { name: '하나 님 맞팔로우' });
+  request.mockResolvedValueOnce({}).mockResolvedValueOnce({ data: [{ userId: follow.actor?.id }] });
+
+  fireEvent.click(buttons[1]);
+  expect((await screen.findAllByText('맞팔로우함'))[1]).toHaveFocus();
+  await client.refetchQueries({ queryKey: getNotificationListQueryKey() });
+
+  await screen.findByText('새 글 1');
+  expect(screen.getAllByText('맞팔로우함')[1]).toHaveFocus();
+});
+
+it.each([true, false])('계정을 바꾸면 새 응답 전에도 앞 사람의 알림을 숨긴다 (로그아웃 경유 %s)', async (logout) => {
+  const pending = Promise.withResolvers<unknown>();
+  load.mockResolvedValueOnce(last).mockReturnValue(pending.promise);
+  openActivity();
+  await screen.findByText('새 글 25');
+  if (logout) {
+    client.setQueryData(getMeQueryKey(), { data: null });
+    await screen.findByText('로그인이 필요해요');
+    expect(screen.queryByText('새 글 25')).toBeNull();
+  }
+
+  client.setQueryData(getMeQueryKey(), { data: { id: 'other' } });
+
+  await screen.findByText('활동');
+  await waitFor(() => expect(screen.queryByText('새 글 25')).toBeNull());
+  pending.resolve(page([rows[0]]));
+  expect(await screen.findByText('새 글 1')).toBeVisible();
+  expect(screen.queryByText('새 글 25')).toBeNull();
+});
+
+it.each(['내 정보', '알림 목록'])('%s 재조회에서 로그인이 만료되면 이전 알림을 숨긴다', async (target) => {
+  load.mockResolvedValueOnce(last);
+  openActivity();
+  await screen.findByText('새 글 25');
+
+  request.mockRejectedValueOnce(new ApiError({ httpStatus: 401 }));
+  await client.refetchQueries({ queryKey: target === '내 정보' ? getMeQueryKey() : getNotificationListQueryKey() });
+
+  await waitFor(() => expect(screen.queryByText('새 글 25')).toBeNull());
+});
