@@ -90,7 +90,7 @@ function ActivityListEnd({ list, group }: { list: Props['list']; group: RefObjec
     <>
       <div ref={slot} tabIndex={-1} className="relative empty:not-focus:hidden">
         {needsRetry && (
-          <div aria-hidden={!!retry} inert={!!retry} className={retry ? 'invisible' : undefined}>
+          <div aria-hidden={!!retry} inert={!!retry} className={retry ? 'opacity-0' : undefined}>
             <ActivityListError onRetry={retryNextPage} />
           </div>
         )}
