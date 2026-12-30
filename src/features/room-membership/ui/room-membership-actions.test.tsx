@@ -4,19 +4,26 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useGetRoomDetail, useGetRooms } from '@/entities/room';
 import { createRoom } from '@/entities/room/testing/create-room';
 import { createRoomViewerState } from '@/entities/room/testing/create-room-viewer-state';
-import { startGoogleLogin, useGetMe } from '@/entities/user';
+import { startGoogleLogin } from '@/entities/user';
 import { RoomMembershipActions } from '@/features/room-membership/ui/room-membership-actions';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 
-jest.mock('@/entities/user/api/use-get-me', () => ({ useGetMe: jest.fn() }));
 jest.mock('@/entities/user/lib/start-google-login', () => ({ startGoogleLogin: jest.fn() }));
 
 const ROOM = createRoom({ name: 'Kotlin', memberCount: 3 });
 const STATES_PATH = '/api/rooms/me/states';
 const ROOM_PATH = `/open-api/rooms/${ROOM.id}`;
 
+const SIGNED_OUT_RESPONSE = {
+  ok: false,
+  status: 401,
+  json: async () => ({ status: 3001 }),
+  clone: () => SIGNED_OUT_RESPONSE,
+} as Response;
+
 const originalFetch = global.fetch;
+const readMe = jest.fn<Promise<Response>, []>();
 const readViewerState = jest.fn<Promise<Response>, []>();
 const readRoomList = jest.fn<Promise<Response>, []>();
 // 'POST join'처럼 메서드와 주소 끝을 받는다.
@@ -50,10 +57,6 @@ const holdChanges = () => {
         };
       }),
   );
-};
-
-const setMe = (me: { data?: { id: string }; isPending: boolean }) => {
-  jest.mocked(useGetMe).mockReturnValue(me as ReturnType<typeof useGetMe>);
 };
 
 // 참여 수는 방 상세에 있어, 방 머리처럼 상세를 읽어 버튼과 함께 그린다. 방 목록도 곁에서 읽는다.
@@ -90,7 +93,7 @@ const readScreen = () => [
 describe('방의 참여와 알림 끄기 버튼', () => {
   beforeEach(() => {
     stubViewportWidth(1440);
-    setMe({ data: { id: 'my-id' }, isPending: false });
+    readMe.mockReset().mockResolvedValue(respondWith({ id: 'my-id' }));
     jest.mocked(startGoogleLogin).mockClear();
     viewerState = createRoomViewerState();
     readViewerState.mockReset().mockImplementation(async () => respondWith([viewerState]));
@@ -101,6 +104,7 @@ describe('방의 참여와 알림 끄기 버튼', () => {
     });
     global.fetch = async (url, init) => {
       const { pathname } = new URL(String(url));
+      if (pathname === '/api/users/me') return readMe();
       if (pathname === STATES_PATH) return readViewerState();
       if (pathname === ROOM_PATH) return respondWith(ROOM);
       if (pathname === '/open-api/rooms') return readRoomList();
@@ -224,7 +228,7 @@ describe('방의 참여와 알림 끄기 버튼', () => {
   });
 
   it('로그인하지 않았으면 내 상태를 조회하지 않고, "참여하기"를 누르면 참여 요청 없이 로그인을 시작한다', async () => {
-    setMe({ isPending: false });
+    readMe.mockResolvedValue(SIGNED_OUT_RESPONSE);
     renderScreen();
     const joinButton = await findButton('참여하기');
     expect(screen.getByRole('button', { name: '알림 끄기' })).toHaveAttribute('aria-pressed', 'false');
@@ -238,10 +242,34 @@ describe('방의 참여와 알림 끄기 버튼', () => {
     expect(readViewerState).not.toHaveBeenCalled();
   });
 
-  it('내 상태를 읽는 동안에는 버튼 자리에 스켈레톤을 보이고 "참여하기"를 보이지 않는다', () => {
+  it('게스트가 탭에 돌아와 내 정보를 다시 읽는 동안에도 두 버튼과 참여하기 초점이 유지되고 누르면 로그인한다', async () => {
+    readMe.mockResolvedValueOnce(SIGNED_OUT_RESPONSE).mockReturnValueOnce(new Promise(() => {}));
+    const { container } = renderScreen();
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
+    const joinButton = await findButton('참여하기');
+    const muteButton = getMuteButton();
+    joinButton.focus();
+
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(readMe).toHaveBeenCalledTimes(2));
+
+    expect(joinButton).toHaveFocus();
+    expect(screen.getByRole('button', { name: '참여하기' })).toBe(joinButton);
+    expect(getMuteButton()).toBe(muteButton);
+    await act(async () => {
+      fireEvent.click(joinButton);
+      fireEvent.click(muteButton);
+    });
+    expect(startGoogleLogin).toHaveBeenCalledTimes(2);
+    expect(changeRoom).not.toHaveBeenCalled();
+    expect(readViewerState).not.toHaveBeenCalled();
+  });
+
+  it('내 상태를 읽는 동안에는 버튼 자리에 스켈레톤을 보이고 "참여하기"를 보이지 않는다', async () => {
     readViewerState.mockReset().mockReturnValue(new Promise(() => {}));
 
     const { container } = renderScreen();
+    await waitFor(() => expect(readViewerState).toHaveBeenCalled());
 
     expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '참여하기' })).not.toBeInTheDocument();
