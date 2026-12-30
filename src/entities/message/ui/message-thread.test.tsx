@@ -309,6 +309,72 @@ it('1단을 접은 뒤 새 묶음의 답글 본문과 수가 바뀌면 펼쳐 �
   expect(ids()).toEqual(['first', 'child', 'deep', 'deeper', 'last', 'added', 'second']);
 });
 
+it('1단을 접고 같은 수의 새 미리보기를 받으면 펼친 2단의 수정과 미리보기 밖 차단까지 반영한다', async () => {
+  // Given
+  const parent = { ...first, replyCount: 3 };
+  const before = reply('before', parent);
+  const visible = { ...reply('visible', parent), author: BLOCK_TARGET };
+  const extra = { ...reply('extra', parent), author: BLOCK_TARGET };
+  let nested = [before, visible, extra];
+  const preview = () => thread([parent, ...nested.slice(0, 2), second], 4);
+  const changed = jest.fn();
+  const { read, change } = openThread(preview(), changed);
+  read.mockImplementation(async (id) =>
+    page(id === parent.id ? nested : [parent, ...nested, second, third, reply('fourth')]),
+  );
+  const outer = more(2);
+  fireEvent.click(outer);
+  await screen.findByText('third');
+  const inner = more(1);
+  fireEvent.click(inner);
+  await screen.findByText('extra');
+  fireEvent.click(outer);
+  await flushQueryUpdates();
+  expect(screen.getByText('extra')).toBeVisible();
+  // When
+  nested = [
+    { ...before, content: '수정한 답글' },
+    { ...visible, isBanned: true, content: '' },
+    { ...extra, isBanned: true, content: '' },
+  ];
+  change(preview());
+  // Then
+  expect(inner).toHaveAttribute('aria-expanded', 'true');
+  await waitFor(() => {
+    expect(
+      rows()
+        .slice(1, 4)
+        .map((row) => row.textContent),
+    ).toEqual(['수정한 답글', MASKED_REPLY_TEXT, MASKED_REPLY_TEXT].map((text) => expect.stringContaining(text)));
+  });
+  expect(ids()).toEqual(['first', 'before', 'visible', 'extra', 'second']);
+  for (const old of [before, visible, extra]) expect(screen.queryByText(old.content)).toBeNull();
+  for (const trace of Object.values(BLOCK_TARGET)) expect(screen.getByRole('article').innerHTML).not.toContain(trace);
+  expect(inner).toHaveAttribute('aria-expanded', 'true');
+  expect(changed.mock.calls).toEqual([[true]]);
+});
+
+it('미리보기에는 2단이 하나뿐이어도 1단을 펼쳐 세 개를 받으면 새 개수로 더 보고 모두 읽는다', async () => {
+  // Given
+  const parent = { ...first, replyCount: 1 };
+  const original = reply('original', parent);
+  const nested = [original, reply('added', parent), last];
+  const { read } = openThread(thread([parent, original, second]));
+  read.mockImplementation(async (id) =>
+    page(id === parent.id ? nested : [{ ...parent, replyCount: 3 }, ...nested, second, third]),
+  );
+  // When
+  fireEvent.click(more(1));
+  await screen.findByText('third');
+  // Then
+  expect(ids()).toEqual(['first', 'original', 'added', 'second', 'third']);
+  const inner = more(1);
+  expect(inner).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(inner);
+  expect(await screen.findByText('last')).toBeVisible();
+  expect(ids()).toEqual(['first', 'original', 'added', 'last', 'second', 'third']);
+});
+
 it.each(['다른 묶음을 열면', '화면을 떠나면'])(
   '읽는 도중 %s 늦게 온 답글을 펼치거나 다음 쪽을 요청하지 않는다',
   async (action) => {
