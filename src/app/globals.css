@@ -216,6 +216,14 @@
   max-height: calc(min(--spacing(72), var(--available-height)) - --spacing(9));
 }
 
+@utility h-switch {
+  height: 18.4px;
+}
+
+@utility translate-x-switch-thumb {
+  translate: calc(100% - 2px);
+}
+
 @utility rounded-inherit {
   border-radius: inherit;
 }
