@@ -6,6 +6,7 @@ import {
   getRoomDetailQueryKey,
   getRoomListQueryKey,
   getRoomViewerStatesQueryKey,
+  refreshMyRooms,
   useGetRoomViewerStates,
 } from '@/entities/room';
 import { startGoogleLogin, useEnsureLoggedIn, useGetMe } from '@/entities/user';
@@ -62,6 +63,7 @@ export const useRoomMembership = (roomId: string) => {
   const handleSuccess = (message: string) => {
     toast.success(message);
     void queryClient.invalidateQueries({ queryKey: getRoomListQueryKey() });
+    void refreshMyRooms(queryClient);
   };
 
   // 다른 요청이 남았을 때 읽으면 옛 값이 와서 눌러 둔 버튼이 되돌아가 보인다. 끝나는 중인 자신은 아직 세어진다.

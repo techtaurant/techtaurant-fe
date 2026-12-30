@@ -1,3 +1,4 @@
+export { getMyRoomsQueryKey, refreshMyRooms, useGetMyRooms } from '@/entities/room/api/use-get-my-rooms';
 export { fetchRoomDetail, getRoomDetailQueryKey, useGetRoomDetail } from '@/entities/room/api/use-get-room-detail';
 export {
   getRoomMessagesQueryKey,

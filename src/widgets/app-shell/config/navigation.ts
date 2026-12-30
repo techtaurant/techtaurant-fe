@@ -22,7 +22,7 @@ import {
 } from '@/shared/config/navigation';
 
 // 안 읽은 것이 있으면 점을 붙이는 메뉴다.
-export type UnreadKind = 'activity';
+export type UnreadKind = 'activity' | 'rooms';
 
 export type ShellNavItem = {
   label: string;
@@ -36,7 +36,7 @@ export type ShellNavItem = {
 export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
   { label: '홈', href: HOME_PATH, icon: House },
   { label: '검색', href: SEARCH_PATH, icon: Search },
-  { label: '방', href: ROOMS_PATH, icon: MessagesSquare },
+  { label: '방', href: ROOMS_PATH, icon: MessagesSquare, unreadKind: 'rooms' },
   { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true, unreadKind: 'activity' },
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
 ];
@@ -44,7 +44,7 @@ export const SIDEBAR_NAV_ITEMS: ShellNavItem[] = [
 const MOBILE_TAB_ITEMS: ShellNavItem[] = [
   { label: '홈', href: HOME_PATH, icon: House },
   { label: '검색', href: SEARCH_PATH, icon: Search },
-  { label: '방', href: ROOMS_PATH, icon: MessagesSquare },
+  { label: '방', href: ROOMS_PATH, icon: MessagesSquare, unreadKind: 'rooms' },
   { label: '글쓰기', href: WRITE_PATH, icon: SquarePen, isLoginRequired: true },
   { label: '활동', href: ACTIVITY_PATH, icon: Bell, isLoginRequired: true, unreadKind: 'activity' },
 ];
