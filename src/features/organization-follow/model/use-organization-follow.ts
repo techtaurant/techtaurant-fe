@@ -5,6 +5,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import { getOrganizationQueryKey } from '@/entities/organization';
 import { useEnsureLoggedIn } from '@/entities/user';
 import { followOrganizationApi, unfollowOrganizationApi } from '@/shared/api/generated';
+import { refreshCachedSearchOrganizationLists } from '@/shared/api/refresh-cached-lists';
 import { toast } from '@/shared/ui/toast';
 
 const FOLLOW_ERROR = '팔로우하지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -35,6 +36,7 @@ export const useOrganizationFollow = ({ organizationId, organizationName, isFoll
           ? `${organizationName} 팔로우를 시작했어요. 새 글이 팔로잉 피드에 보여요`
           : `${organizationName} 팔로우를 취소했어요`,
       );
+      void refreshCachedSearchOrganizationLists(queryClient);
       // 다시 읽을 때까지 처리 중으로 둔다. 그 전에 옛 버튼을 누르면 방금 한 일을 되돌린다.
       await queryClient.invalidateQueries({ queryKey: getOrganizationQueryKey(organizationId) });
       onSuccess?.(nextFollowingState);

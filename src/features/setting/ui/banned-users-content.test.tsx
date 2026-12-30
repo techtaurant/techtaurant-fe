@@ -9,7 +9,7 @@ import {
   setUpBlockableServer,
 } from '@/entities/message/testing/blockable-conversation';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { BannedUsersContent } from '@/features/setting/ui/banned-users-content';
@@ -108,6 +108,18 @@ describe('차단한 계정 목록에서 차단 해제', () => {
     await waitFor(() => {
       expect(listKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(listKeys);
     });
+  });
+
+  it('차단을 풀면 떠난 검색 화면의 전체 탭 묶음을 비워 다시 읽게 한다', async () => {
+    const queryClient = getQueryClient();
+    const summaryKey = getSearchSummaryQueryKey('인덱스');
+    queryClient.setQueryData(summaryKey, { data: { users: { totalCount: 0, content: [] } } });
+    await openScreen();
+
+    await unblockUser();
+    await screen.findByText('차단한 계정이 없어요');
+
+    await waitFor(() => expect(queryClient.getQueryData(summaryKey)).toBeUndefined());
   });
 
   it('차단을 풀면 그 사람의 프로필도 다시 읽게 한다', async () => {

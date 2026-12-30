@@ -2,11 +2,26 @@ import { type InfiniteData, QueryClient, QueryObserver } from '@tanstack/react-q
 
 import { getPostListQueryKey } from '@/entities/post-list/api/use-get-post-list';
 import { removeCachedPost } from '@/entities/post-list/lib/remove-cached-post';
-import { getGetPostsApiQueryKey, getGetSearchPostsApiInfiniteQueryKey } from '@/shared/api/generated';
+import {
+  getGetPostsApiQueryKey,
+  getGetSearchPostsApiInfiniteQueryKey,
+  getGetSearchSummaryApiQueryKey,
+} from '@/shared/api/generated';
 
 const createPages = (...postIds: string[]) => ({
   pageParams: [undefined],
   pages: [{ data: { content: postIds.map((id) => ({ id })) } }],
+});
+
+// 전체 탭의 묶음은 메시지 조회의 앞부분 뒤에 묶음 API의 키를 잇는다.
+const SUMMARY_QUERY_KEY = ['messages', ...getGetSearchSummaryApiQueryKey({ keyword: '인덱스' })];
+
+const createSummary = (totalCount: number, ...postIds: string[]) => ({
+  data: {
+    posts: { totalCount, content: postIds.map((id) => ({ id })) },
+    organizations: { totalCount: 1, content: [{ id: 'organization-id' }] },
+    users: { totalCount: 0, content: [] },
+  },
 });
 
 describe('목록 캐시에서 지운 글 빼기', () => {
@@ -33,6 +48,26 @@ describe('목록 캐시에서 지운 글 빼기', () => {
 
     expect(queryClient.getQueryData(searchQueryKey)).toEqual(createPages('other-id'));
     expect(queryClient.getQueryState(searchQueryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('전체 탭의 묶음에서도 그 글만 빼고 글의 수를 줄인 뒤 다시 읽게 한다', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(SUMMARY_QUERY_KEY, createSummary(5, 'other-id', 'post-id', 'next-id'));
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(SUMMARY_QUERY_KEY)).toEqual(createSummary(4, 'other-id', 'next-id'));
+    expect(queryClient.getQueryState(SUMMARY_QUERY_KEY)?.isInvalidated).toBe(true);
+  });
+
+  it('묶음에 담기지 않은 글을 지우면 수를 짐작해 줄이지 않고 다시 읽게만 한다', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(SUMMARY_QUERY_KEY, createSummary(5, 'other-id'));
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(SUMMARY_QUERY_KEY)).toEqual(createSummary(5, 'other-id'));
+    expect(queryClient.getQueryState(SUMMARY_QUERY_KEY)?.isInvalidated).toBe(true);
   });
 
   it('쪽으로 나뉘지 않은 응답은 고치지 않고 다시 읽게만 한다', async () => {

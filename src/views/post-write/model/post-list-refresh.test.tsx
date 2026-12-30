@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { EMPTY_DRAFT } from '@/views/post-write/model/post-draft';
 import { usePostEditAction } from '@/views/post-write/model/use-post-edit-action';
 import { usePublishAction } from '@/views/post-write/model/use-publish-action';
@@ -48,9 +48,13 @@ describe('글을 쓴 뒤의 목록', () => {
   it.each([
     { event: '발행하면', action: 'publishPost' },
     { event: '수정하면', action: 'editPost' },
-  ] as const)('$event 글 화면으로 가고, 글 목록과 글 검색 결과만 다시 읽게 한다', async ({ action }) => {
+  ] as const)('$event 글 화면으로 가고, 글 목록, 글 검색 결과, 전체 탭 묶음을 다시 읽게 한다', async ({ action }) => {
     const queryClient = new QueryClient();
-    const postListKeys = [getPostListQueryKey(), getSearchPostListQueryKey({ keyword: '인덱스', size: 20 })];
+    const postListKeys = [
+      getPostListQueryKey(),
+      getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getSearchSummaryQueryKey('인덱스'),
+    ];
     const userSearchKey = getSearchUserListQueryKey({ keyword: '김', size: 20 });
     [...postListKeys, userSearchKey].forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -61,7 +65,7 @@ describe('글을 쓴 뒤의 목록', () => {
     act(() => result.current[action]());
 
     await waitFor(() => expect(mockLeaveTo).toHaveBeenCalledWith('/posts/post-id'));
-    expect(postListKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true]);
+    expect(postListKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(postListKeys);
     expect(queryClient.getQueryState(userSearchKey)?.isInvalidated).toBe(false);
   });
 });
