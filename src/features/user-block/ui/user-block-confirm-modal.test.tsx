@@ -15,8 +15,11 @@ import {
   UNRELATED_REPLY_TEXT,
 } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
+import { getPostListQueryKey } from '@/entities/post-list';
+import { getSearchPostListQueryKey } from '@/entities/search';
 import { useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
+import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
 
@@ -88,6 +91,18 @@ describe('글 머리에서 차단', () => {
     await heldReplies.release();
 
     expect(await screen.findByText(MASKED_REPLY_TEXT)).toBeInTheDocument();
+  });
+
+  it('그 사람의 글이 남지 않게 글 목록과 검색 결과를 다시 읽게 한다', async () => {
+    const queryClient = getQueryClient();
+    const postListKeys = [getPostListQueryKey(), getSearchPostListQueryKey({ keyword: '인덱스', size: 20 })];
+    postListKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
+    await openScreen();
+
+    await blockUser();
+    await screen.findByText(BLOCKED_NOTICE);
+
+    expect(postListKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true]);
   });
 
   it('차단하지 못하면 메시지를 다시 읽지 않고 대화도 그대로다', async () => {
