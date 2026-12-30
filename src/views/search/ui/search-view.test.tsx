@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import Link from 'next/link';
 import type * as React from 'react';
 
+import { removeCachedPost } from '@/entities/post-list';
 import { createSearchOrganization } from '@/entities/search/testing/create-search-organization';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
 import { createSearchSummary } from '@/entities/search/testing/create-search-summary';
@@ -162,11 +163,13 @@ const changeAddressFromOutside = async (address: string) => {
 
 const passTime = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
-const openSearch = async (address: string) => {
+const createSearchQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: 0, staleTime: 60_000 } } });
+
+const openSearch = async (address: string, queryClient = createSearchQueryClient()) => {
   await changeAddressFromOutside(address);
 
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0, staleTime: 60_000 } } })}>
+    <QueryClientProvider client={queryClient}>
       <SearchView />
     </QueryClientProvider>,
   );
@@ -693,6 +696,39 @@ describe('검색 화면', () => {
     expect(mockScrollTo).toHaveBeenCalledTimes(3);
     expect(getRequestedPaths()).toEqual([SUMMARY_PATH, '/open-api/search/posts']);
     expect(window.history).toHaveLength(historyLength);
+  });
+
+  it('"모두 보기"를 키보드로 누르면 사라진 버튼 대신 열린 탭의 칩에 포커스가 간다', async () => {
+    const user = setupUser();
+    const users = ['first-user', 'second-user', 'third-user'].map((id) => createSearchUser({ id }));
+    respondWithSummary({ users: { totalCount: 5, content: users } });
+    await openSearch('/search?query=db');
+    const showAllButton = await screen.findByRole('button', { name: '사람 5개 모두 보기' });
+
+    showAllButton.focus();
+    await user.keyboard('{Enter}');
+    await announceAddress();
+
+    expect(showAllButton).not.toBeInTheDocument();
+    expect(getChip('사람')).toHaveFocus();
+    expect(getChip('사람')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('지운 글은 묶음을 다시 읽는 답이 오기 전에도 전체 탭과 칩의 수에서 빠진다', async () => {
+    respondWithSummary({ posts: { totalCount: 2, content: [FIRST_POST, SECOND_POST] } });
+    const queryClient = createSearchQueryClient();
+    await openSearch('/search?query=db', queryClient);
+    expect(await findResult('첫 글')).toBeVisible();
+    holdResponses();
+
+    // 삭제의 답은 검색 화면으로 돌아온 뒤에도 올 수 있다.
+    act(() => void removeCachedPost(queryClient, FIRST_POST.id));
+    await passTime(0);
+
+    expect(queryResult('첫 글')).not.toBeInTheDocument();
+    expect(queryResult('둘째 글')).toBeVisible();
+    expect(getChip('글')).toHaveAccessibleName('글, 결과 1개');
+    expect(getRequestedPaths()).toEqual([SUMMARY_PATH, SUMMARY_PATH]);
   });
 
   it('글자를 쓰고 300ms가 지나기 전에 칩을 누르면 기다리지 않고 새 글자로 그 종류를 찾는다', async () => {
