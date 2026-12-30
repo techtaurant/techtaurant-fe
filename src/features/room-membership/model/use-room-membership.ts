@@ -8,7 +8,7 @@ import {
   getRoomViewerStatesQueryKey,
   useGetRoomViewerStates,
 } from '@/entities/room';
-import { useEnsureLoggedIn, useGetMe } from '@/entities/user';
+import { startGoogleLogin, useEnsureLoggedIn, useGetMe } from '@/entities/user';
 import {
   type ApiResponseListRoomViewerStateResponse,
   type ApiResponseRoomResponse,
@@ -35,7 +35,7 @@ const GUEST_MEMBERSHIP: Membership = { isJoined: false, isMuted: false };
 
 export const useRoomMembership = (roomId: string) => {
   const queryClient = useQueryClient();
-  const { data: me, isPending: isAuthPending } = useGetMe();
+  const { data: me, isFetched, isPending } = useGetMe();
   const ensureLoggedIn = useEnsureLoggedIn();
   const viewerStatesQuery = useGetRoomViewerStates({ enabled: Boolean(me), roomIds: [roomId] });
   const viewerStatesQueryKey = getRoomViewerStatesQueryKey([roomId]);
@@ -117,17 +117,26 @@ export const useRoomMembership = (roomId: string) => {
   });
 
   const membership = me ? viewerStatesQuery.data?.find((state) => state.roomId === roomId) : GUEST_MEMBERSHIP;
-  const isChecking = isAuthPending || (Boolean(me) && viewerStatesQuery.isPending);
+  const isChecking = !isFetched || (Boolean(me) && viewerStatesQuery.isPending);
+
+  // 게스트의 재조회도 pending이라 이때는 useEnsureLoggedIn이 로그인을 시작하지 않는다.
+  const canChangeMembership = () => {
+    if (isFetched && isPending) {
+      startGoogleLogin();
+      return false;
+    }
+    return ensureLoggedIn();
+  };
 
   // 요청이 엇갈려 도착하면 화면과 서버가 달라지므로, 끝나기 전에 또 누른 것은 무시한다.
   const toggleJoin = () => {
     if (!membership || queryClient.isMutating({ mutationKey: joinMutationKey }) > 0) return;
-    if (ensureLoggedIn()) changeJoin(!membership.isJoined);
+    if (canChangeMembership()) changeJoin(!membership.isJoined);
   };
 
   const toggleMute = () => {
     if (!membership || queryClient.isMutating({ mutationKey: muteMutationKey }) > 0) return;
-    if (ensureLoggedIn()) changeMute(!membership.isMuted);
+    if (canChangeMembership()) changeMute(!membership.isMuted);
   };
 
   return { membership, isChecking, toggleJoin, toggleMute };
