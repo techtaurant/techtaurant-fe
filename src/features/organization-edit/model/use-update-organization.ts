@@ -4,10 +4,11 @@ import { type Query, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { uploadAttachment } from '@/entities/attachment';
 import { getMessagesQueryKey } from '@/entities/message';
-import { getOrganizationQueryKey } from '@/entities/organization';
+import { getMyOrganizationFollowsQueryKey, getOrganizationQueryKey } from '@/entities/organization';
 import type { OrganizationFormValues } from '@/features/organization-edit/ui/organization-form';
 import type { OrganizationLogoChange } from '@/features/organization-edit/ui/organization-logo-field';
 import { updateOrganizationApi, type UpdateOrganizationRequest } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 import {
   isPostDetailQuery,
   organizationListQueryFilters,
@@ -54,6 +55,7 @@ export const useUpdateOrganization = (id: string, initial: OrganizationFormValue
       await client.cancelQueries(organizationListQueryFilters);
       void client.invalidateQueries({ ...organizationListQueryFilters, refetchType: 'all' });
       if (values.name !== initial.name || logo.type !== 'keep') {
+        void refetchWithNewRequest(client, getMyOrganizationFollowsQueryKey());
         await client.cancelQueries(postAndMessageFilters);
         void client.invalidateQueries(postAndMessageFilters);
       }

@@ -2,9 +2,10 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { requestApi } from './common/api';
 import { waitForAppReady } from './common/app-ready';
-import { followUser } from './common/follow';
+import { followOrganization, followUser } from './common/follow';
 import { getMyUserId, loginAsMember } from './common/member';
 import { createMessage } from './common/message';
+import { createOrganization } from './common/organization';
 import { publishPost } from './common/post';
 import { createRoom } from './common/room';
 import { createUniqueName } from './common/unique-name';
@@ -139,18 +140,23 @@ test.describe('앱 셸 데스크톱 1440px', () => {
     await expect(mainNavigation.getByRole('link', { name: /^활동\s*읽지 않은 알림 있음$/ })).toBeVisible();
   });
 
-  test('Tab 키로 메뉴, 참여한 방, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
+  test('Tab 키로 메뉴, 참여한 방, 팔로우한 조직, 내 프로필에 닿고 포커스 링이 보인다', async ({ context, page }) => {
     const myName = createUniqueName('김디비');
     await loginAsMember(context, myName);
     const roomName = createUniqueName('PostgreSQL');
     await createRoom(context, roomName);
+    const organizationName = createUniqueName('운영 DB 길드');
+    const organizationId = await createOrganization(context, { name: organizationName });
+    await followOrganization(context, organizationId);
     const room = sidebarPanel(page).getByRole('link', { name: roomName });
+    const organization = sidebarPanel(page).getByRole('link', { name: organizationName });
     await page.goto('/search');
     // 로그인 확인이 끝나야 "활동", "글쓰기", 내 프로필이 나타난다.
     await waitForAppReady(page);
     const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
 
     await expect(room).toBeVisible();
+    await expect(organization).toBeVisible();
     await expectTabReachesWithFocusRing(
       page,
       [
@@ -158,6 +164,7 @@ test.describe('앱 셸 데스크톱 1440px', () => {
         page.getByRole('button', { name: '사이드바 접기' }),
         ...['홈', '검색', '방', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
         room,
+        organization,
         page.getByRole('button', { name: new RegExp(`${myName}\\s*내 프로필`) }),
       ],
       40,

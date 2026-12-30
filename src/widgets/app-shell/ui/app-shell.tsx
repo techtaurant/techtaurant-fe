@@ -17,14 +17,19 @@ type Props = {
 
 export function AppShell({ children }: Props) {
   const { isSidebarOpen, setIsSidebarOpen } = useSidebarOpen();
-  const { unreadKinds, joinedRooms } = useUnreadKinds();
+  const { unreadKinds, joinedRooms, isLibraryReady } = useUnreadKinds();
   const [isProfileEditDialogOpen, setIsProfileEditDialogOpen] = useState(false);
   const openProfileEditDialog = () => setIsProfileEditDialogOpen(true);
 
   return (
     <div className={cn('bg-background px-safe-area', 'md:bg-canvas')}>
       <SidebarProvider open={isSidebarOpen} onOpenChange={setIsSidebarOpen} className={cn('flex-col', 'md:flex-row')}>
-        <AppSidebar joinedRooms={joinedRooms} unreadKinds={unreadKinds} onProfileEditOpen={openProfileEditDialog} />
+        <AppSidebar
+          isLibraryReady={isLibraryReady}
+          joinedRooms={joinedRooms}
+          unreadKinds={unreadKinds}
+          onProfileEditOpen={openProfileEditDialog}
+        />
         <MobileAppBar onProfileEditOpen={openProfileEditDialog} />
         <SidebarInset>
           {/* 본문 안에서 z-index를 쓰는 요소가 앱바와 하단 탭 위로 올라오지 않게 isolate로 가둔다. */}

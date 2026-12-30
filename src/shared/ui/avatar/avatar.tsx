@@ -27,12 +27,13 @@ function Avatar({
 }
 
 function AvatarImage({
+  shape = 'circle',
   className,
   alt,
   src,
   onError,
   ...props
-}: React.ComponentProps<typeof Image> & { sizes: string }) {
+}: React.ComponentProps<typeof Image> & { sizes: string; shape?: 'circle' | 'square' }) {
   const [failedSrc, setFailedSrc] = React.useState<typeof src>();
 
   const handleImageError: React.ReactEventHandler<HTMLImageElement> = (event) => {
@@ -48,7 +49,7 @@ function AvatarImage({
       src={src}
       alt={alt}
       fill
-      className={cn('rounded-full object-cover', className)}
+      className={cn('object-cover', shape === 'square' ? 'rounded-md' : 'rounded-full', className)}
       onError={handleImageError}
       {...props}
     />
