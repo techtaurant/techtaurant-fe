@@ -33,15 +33,7 @@ export function ActivityRowActions({ actor, notification }: Props) {
 function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
   const actionsRef = useRef<HTMLDivElement>(null);
   const [shouldFocus, setShouldFocus] = useState(false);
-  const {
-    isFollowingPending,
-    isFollowingLoadError,
-    refetchFollowings,
-    isFollowing,
-    isFollowMutationPending,
-    isUpdating,
-    toggleFollow,
-  } = useUserFollow({
+  const follow = useUserFollow({
     userId: actor.id,
     onSuccess: () => toast.success(`${actor.name} 님을 맞팔로우했어요`),
     onError: () => {
@@ -52,48 +44,52 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
 
   const retry = () => {
     // 버튼이 사라져도 같은 자리에 초점을 두면 빈 곳을 눌러 떠난 경우와 구분할 수 있다.
-    actionsRef.current?.focus();
-    void refetchFollowings();
+    actionsRef.current?.focus({ preventScroll: true });
+    void follow.refetchFollowings();
   };
 
   useLayoutEffect(() => {
     const actions = actionsRef.current;
-    if (!actions || document.activeElement !== actions || isFollowingPending) return;
-    actions.querySelector<HTMLElement>('button, [tabindex="-1"]')?.focus();
+    if (!actions || document.activeElement !== actions) return;
+    if (follow.isFollowingPending || follow.isFollowMutationPending) return;
+    actions.querySelector<HTMLElement>('button, [tabindex="-1"]')?.focus({ preventScroll: true });
   });
 
   const followBack = () => {
     // 성공 콜백보다 먼저 같은 사람의 모든 행이 바뀔 수 있어 누른 행에 미리 표시한다.
-    if (toggleFollow()) setShouldFocus(true);
+    if (follow.toggleFollow()) {
+      actionsRef.current?.focus({ preventScroll: true });
+      setShouldFocus(true);
+    }
   };
 
   let action: ReactNode;
-  if (isFollowingPending) {
+  if (follow.isFollowingPending) {
     action = <Skeleton role="status" aria-label={LOADING} className="h-8 w-21" />;
-  } else if (isFollowingLoadError) {
+  } else if (follow.isFollowingLoadError) {
     action = (
       <>
         <span className="text-muted-foreground text-sm break-keep">{LOAD_FAILED}</span>
-        <Button variant="outline" className={ROW_ACTION_CLASS} onClick={retry}>
+        <Button ref={preserveRetryFocus} variant="outline" className={ROW_ACTION_CLASS} onClick={retry}>
           다시 시도
         </Button>
       </>
     );
-  } else if (isFollowing) {
+  } else if (follow.isFollowing) {
     action = <RowActionResult text={FOLLOWED} shouldFocus={shouldFocus} />;
   } else {
     action = (
       <Button
         variant="outline"
         aria-label={`${actor.name} 님 ${FOLLOW_BACK}`}
-        aria-busy={isFollowMutationPending || undefined}
+        aria-busy={follow.isFollowMutationPending || undefined}
         className={ROW_ACTION_CLASS}
-        disabled={isUpdating}
+        disabled={follow.isUpdating}
         focusableWhenDisabled
         onClick={followBack}
       >
-        <span className={isFollowMutationPending ? 'invisible' : undefined}>{FOLLOW_BACK}</span>
-        {isFollowMutationPending && <Spinner aria-hidden className="absolute" />}
+        <span className={follow.isFollowMutationPending ? 'invisible' : undefined}>{FOLLOW_BACK}</span>
+        {follow.isFollowMutationPending && <Spinner aria-hidden className="absolute" />}
       </Button>
     );
   }
@@ -101,7 +97,17 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
   return <PlacedRowActions ref={actionsRef}>{action}</PlacedRowActions>;
 }
 
-const focusResult = (element: HTMLSpanElement | null) => element?.focus();
+const focusResult = (element: HTMLElement | null) => {
+  if (element?.parentElement === document.activeElement) element.focus({ preventScroll: true });
+};
+
+// 탭으로 돌아오면 자동 재조회로 다시 시도 버튼이 사라질 수 있다.
+function preserveRetryFocus(button: HTMLElement | null) {
+  focusResult(button);
+  return () => {
+    if (button && document.activeElement === button) button.parentElement?.focus({ preventScroll: true });
+  };
+}
 
 function RowActionResult({ text, shouldFocus }: { text: string; shouldFocus: boolean }) {
   return (
