@@ -41,6 +41,7 @@ describe('활동 맞팔로우', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     toast.dismiss();
     client.clear();
   });
@@ -270,6 +271,7 @@ describe('활동 맞팔로우', () => {
       (await row.findByRole('button', { name: '다시 시도' })).focus();
       await user.keyboard('{Enter}');
       await row.findByRole('status', { name: '팔로잉 목록을 불러오는 중' });
+      const checkScroll = watchResponseFocus();
       if (result === '다시 시도') retry.reject(new Error('API Error: 500'));
       else retry.resolve(result === '맞팔로우함' ? followingJun : { data: [] });
 
@@ -278,10 +280,52 @@ describe('활동 맞팔로우', () => {
           ? await row.findByText(result)
           : await row.findByRole('button', result === '맞팔로우' ? followButton : { name: result });
       expect(target).toHaveFocus();
+      checkScroll(true);
       expect(otherFocus).not.toHaveBeenCalled();
       expect(request.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET']);
     },
   );
+
+  it.each([
+    ['다시 시도', '빈 곳'],
+    ['다시 시도', '다른 버튼'],
+    ['맞팔로우', '빈 곳'],
+    ['맞팔로우', '다른 버튼'],
+    ['맞팔로우', '누른 행'],
+  ])('%s 응답 뒤 스크롤 없이 포커스를 유지한다 (%s)', async (action, move) => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<unknown>();
+    const retry = action === '다시 시도';
+    if (retry) {
+      client.removeQueries({ queryKey: getUserFollowingsQueryKey('me') });
+      request.mockRejectedValueOnce(new Error('API Error: 500'));
+    }
+    request.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(followingJun);
+    renderRows(follow, { ...follow, id: 'again' });
+    render(<button>다른 버튼</button>);
+    const [first, second] = screen.getAllByRole('listitem');
+    const row = within(second);
+    const other = screen.getByRole('button', { name: '다른 버튼' });
+    const otherFocus = jest.fn();
+    first.addEventListener('focusin', otherFocus);
+
+    (await row.findByRole('button', retry ? { name: action } : followButton)).focus();
+    await user.keyboard('{Enter}');
+    if (retry) await row.findByRole('status');
+    else await waitFor(() => expect(followPosts()).toHaveLength(1));
+    if (move === '빈 곳') await user.click(document.body);
+    if (move === '다른 버튼') await user.click(other);
+    const movedTo = move === '빈 곳' ? document.body : move === '다른 버튼' ? other : null;
+    if (movedTo) expect(movedTo).toHaveFocus();
+    const checkScroll = watchResponseFocus();
+    pending.resolve(retry ? followingJun : { data: { userId: jun.id } });
+
+    const result = await row.findByText('맞팔로우함');
+    if (!retry) await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(movedTo ?? result).toHaveFocus();
+    expect(otherFocus).not.toHaveBeenCalled();
+    checkScroll(!movedTo);
+  });
 
   it('조회 재시도 중 다른 행의 링크로 옮긴 포커스를 다시 실패해도 가져오지 않는다', async () => {
     client.removeQueries({ queryKey: getUserFollowingsQueryKey('me') });
@@ -477,5 +521,14 @@ async function startFollow(button: HTMLElement) {
   return async () => {
     pending.resolve({ data: { userId: jun.id } });
     await waitFor(() => expect(client.isMutating()).toBe(0));
+  };
+}
+
+function watchResponseFocus() {
+  const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+  const scroll = jest.spyOn(Element.prototype, 'scrollIntoView');
+  return (shouldFocus: boolean) => {
+    expect(scroll).not.toHaveBeenCalled();
+    expect(focus.mock.calls.map(([options]) => options?.preventScroll)).toEqual(shouldFocus ? [true] : []);
   };
 }
