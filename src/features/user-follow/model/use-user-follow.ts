@@ -67,5 +67,12 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
     mutation.mutate({ targetUserId: userId });
   };
 
-  return { isAuthPending, isFollowing, isUpdating, isOwnUser, toggleFollow };
+  return {
+    isAuthPending,
+    isFollowingPending: followingsQuery.isPending,
+    isFollowing,
+    isUpdating,
+    isOwnUser,
+    toggleFollow,
+  };
 };

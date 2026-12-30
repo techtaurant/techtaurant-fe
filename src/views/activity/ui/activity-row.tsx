@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
 import { Item, ItemContent, ItemDescription, ItemMedia } from '@/shared/ui/item';
 import { getActivityTargetPath } from '@/views/activity/lib/get-activity-target-path';
+import { ActivityRowActions } from '@/views/activity/ui/activity-row-actions';
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
   REPLY: Reply,
@@ -71,6 +72,7 @@ export function ActivityRow({ notification, onRead }: Props) {
             </p>
           </Link>
         </ItemContent>
+        <ActivityRowActions actor={actor} notification={notification} />
       </Item>
     </div>
   );
