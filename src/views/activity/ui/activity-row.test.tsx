@@ -1,10 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 
 import { createNotification } from '@/entities/notification/testing/create-notification';
+import { getMeQueryKey, getUserFollowingsQueryKey } from '@/entities/user';
 import { ActivityRow } from '@/views/activity/ui/activity-row';
 
-const renderRow = (notification: ReturnType<typeof createNotification>) =>
-  render(<ActivityRow notification={notification} onRead={jest.fn()} />);
+const renderRow = (notification: ReturnType<typeof createNotification>) => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(getMeQueryKey(), { data: { id: 'me' } });
+  client.setQueryData(getUserFollowingsQueryKey('me'), { data: [] });
+  return render(
+    <QueryClientProvider client={client}>
+      <ActivityRow notification={notification} onRead={jest.fn()} />
+    </QueryClientProvider>,
+  );
+};
 
 describe('활동 행', () => {
   it('가입을 요청한 사람, 문구, 남긴 글, 장소와 시각을 보여 주고 요청 탭으로 연결한다', () => {
