@@ -28,13 +28,14 @@ import { PageColumn } from '@/shared/ui/page-column';
 
 const LOAD_ERROR = '대화를 불러오지 못했어요.';
 const OLDER_ERROR = '이전 대화를 불러오지 못했어요.';
+const NEWER_ERROR = '다음 대화를 불러오지 못했어요.';
 const EMPTY_TITLE = '아직 대화가 없어요';
 const EMPTY_DESCRIPTION = '태그가 붙은 글과 링크, 메시지가 올라오면 여기에 모여요.';
 
 export function RoomConversation({ room }: { room: RoomResponse }) {
   const conversation = useGetRoomMessages({ roomId: room.id });
-  const { data, isPending, isFetchingPreviousPage, isFetchNextPageError, refetch } = conversation;
-  const { readOlder, readNewer, olderFailed } = useConversationPages(conversation);
+  const { data, isPending, isFetchingPreviousPage, isFetchingNextPage, refetch } = conversation;
+  const { readOlder, readNewer, olderFailed, newerFailed } = useConversationPages(conversation);
   if (isPending) return <ConversationSkeleton />;
   if (!data) return <LoadErrorState title={LOAD_ERROR} onRetry={refetch} />;
 
@@ -46,7 +47,7 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
         entry.thread ? [{ message: entry.thread.message, createdAt: entry.createdAt }] : [],
       ) ?? [],
   );
-  if (!messages.length && !first?.hasPrevious && !last?.hasNext)
+  if (!messages.length && !first?.hasPrevious && !last?.hasNext && !newerFailed)
     return (
       <Empty>
         <EmptyHeader>
@@ -95,7 +96,8 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
                 );
               })}
             </MessageScrollerContent>
-            {last?.hasNext && !isFetchNextPageError && <ConversationEdge key={last.nextCursor} read={readNewer} />}
+            {newerFailed && !isFetchingNextPage && <LoadErrorState title={NEWER_ERROR} onRetry={readNewer} />}
+            {last?.hasNext && !newerFailed && <ConversationEdge key={last.nextCursor} read={readNewer} />}
           </MessageScrollerViewport>
           <MessageScrollerButton size="icon" />
           <PendingConversationSkeleton />

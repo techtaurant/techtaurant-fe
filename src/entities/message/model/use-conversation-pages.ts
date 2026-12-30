@@ -9,31 +9,39 @@ export const useConversationPages = (conversation: Conversation) => {
   const { data, fetchPreviousPage, fetchNextPage, isFetching, refetch } = conversation;
   const first = data?.pages[0].data;
   const last = data?.pages.at(-1)?.data;
-  // 뒤를 읽으면 Query의 이전 쪽 실패 표시가 사라진다. 실패한 커서는 직접 다시 시도할 때까지 기억한다.
-  const [failedCursor, setFailedCursor] = useState<string>();
   const previousCursor = first?.previousCursor;
-  const olderFailed = !!failedCursor && failedCursor === previousCursor;
+  const nextCursor = last?.nextCursor;
+  const nextError = last?.hasNext && !isFetching && conversation.isFetchNextPageError;
+
+  // 다른 쪽을 읽거나 무효화하면 Query의 오류 표시가 사라져서 방향별로 실패한 커서를 기억한다.
+  const [failedPreviousCursor, setFailedPreviousCursor] = useState<string>();
+  const [failedNextCursor, setFailedNextCursor] = useState(nextError ? nextCursor : undefined);
+  const olderFailed = !!failedPreviousCursor && failedPreviousCursor === previousCursor;
+  const newerFailed = nextError || (!!failedNextCursor && failedNextCursor === nextCursor);
 
   // 양쪽 끝이 한꺼번에 보여도 먼저 시작한 요청을 취소하지 않는다.
   const readOlder = useCallback(async () => {
     if (isFetching) return;
     const result = await fetchPreviousPage({ cancelRefetch: false });
-    setFailedCursor(result.isFetchPreviousPageError ? previousCursor : undefined);
+    setFailedPreviousCursor(result.isFetchPreviousPageError ? previousCursor : undefined);
   }, [fetchPreviousPage, isFetching, previousCursor]);
 
-  const readNewer = useCallback(() => {
+  const readNewer = useCallback(async () => {
     if (isFetching || !last) return;
-    if (last.nextCursor) void fetchNextPage({ cancelRefetch: false });
-    else if (!first?.content.length) void refetch({ cancelRefetch: false });
-  }, [fetchNextPage, first, last, isFetching, refetch]);
+    if (nextCursor) {
+      const result = await fetchNextPage({ cancelRefetch: false });
+      // 끝까지 읽은 뒤의 새 글 확인은 다음 창 복귀 때도 허용한다.
+      if (last.hasNext || newerFailed) setFailedNextCursor(result.isFetchNextPageError ? nextCursor : undefined);
+    } else if (!first?.content.length) void refetch({ cancelRefetch: false });
+  }, [fetchNextPage, first, last, isFetching, newerFailed, nextCursor, refetch]);
 
   useEffect(
     () =>
       focusManager.subscribe((focused) => {
-        if (focused && last && !last.hasNext) readNewer();
+        if (focused && last && !last.hasNext && !newerFailed) void readNewer();
       }),
-    [last, readNewer],
+    [last, newerFailed, readNewer],
   );
 
-  return { readOlder, readNewer, olderFailed };
+  return { readOlder, readNewer, olderFailed, newerFailed };
 };
