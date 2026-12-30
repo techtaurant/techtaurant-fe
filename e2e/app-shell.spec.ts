@@ -168,26 +168,38 @@ test.describe('앱 셸 데스크톱 1440px', () => {
 test.describe('앱 셸 태블릿 1024px', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test('72px 아이콘 레일로 접혀 목록을 숨기고, 툴팁으로 이름을 보이며, 펼칠 수 있다', async ({ context, page }) => {
+  test(
+    '72px 아이콘 레일로 접혀 목록을 숨기고, 툴팁으로 이름을 보이며, 펼칠 수 있다',
+    { tag: '@no-api' },
+    async ({ page }) => {
+      await page.goto('/search');
+
+      await expect(sidebarPanel(page)).toBeVisible();
+      await expect(tabBar(page)).toBeHidden();
+      await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+
+      await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '검색' }).hover();
+      await expect(page.locator('[data-slot="tooltip-content"]').filter({ hasText: '검색' })).toBeVisible();
+
+      await page.getByRole('button', { name: '사이드바 펼치기' }).click();
+
+      await expect.poll(() => widthOf(sidebarRail(page))).toBe(296);
+    },
+  );
+
+  test('아이콘 레일에서는 참여한 방을 숨기고 사이드바를 펼치면 보여 준다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     const name = createUniqueName('React');
     await createRoom(context, name);
     const room = sidebarPanel(page).getByRole('link', { name });
     await page.goto('/search');
-
-    await expect(sidebarPanel(page)).toBeVisible();
-    await expect(tabBar(page)).toBeHidden();
-    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
-
     await waitForAppReady(page);
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
     await expect(page.getByText('참여한 방')).toBeHidden();
     await expect(room).toBeHidden();
-    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '검색' }).hover();
-    await expect(page.locator('[data-slot="tooltip-content"]').filter({ hasText: '검색' })).toBeVisible();
 
     await page.getByRole('button', { name: '사이드바 펼치기' }).click();
 
-    await expect.poll(() => widthOf(sidebarRail(page))).toBe(296);
     await expect(page.getByText('참여한 방')).toBeVisible();
     await expect(room).toBeVisible();
   });
