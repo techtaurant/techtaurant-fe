@@ -8,6 +8,9 @@ import { getMyRoomsQueryKey, useGetMyRooms } from '@/entities/room';
 import { useGetMe } from '@/entities/user';
 import { ApiError } from '@/shared/api/api-error';
 
+// 조직 로고의 서명 주소가 15분 뒤 만료되므로 5분의 여유를 둔다.
+const ORGANIZATION_FOLLOWS_MAX_AGE_MS = 10 * 60 * 1000;
+
 export const useUnreadKinds = () => {
   const pathname = usePathname();
   const queryClient = useQueryClient();
@@ -36,7 +39,11 @@ export const useUnreadKinds = () => {
   useEffect(() => {
     void queryClient.refetchQueries({ queryKey: getMyRoomsQueryKey(), type: 'active' }, { cancelRefetch: false });
     void queryClient.refetchQueries(
-      { queryKey: getMyOrganizationFollowsQueryKey(), type: 'active' },
+      {
+        queryKey: getMyOrganizationFollowsQueryKey(),
+        type: 'active',
+        predicate: ({ state }) => Date.now() - state.dataUpdatedAt > ORGANIZATION_FOLLOWS_MAX_AGE_MS,
+      },
       { cancelRefetch: false },
     );
     queryClient.refetchQueries(
