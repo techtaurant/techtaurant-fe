@@ -8,9 +8,10 @@ const RETRY_LABEL = '다시 시도';
 type Props = {
   title: string;
   onRetry: () => void;
+  retryDisabled?: boolean;
 };
 
-export function LoadErrorState({ title, onRetry }: Props) {
+export function LoadErrorState({ title, onRetry, retryDisabled }: Props) {
   return (
     <Empty>
       <EmptyHeader>
@@ -20,8 +21,14 @@ export function LoadErrorState({ title, onRetry }: Props) {
         <EmptyTitle>{title}</EmptyTitle>
       </EmptyHeader>
       <EmptyContent>
-        <Button variant="outline" onClick={onRetry}>
-          {RETRY_LABEL}
+        <Button
+          variant="outline"
+          disabled={retryDisabled}
+          focusableWhenDisabled={retryDisabled}
+          className="aria-disabled:cursor-not-allowed aria-disabled:active:translate-y-0"
+          onClick={onRetry}
+        >
+          <span className={retryDisabled ? 'opacity-50' : undefined}>{RETRY_LABEL}</span>
         </Button>
       </EmptyContent>
     </Empty>

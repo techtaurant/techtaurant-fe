@@ -35,21 +35,23 @@ export function LoginRequired({ children }: Props) {
   }
 
   // 재조회가 401로 실패해도 남아 있는 me를 믿는다. 이때 안내로 바꾸면 글쓰기 화면에서 쓰던 글이 사라진다.
-  if (!me) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>
-            <h1>{TITLE}</h1>
-          </EmptyTitle>
-          <EmptyDescription>{DESCRIPTION}</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <LoginButton />
-        </EmptyContent>
-      </Empty>
-    );
-  }
+  if (!me) return <LoginPrompt />;
 
   return children;
+}
+
+export function LoginPrompt() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>
+          <h1>{TITLE}</h1>
+        </EmptyTitle>
+        <EmptyDescription>{DESCRIPTION}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <LoginButton />
+      </EmptyContent>
+    </Empty>
+  );
 }
