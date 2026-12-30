@@ -1,11 +1,14 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLayoutEffect, useRef } from 'react';
 
+import { getThreadRepliesQueryKey } from '@/entities/message/api/use-get-message-replies';
 import { useRecordMessageView } from '@/entities/message/api/use-record-message-view';
 import { MessageReplyList } from '@/entities/message/ui/message-reply-list';
 import { MessageRow, type RenderMessageRow } from '@/entities/message/ui/message-row';
 import type { MessageThreadResponse } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 import { MessageGroup } from '@/shared/ui/message';
 
 type Props = {
@@ -23,10 +26,14 @@ export function MessageThread(props: Props) {
 function Thread({ thread, renderRow = renderMessageRow, onExpandedChange }: Props) {
   const { message, replies, directReplyCount } = thread;
   const { mutate } = useRecordMessageView();
-  const instanceId = useId();
-  const [source, setSource] = useState({ thread, version: 0 });
-  // 새 묶음이 오면 이전 조회와 늦은 응답을 분리하되, 펼쳐 둔 목록은 그대로 둔다.
-  if (thread !== source.thread) setSource({ thread, version: source.version + 1 });
+  const queryClient = useQueryClient();
+  const previous = useRef(thread);
+
+  useLayoutEffect(() => {
+    if (previous.current === thread) return;
+    previous.current = thread;
+    void refetchWithNewRequest(queryClient, getThreadRepliesQueryKey(message.id));
+  }, [message.id, queryClient, thread]);
 
   const recorded = useRef(false);
   const expandedLists = useRef(0);
@@ -51,7 +58,7 @@ function Thread({ thread, renderRow = renderMessageRow, onExpandedChange }: Prop
         {directReplyCount > 0 && (
           <MessageReplyList
             rootMessageId={message.id}
-            threadVersion={`${instanceId}-${source.version}`}
+            threadReplies={replies}
             parentId={message.id}
             replies={replies}
             total={directReplyCount}

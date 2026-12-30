@@ -13,7 +13,8 @@ const REPLY_PAGE_SIZE = 100;
 
 type Props = {
   rootMessageId: string;
-  threadVersion: string;
+  threadReplies: MessageResponse[];
+  previousReplies?: MessageResponse[];
   readingAll?: boolean;
   parentId: string;
   replies: MessageResponse[];
@@ -33,18 +34,22 @@ function useReplyList(props: Props) {
   const incomplete = preview.length < total;
   // 1단을 다시 읽으면 2단도 함께 오므로 같은 답글을 따로 요청하지 않는다.
   const needsReplies = wantsExpanded && incomplete && !props.readingAll;
-  const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = useGetMessageReplies({
+  const query = useGetMessageReplies({
     rootMessageId,
     messageId: parentId,
-    threadVersion: props.threadVersion,
     size: REPLY_PAGE_SIZE,
     enabled: needsReplies,
   });
 
+  // 미리보기가 바뀐 시점의 캐시와, 그 뒤 도착한 조회 결과를 구분한다.
+  const { data, dataUpdatedAt, hasNextPage, isFetching, isError, fetchNextPage, refetch } = query;
+  const snapshot = { replies: props.threadReplies, dataUpdatedAt, errors: query.errorUpdateCount };
+  const [source, setSource] = useState({ ...snapshot, refreshing: false });
+  if (source.replies !== props.threadReplies) setSource({ ...snapshot, refreshing: needsReplies });
   const loaded = data !== undefined && !hasNextPage;
   // 처음 펼칠 때만 마지막 쪽을 기다린다. 갱신 중에는 새 미리보기를 펼친 채 보여 준다.
   if (status === 'requested' && (!incomplete || loaded)) setStatus('open');
-  if (needsReplies && !loaded && isError && !isFetching) setStatus('failed');
+  if (status === 'requested' && needsReplies && !loaded && isError && !isFetching) setStatus('failed');
 
   useEffect(() => {
     if (status === 'failed') toast.error('답글을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -73,14 +78,35 @@ function useReplyList(props: Props) {
     setStatus(open ? 'requested' : 'closed');
   };
 
-  // 지금 받은 thread에서 읽은 전체 목록은 접어도 유지하고, 표시할 행 수만 줄인다.
-  const entries = loaded && incomplete ? buildReplyEntries(data, parentId, depth) : preview;
-  return { depth, entries, isExpanded, toggle, readingAll: depth === 1 && needsReplies && !loaded } as const;
+  const fetchedAfterPreview = loaded && dataUpdatedAt !== source.dataUpdatedAt;
+  const available = loaded || isExpanded ? data : undefined;
+  const { entries, previous } = mergeWithPreview(props, depth, preview, fetchedAfterPreview, available);
+  // 새 묶음을 받은 직후에는 1단 조회가 시작되기 전에도 2단이 먼저 요청하지 않게 한다.
+  const waiting = source.refreshing && !fetchedAfterPreview && source.errors === query.errorUpdateCount;
+  const readingAll = depth === 1 && needsReplies && (waiting || isFetching || (!loaded && !isError));
+  return { depth, entries, previous, isExpanded, toggle, readingAll } as const;
+}
+
+function mergeWithPreview(props: Props, depth: 1 | 2, preview: ReplyEntry[], newer: boolean, data?: MessageResponse[]) {
+  const previous = new Map<string, MessageResponse[]>();
+  const cached = data ?? props.previousReplies;
+  if (!cached || preview.length >= props.total) return { entries: preview, previous };
+  const fetched = buildReplyEntries(cached, props.parentId, depth);
+  if (newer) return { entries: fetched, previous };
+  if (!fetched.length) return { entries: preview, previous };
+
+  // 새 미리보기를 먼저 놓고, 다시 읽는 동안 그 밖의 행과 하위 목록을 유지한다.
+  const ids = new Set(preview.map(({ reply }) => reply.id));
+  const entries = [...preview, ...fetched.filter(({ reply }) => !ids.has(reply.id))].slice(0, props.total);
+  if (depth === 1) {
+    for (const entry of fetched) previous.set(entry.reply.id, entry.nestedReplies);
+  }
+  return { entries, previous };
 }
 
 export function MessageReplyList(props: Props) {
   const { rootMessageId, parentId, total, renderRow } = props;
-  const { depth, entries, isExpanded, toggle, readingAll } = useReplyList(props);
+  const { depth, entries, previous, isExpanded, toggle, readingAll } = useReplyList(props);
   const hasMore = total > PREVIEW_COUNT;
 
   const renderEntry = ({ reply, nestedReplies }: ReplyEntry, index: number) => {
@@ -100,7 +126,8 @@ export function MessageReplyList(props: Props) {
         {hasNestedReplies && (
           <MessageReplyList
             rootMessageId={rootMessageId}
-            threadVersion={props.threadVersion}
+            threadReplies={props.threadReplies}
+            previousReplies={previous.get(reply.id)}
             readingAll={readingAll}
             parentId={reply.id}
             replies={nestedReplies}
