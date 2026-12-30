@@ -8,6 +8,7 @@ export const ROOMS_PATH = '/rooms';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
+export const getProfileRepostsPath = (userId: string) => `${getProfilePath(userId)}?tab=reposts`;
 export const getRoomPath = (roomId: string) => `${ROOMS_PATH}/${roomId}`;
 export const getRoomFocusPath = (roomId: string, messageId: string) =>
   `${getRoomPath(roomId)}?focus=${encodeURIComponent(messageId)}`;
