@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { UserX } from 'lucide-react';
 
 import { type MessageResponse, refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import {
   getMyBannedUsersQueryKey,
   getUserFollowCountsQueryKey,
@@ -30,6 +31,7 @@ export const useMessageAuthorBlock = ({ author, onBlocked }: Params) => {
     // 메시지를 다시 읽으면 이 메뉴가 사라질 수 있다. mutate에 넘긴 함수는 그때 불리지 않으므로 여기에 둔다.
     mutation: {
       onSuccess: async () => {
+        refreshCachedNotifications(queryClient);
         // 차단하면 서버가 서로의 팔로우를 함께 풀어 두 사람의 수와 목록이 바뀐다.
         const userIds = me ? [me.id, author.id] : [author.id];
         const outdatedQueryKeys = [

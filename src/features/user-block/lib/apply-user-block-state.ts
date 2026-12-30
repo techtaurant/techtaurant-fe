@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { getCommentsQueryKey } from '@/entities/comment';
 import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import {
   getMyBannedUsersQueryKey,
   getUserFollowCountsQueryKey,
@@ -40,6 +41,7 @@ export const applyUserBlockState = async (queryClient: QueryClient, { userId, my
     ]),
   ];
   // 메시지와 글이 많으면 다시 읽기가 오래 걸린다. 결과를 알리는 일이 이를 기다리지 않게 한다.
+  refreshCachedNotifications(queryClient);
   void refreshCachedMessages(queryClient, isBanned ? userId : undefined);
   void refreshCachedBlockFilteredLists(queryClient);
   outdatedQueryKeys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));

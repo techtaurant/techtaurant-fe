@@ -1,5 +1,5 @@
 import { useDeleteCommentApi } from '@/shared/api/generated';
 
-export const useDeleteComment = () => {
-  return useDeleteCommentApi();
+export const useDeleteComment = (onSuccess: () => void) => {
+  return useDeleteCommentApi({ mutation: { onSuccess } });
 };

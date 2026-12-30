@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey, useDeletePost } from '@/entities/post-detail';
 import { removeCachedPost } from '@/entities/post-list';
 import { getUserProfileQueryKey } from '@/entities/user';
@@ -37,6 +38,7 @@ export const useDeletePostDetail = ({ authorId, onError, onSuccess, postId }: Pa
     onSuccess();
     queryClient.removeQueries({ queryKey: getPostDetailQueryKey(postId) });
     void removeCachedPost(queryClient, postId);
+    refreshCachedNotifications(queryClient);
     void refreshCachedMessages(queryClient);
     void queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(authorId) });
   };

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import { createNotification } from '@/entities/notification/testing/create-notification';
 import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { ActivityView } from '@/views/activity/ui/activity-view';
 
@@ -11,28 +12,16 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 const FOLLOWER_ID = 'c7e2b4d8-1f69-4e03-8d5a-2b9c6a7f3e41';
 const POST_ID = '0b9f5c1e-3d2a-4c77-9a41-6f0e2d8b7c15';
 
-const unreadFollow: NotificationListItemResponse = {
-  id: 'unread-follow',
-  type: 'FOLLOW',
-  category: 'FOLLOW',
-  payloadHtml: '<strong>하나</strong>님이 팔로우했습니다',
-  actionText: '나를 팔로우해요',
-  thumbnailUrl: '',
-  isRead: false,
-  createdAt: '2026-12-25T01:52:00Z',
-  arguments: [{ targetType: 'USER', targetId: FOLLOWER_ID }],
-};
-const unreadComment: NotificationListItemResponse = {
-  ...unreadFollow,
+const unreadFollow = createNotification({ arguments: [{ targetType: 'USER', targetId: FOLLOWER_ID }] });
+const unreadComment = createNotification({
   id: 'unread-comment',
   type: 'POST_COMMENT',
   category: 'REPLY',
   payloadHtml: '<strong>두리</strong>님이 댓글을 남겼습니다',
   actionText: '내 글에 댓글을 남겼어요',
   arguments: [{ targetType: 'POST', targetId: POST_ID }],
-};
-const readLike: NotificationListItemResponse = {
-  ...unreadFollow,
+});
+const readLike = createNotification({
   id: 'read-like',
   type: 'POST_LIKE',
   category: 'LIKE',
@@ -40,16 +29,15 @@ const readLike: NotificationListItemResponse = {
   actionText: '내 글을 추천했어요',
   isRead: true,
   arguments: [{ targetType: 'POST', targetId: POST_ID }],
-};
-const unreadOrganizationInvite: NotificationListItemResponse = {
-  ...unreadFollow,
+});
+const unreadOrganizationInvite = createNotification({
   id: 'unread-organization-invite',
   type: 'ORGANIZATION_INVITE',
   category: 'ORGANIZATION',
   payloadHtml: '<strong>나리</strong>님이 조직에 초대했습니다',
   actionText: '조직에 초대했어요',
   arguments: [{ targetType: 'ORGANIZATION', targetId: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f' }],
-};
+});
 
 const createJsonResponse = (data: unknown) =>
   ({
@@ -179,16 +167,19 @@ describe('활동 화면', () => {
     expect(screen.queryByText('알림을 불러오지 못했습니다.')).not.toBeInTheDocument();
   });
 
-  it('조직 알림은 눌러도 옮겨 가지 않고 읽음으로 바꾸지 않는다', async () => {
+  it('조직 초대와 팔로우를 차례로 누르면 각각 읽음으로 바꾸고 조직과 프로필로 간다', async () => {
     respondWithNotifications([unreadOrganizationInvite, unreadFollow]);
     renderActivityView();
 
     fireEvent.click(await screen.findByRole('button', { name: /초대했습니다/ }));
-    // 읽음 요청은 누른 뒤에 나가므로, 뒤이어 누른 팔로우 알림의 요청까지 기다려 그것만 나갔는지 본다.
     fireEvent.click(screen.getByRole('button', { name: /팔로우했습니다/ }));
 
-    await waitFor(() => expect(getReadRequestBodies()).toContainEqual({ notificationIds: [unreadFollow.id] }));
-    expect(getReadRequestBodies()).toHaveLength(1);
-    expect(mockPush.mock.calls).toEqual([[`/users/${FOLLOWER_ID}`]]);
+    await waitFor(() =>
+      expect(getReadRequestBodies()).toEqual([
+        { notificationIds: [unreadOrganizationInvite.id] },
+        { notificationIds: [unreadFollow.id] },
+      ]),
+    );
+    expect(mockPush.mock.calls).toEqual([['/orgs/3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f'], [`/users/${FOLLOWER_ID}`]]);
   });
 });
