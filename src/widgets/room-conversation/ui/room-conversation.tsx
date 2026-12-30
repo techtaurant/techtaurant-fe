@@ -33,8 +33,8 @@ const EMPTY_DESCRIPTION = '태그가 붙은 글과 링크, 메시지가 올라�
 
 export function RoomConversation({ room }: { room: RoomResponse }) {
   const conversation = useGetRoomMessages({ roomId: room.id });
-  const { data, isFetching, isPending, isFetchPreviousPageError, isFetchNextPageError, refetch } = conversation;
-  const { readOlder, readNewer } = useConversationPages(conversation);
+  const { data, isPending, isFetchingPreviousPage, isFetchNextPageError, refetch } = conversation;
+  const { readOlder, readNewer, olderFailed } = useConversationPages(conversation);
   if (isPending) return <ConversationSkeleton />;
   if (!data) return <LoadErrorState title={LOAD_ERROR} onRetry={refetch} />;
 
@@ -66,10 +66,8 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
       <div className="@container flex min-h-0 flex-1 flex-col">
         <MessageScroller>
           <MessageScrollerViewport aria-label={`#${room.name} 대화`} className="overflow-x-hidden">
-            {!isFetching && isFetchPreviousPageError && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
-            {first?.hasPrevious && !isFetchPreviousPageError && (
-              <ConversationEdge key={first.previousCursor} read={readOlder} />
-            )}
+            {olderFailed && !isFetchingPreviousPage && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
+            {first?.hasPrevious && !olderFailed && <ConversationEdge key={first.previousCursor} read={readOlder} />}
             <MessageScrollerContent spacing="flush">
               {messages.map(({ message, createdAt }, index) => {
                 const { id } = message;
