@@ -1,12 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import type { CustomFetchInit } from '@/shared/api/custom-fetch';
-import { prefetchGetUserOrganizationsApiQuery, useGetUserOrganizationsApi } from '@/shared/api/generated';
+import {
+  getGetUserOrganizationsApiQueryKey,
+  prefetchGetUserOrganizationsApiQuery,
+  useGetUserOrganizationsApi,
+} from '@/shared/api/generated';
 
 type Params = {
   userId: string;
   options?: CustomFetchInit;
 };
+
+export const getUserOrganizationsQueryKey = (userId: string) => getGetUserOrganizationsApiQueryKey(userId);
 
 export const useGetUserOrganizations = (userId: string) => {
   return useGetUserOrganizationsApi(userId, {
