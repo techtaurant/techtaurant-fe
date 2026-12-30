@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
+import { RoomMembershipActions } from '@/features/room-membership';
 import type { RoomResponse } from '@/shared/api/generated';
 import { ROOMS_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -41,6 +42,7 @@ export function RoomHeader({ room }: Props) {
             <p className="text-base wrap-break-word">{getRoomDescription(room)}</p>
             <p className="text-sm">참여 {room.memberCount.toLocaleString('ko-KR')}명</p>
           </div>
+          <RoomMembershipActions roomId={room.id} />
         </div>
       </PageColumn>
     </header>
