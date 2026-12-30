@@ -5,7 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
-import { getMeQueryKey, getUserProfileImageQueryKey, getUserProfileQueryKey } from '@/entities/user';
+import {
+  getMeQueryKey,
+  getUserFollowersQueryKey,
+  getUserFollowingsQueryKey,
+  getUserProfileImageQueryKey,
+  getUserProfileQueryKey,
+} from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { ProfileEditButton } from '@/features/profile-edit/ui/profile-edit-button';
 import type { UserResponse } from '@/shared/api/generated';
@@ -23,6 +29,8 @@ const me: UserResponse = {
 };
 const SAVE_FAILED_MESSAGE = '프로필을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const NAME_TAKEN_MESSAGE = '이미 사용 중인 이름이에요.';
+const HANDLE_TAKEN_MESSAGE = '이미 사용 중인 아이디예요.';
+const HANDLE_NOT_ALLOWED_MESSAGE = '쓸 수 없는 아이디예요.';
 
 const createResponse = (httpStatus: number, data: unknown = null, customStatusCode = httpStatus, message = '') =>
   ({
@@ -82,6 +90,8 @@ const selectPhoto = async (user: ReturnType<typeof userEvent.setup>, file: File)
 };
 
 const getShownPhotoUrl = () => screen.getByRole('dialog').querySelector('img')?.getAttribute('src') ?? null;
+
+const getHandleInput = () => screen.getByRole('textbox', { name: '아이디' });
 
 const findNameInput = () => screen.findByRole('textbox', { name: '이름' });
 
@@ -471,5 +481,139 @@ describe('프로필 편집 창', () => {
     await waitFor(() => expect(saveMe).toHaveBeenCalledTimes(2));
     expect(uploadPhoto).toHaveBeenCalledTimes(2);
     expect(saveMe).toHaveBeenLastCalledWith({ name: '로키', serviceProfileImageAttachmentId: 'photo-id' });
+  });
+
+  it('사진이 없는 사람이 이름만 바꾸면, 저장 응답에 기본 그림의 주소가 와도 프로필은 사진이 없는 그대로다', async () => {
+    const defaultPhotoUrl = 'https://api.test/static/images/user-thumbnail.png';
+    saveMe.mockResolvedValue(createResponse(200, { ...me, name: '로키', profileImageUrl: defaultPhotoUrl }));
+    const { user, queryClient, nameInput, saveButton } = await openEditor({ ...me, profileImageUrl: defaultPhotoUrl });
+    queryClient.setQueryData(getUserProfileQueryKey(me.id), {
+      data: createUserProfile({ id: me.id, name: me.name, profileImageUrl: null }),
+    });
+    await replaceText(user, nameInput, '로키');
+
+    await user.click(saveButton);
+
+    await waitForEditorToClose();
+    expect(queryClient.getQueryData(getUserProfileQueryKey(me.id))).toHaveProperty('data.name', '로키');
+    expect(queryClient.getQueryData(getUserProfileQueryKey(me.id))).toHaveProperty('data.profileImageUrl', null);
+  });
+
+  it('아이디에 대문자를 치면 소문자로 바뀌고, 저장하면 아이디만 보낸다', async () => {
+    const { user, saveButton } = await openEditor();
+    expect(getHandleInput()).toHaveValue(me.handle);
+
+    await replaceText(user, getHandleInput(), 'Hana_Kim');
+
+    expect(getHandleInput()).toHaveValue('hana_kim');
+    expect(getHandleInput()).toHaveAccessibleDescription('영문 소문자, 숫자, 점, 밑줄, 붙임표로 3~30자');
+
+    await user.click(saveButton);
+
+    await waitForEditorToClose();
+    expect(saveMe.mock.calls).toEqual([[{ handle: 'hana_kim' }]]);
+  });
+
+  it('붙여 넣은 아이디에서 앞의 골뱅이표와 앞뒤 공백을 빼고 30자까지만 받는다', async () => {
+    const { user } = await openEditor();
+    await user.clear(getHandleInput());
+
+    await user.paste(` @${'A'.repeat(31)} `);
+
+    expect(getHandleInput()).toHaveValue('a'.repeat(30));
+  });
+
+  it.each([
+    { handle: 'ab', reason: '아이디는 3자부터 쓸 수 있어요.' },
+    { handle: '하나둘', reason: '영문 소문자, 숫자, 점, 밑줄, 붙임표만 쓸 수 있어요.' },
+    { handle: '_hana', reason: '영문이나 숫자로 시작하고, 점으로 끝나지 않아야 해요.' },
+    { handle: 'hana.', reason: '영문이나 숫자로 시작하고, 점으로 끝나지 않아야 해요.' },
+  ])('아이디가 "$handle"이면 칸 아래에 이유가 보이고 저장할 수 없다', async ({ handle, reason }) => {
+    const { user, saveButton } = await openEditor();
+
+    await replaceText(user, getHandleInput(), handle);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(reason);
+    expect(getHandleInput()).toHaveAccessibleDescription(expect.stringContaining(reason));
+    expect(saveButton).toBeDisabled();
+  });
+
+  it.each([
+    {
+      situation: '다른 사람이 쓰는',
+      handle: 'loki',
+      response: createResponse(409, null, 1011),
+      reason: HANDLE_TAKEN_MESSAGE,
+    },
+    {
+      situation: '서버가 받지 않는',
+      handle: 'admin',
+      response: createResponse(400),
+      reason: HANDLE_NOT_ALLOWED_MESSAGE,
+    },
+  ])(
+    '$situation 아이디면 칸 아래에 알리고 쓴 값을 남기며, 이름이 아니라 아이디를 고쳐야 사라진다',
+    async ({ handle, response, reason }) => {
+      saveMe.mockResolvedValue(response);
+      const { user, nameInput, saveButton } = await openEditor();
+      await replaceText(user, getHandleInput(), handle);
+
+      await user.click(saveButton);
+
+      await waitFor(() => expect(getHandleInput()).toHaveAccessibleDescription(expect.stringContaining(reason)));
+      expect(getHandleInput()).toHaveValue(handle);
+      expect(nameInput).toBeValid();
+      expect(screen.queryByText(SAVE_FAILED_MESSAGE)).not.toBeInTheDocument();
+
+      await user.type(nameInput, '2');
+      expect(screen.getByText(reason)).toBeInTheDocument();
+
+      await user.type(getHandleInput(), '2');
+      expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    },
+  );
+
+  it('사진 올리기가 400으로 거절되면 아이디 탓으로 보이지 않고 토스트로 알린다', async () => {
+    issueUploadUrl.mockResolvedValue(createResponse(400, null, 400, '올릴 수 없는 파일입니다'));
+    const { user, saveButton } = await openEditor();
+    await selectPhoto(user, PNG);
+    await replaceText(user, getHandleInput(), 'loki');
+
+    await user.click(saveButton);
+
+    expect(await screen.findByText('올릴 수 없는 파일입니다')).toBeInTheDocument();
+    expect(screen.queryByText(HANDLE_NOT_ALLOWED_MESSAGE)).not.toBeInTheDocument();
+    expect(getHandleInput()).toHaveValue('loki');
+  });
+
+  it('아이디를 저장하면 내 정보와 프로필의 아이디를 바로 바꾸고, 둘 다 다시 읽게 한다', async () => {
+    const { user, queryClient, saveButton } = await openEditor();
+    saveMe.mockResolvedValue(createResponse(200, { ...me, handle: 'loki' }));
+    readMe.mockResolvedValue(createResponse(500));
+    queryClient.setQueryData(getUserProfileQueryKey(me.id), {
+      data: createUserProfile({ id: me.id, handle: me.handle }),
+    });
+    await replaceText(user, getHandleInput(), 'loki');
+
+    await user.click(saveButton);
+
+    await waitForEditorToClose();
+    expect(queryClient.getQueryData(getMeQueryKey())).toHaveProperty('data.handle', 'loki');
+    expect(queryClient.getQueryData(getUserProfileQueryKey(me.id))).toHaveProperty('data.handle', 'loki');
+    expect(readMe).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryState(getUserProfileQueryKey(me.id))?.isInvalidated).toBe(true);
+  });
+
+  it('아이디를 저장하면 내 줄이 보일 수 있는 다른 사람의 팔로워와 팔로잉 목록을 다시 읽게 한다', async () => {
+    const { user, queryClient, saveButton } = await openEditor();
+    const followListQueryKeys = [getUserFollowersQueryKey('other-id'), getUserFollowingsQueryKey('other-id')];
+    followListQueryKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, { data: [] }));
+    await replaceText(user, getHandleInput(), 'loki');
+
+    await user.click(saveButton);
+
+    await waitForEditorToClose();
+    const invalidatedStates = followListQueryKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated);
+    expect(invalidatedStates).toEqual([true, true]);
   });
 });
