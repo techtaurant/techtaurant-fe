@@ -6,6 +6,7 @@ import {
   useMarkNotificationsRead,
 } from '@/entities/notification';
 import { useGetMe } from '@/entities/user';
+import { LoginPrompt } from '@/features/auth';
 import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/button';
 import { PageColumn } from '@/shared/ui/page-column';
@@ -15,7 +16,8 @@ import { ActivityListSkeleton } from '@/views/activity/ui/activity-list-skeleton
 export function ActivityView() {
   const { data: me, error, isPending, refetch } = useGetMe();
   if (isPending) return <ActivityListSkeleton />;
-  if (!me || (error instanceof ApiError && error.httpStatus === 401)) {
+  if (error instanceof ApiError && error.httpStatus === 401) return <LoginPrompt />;
+  if (!me) {
     return <ActivityListError onRetry={() => refetch()} />;
   }
 
@@ -39,7 +41,8 @@ function AccountActivity({ viewerId }: { viewerId: string }) {
     markNotificationsRead({ data: { notificationIds } });
   };
 
-  const isMarkAllDisabled = unreadCount === 0 || isMarkingRead || !list.data || list.error?.httpStatus === 401;
+  if (list.error?.httpStatus === 401) return <LoginPrompt />;
+  const isMarkAllDisabled = unreadCount === 0 || isMarkingRead || !list.data;
 
   return (
     <PageColumn>

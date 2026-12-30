@@ -1,5 +1,6 @@
 import { BellOff } from 'lucide-react';
 import Link from 'next/link';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
 import type { useGetNotificationList } from '@/entities/notification';
 import { ROOMS_PATH } from '@/shared/config/navigation';
@@ -27,27 +28,80 @@ export function ActivityListError({ onRetry }: { onRetry: () => void }) {
 }
 
 export function ActivityList({ list, onRead }: Props) {
-  const { data: notifications = [], hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError } = list;
+  const group = useRef<HTMLDivElement>(null);
+  const { data: notifications = [], hasNextPage } = list;
   if (list.isPending) return <ActivityListSkeleton />;
-  if (list.isLoadingError || list.error?.httpStatus === 401) {
+  if (list.isLoadingError) {
     return <ActivityListError onRetry={() => list.refetch()} />;
   }
   if (!hasNextPage && !notifications.some(({ actor }) => actor)) return <EmptyActivity />;
 
-  const loadMore = () => {
-    void list.fetchNextPage({ cancelRefetch: false });
-  };
-
   return (
     <>
-      <ItemGroup aria-label={LIST_LABEL}>
+      <ItemGroup ref={group} aria-label={LIST_LABEL}>
         {notifications.map((notification) => (
           <ActivityRow key={notification.id} notification={notification} onRead={onRead} />
         ))}
       </ItemGroup>
-      {isFetchingNextPage && <ActivityListSkeleton rows={1} />}
-      {isFetchNextPageError && !isFetching && <ActivityListError onRetry={loadMore} />}
-      {hasNextPage && !isFetching && !isFetchNextPageError && <Observer onEnter={loadMore} />}
+      <ActivityListEnd list={list} group={group} />
+    </>
+  );
+}
+
+function ActivityListEnd({ list, group }: { list: Props['list']; group: RefObject<HTMLDivElement | null> }) {
+  const { hasNextPage, isFetching, isFetchingNextPage, errorUpdateCount } = list;
+  const slot = useRef<HTMLDivElement>(null);
+  const firstNewRow = useRef<number | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [retry, setRetry] = useState<{ size: number; errors: number }>();
+  const size = list.data?.length ?? 0;
+
+  // 일반 재조회는 다음 쪽 오류 표시를 지우지만, 목록 초기화만 오류 횟수까지 비운다.
+  const appended = retry !== undefined && size > retry.size;
+  const needsRetry = hasNextPage && errorUpdateCount > 0 && !appended && (waiting || list.isFetchNextPageError);
+  if (waiting !== needsRetry) setWaiting(needsRetry);
+  if (retry && (!needsRetry || errorUpdateCount !== retry.errors)) setRetry(undefined);
+
+  const loadMore = () => list.fetchNextPage({ cancelRefetch: false });
+
+  const retryNextPage = async () => {
+    if (isFetching || retry) return;
+    firstNewRow.current = group.current?.childElementCount ?? 0;
+    slot.current?.focus({ preventScroll: true });
+    setRetry({ size, errors: errorUpdateCount });
+    const result = await loadMore();
+    // 다른 재조회가 요청을 취소하면 행도 오류 횟수도 늘지 않는다.
+    if ((result.data?.length ?? 0) <= size && result.errorUpdateCount === errorUpdateCount) setRetry(undefined);
+  };
+
+  useLayoutEffect(() => {
+    if (retry || isFetching || firstNewRow.current === null) return;
+    if (document.activeElement === slot.current) {
+      const target = needsRetry
+        ? slot.current?.querySelector('button')
+        : group.current?.children[firstNewRow.current]?.querySelector('a');
+      if (!target && hasNextPage) return;
+      target?.focus({ preventScroll: true });
+    }
+    firstNewRow.current = null;
+  });
+
+  return (
+    <>
+      <div ref={slot} tabIndex={-1} className="relative empty:not-focus:hidden">
+        {needsRetry && (
+          <div aria-hidden={!!retry} inert={!!retry} className={retry ? 'invisible' : undefined}>
+            <ActivityListError onRetry={retryNextPage} />
+          </div>
+        )}
+        {retry && (
+          <div className="absolute inset-0 flex flex-col justify-center">
+            <ActivityListSkeleton rows={1} />
+          </div>
+        )}
+      </div>
+      {!needsRetry && isFetchingNextPage && <ActivityListSkeleton rows={1} />}
+      {!needsRetry && hasNextPage && !isFetching && <Observer onEnter={() => void loadMore()} />}
     </>
   );
 }
