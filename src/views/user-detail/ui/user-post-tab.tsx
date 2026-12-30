@@ -78,7 +78,16 @@ type UserPostRowsProps = {
 };
 
 function UserPostRows({ postList }: UserPostRowsProps) {
-  const { data: posts, fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, isPending, refetch } = postList;
+  const {
+    data: posts,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isPending,
+    isRefetching,
+    refetch,
+  } = postList;
 
   const loadNextPage = () => {
     if (isFetching) return;
@@ -99,7 +108,10 @@ function UserPostRows({ postList }: UserPostRowsProps) {
       </ul>
       {/* 실패한 뒤에도 목록의 끝을 지켜보면 보이는 동안 계속 다시 부르므로, 다시 부르는 것은 버튼에 맡긴다. */}
       {isFetchNextPageError && <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={loadNextPage} />}
-      {hasNextPage && !isFetchNextPageError && <Observer onEnter={loadNextPage} />}
+      {/* 끝이 계속 보이면 신호가 다시 오지 않아, 글이 늘거나 다시 읽는 상태가 바뀌면 새로 지켜본다. */}
+      {hasNextPage && !isFetchNextPageError && (
+        <Observer key={`${posts.length}-${isRefetching}`} onEnter={loadNextPage} />
+      )}
     </div>
   );
 }
