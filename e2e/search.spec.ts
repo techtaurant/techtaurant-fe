@@ -1,20 +1,76 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-import { loginAsMember } from './common/member';
+import { getMyUserId, loginAsMember } from './common/member';
 import { publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
 
+const BRAND_GREEN = 'rgb(30, 215, 96)';
 const FOREGROUND_DARK = 'rgb(255, 255, 255)';
 const MUTED_TEXT_DARK = 'rgb(179, 179, 179)';
 
 const viewports = [
-  { name: '데스크톱 1440px', width: 1440, height: 900 },
-  { name: '모바일 390px', width: 390, height: 844 },
+  { name: '데스크톱 1440px', width: 1440, height: 900, chipHeight: 36, clearButtonHeight: 40 },
+  { name: '모바일 390px', width: 390, height: 844, chipHeight: 44, clearButtonHeight: 44 },
 ];
 
-for (const { name, width, height } of viewports) {
+const getSearchInput = (page: Page) => page.getByRole('textbox', { name: '검색어' });
+const getChip = (page: Page, label: string) =>
+  page.getByRole('group', { name: '검색 결과 종류' }).getByRole('button', { name: new RegExp(`^${label}`) });
+
+for (const { name, width, height, chipHeight, clearButtonHeight } of viewports) {
   test.describe(`검색 화면 (${name})`, () => {
     test.use({ viewport: { width, height } });
+
+    test('주소로 바로 열면 같은 검색어와 탭이 선택되고, 새로고침해도 그대로다', async ({ context, page }) => {
+      const memberName = createUniqueName('김디비');
+      await loginAsMember(context, memberName);
+      const userId = await getMyUserId(context);
+
+      await page.goto(`/search?query=${encodeURIComponent(memberName)}&tab=people`);
+
+      await expect(getSearchInput(page)).toHaveValue(memberName);
+      await expect(getChip(page, '사람')).toHaveAttribute('aria-pressed', 'true');
+      await expect(getChip(page, '전체')).toHaveAttribute('aria-pressed', 'false');
+      const memberLink = page.getByTestId('search-results-people').getByRole('link', { name: memberName });
+      await expect(memberLink).toHaveAttribute('href', `/users/${userId}`);
+
+      await page.reload();
+
+      await expect(getSearchInput(page)).toHaveValue(memberName);
+      await expect(getChip(page, '사람')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('검색 입력은 48px 알약, 칩은 알약이고, 그린 채움과 가로 넘침이 없다', async ({ context, page }) => {
+      const keyword = createUniqueName('낱말');
+      await loginAsMember(context, createUniqueName('김디비'));
+      await publishPost(context, { title: `${keyword} 입문`, content: '본문', tags: [createUniqueName('e2e')] });
+
+      await page.goto(`/search?query=${encodeURIComponent(keyword)}`);
+      await expect(getChip(page, '글')).toHaveAccessibleName('글, 결과 1개');
+
+      const inputGroup = page.locator('[data-slot="input-group"]');
+      await expect(inputGroup).toHaveCSS('height', '48px');
+      // rounded-full은 아주 큰 반지름이라, 높이의 절반 이상이면 알약이다.
+      const getRadius = (element: Element) => Number.parseFloat(getComputedStyle(element).borderTopLeftRadius);
+      expect(await inputGroup.evaluate(getRadius)).toBeGreaterThanOrEqual(24);
+      const clearButtonBox = await page.getByRole('button', { name: '검색어 지우기' }).boundingBox();
+      expect(clearButtonBox?.height).toBeGreaterThanOrEqual(clearButtonHeight);
+
+      const selectedChip = getChip(page, '전체');
+      await expect(selectedChip).toHaveCSS('height', `${chipHeight}px`);
+      expect(await selectedChip.evaluate(getRadius)).toBeGreaterThanOrEqual(chipHeight / 2);
+      await expect(selectedChip).toHaveCSS('background-color', FOREGROUND_DARK);
+      await expect(getChip(page, '글')).not.toHaveCSS('background-color', FOREGROUND_DARK);
+
+      const greenFillCount = await page.getByTestId('app-shell-content').evaluate((content, brandGreen) => {
+        const elements = [...content.querySelectorAll('*')];
+        return elements.filter((element) => getComputedStyle(element).backgroundColor === brandGreen).length;
+      }, BRAND_GREEN);
+      expect(greenFillCount).toBe(0);
+
+      const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalScroll).toBe(false);
+    });
 
     test('본문에만 맞은 글은 첫 일치 주변 스니펫으로 보이고, 맞는 글자만 흰색 굵게 강조한다', async ({
       context,

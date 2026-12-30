@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import type * as React from 'react';
 import { type ReactNode, startTransition, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
+import { createSearchSummary } from '@/entities/search/testing/create-search-summary';
 import { SearchView } from '@/views/search/ui/search-view';
 
 const EMPTY_STATE_TITLE = '무엇을 찾고 있나요?';
@@ -68,12 +69,12 @@ const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
 const getSearchedKeywords = () =>
   fetchMock.mock.calls.map(([url]) => new URL(String(url), 'https://api.example.com').searchParams.get('keyword'));
 
-const respondWithNoPosts = async () =>
+const respondWithNoResults = async () =>
   ({
     ok: true,
     status: 200,
     headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ data: { content: [], nextCursor: null } }),
+    json: async () => ({ data: createSearchSummary() }),
   }) as unknown as Response;
 
 const openSearch = async (address: string) => {
@@ -118,8 +119,9 @@ const passTime = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 describe('검색 화면에서 이어 쓰기', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    fetchMock.mockReset().mockImplementation(respondWithNoPosts);
+    fetchMock.mockReset().mockImplementation(respondWithNoResults);
     global.fetch = fetchMock;
+    window.scrollTo = jest.fn();
   });
 
   afterEach(() => {
@@ -206,5 +208,46 @@ describe('검색 화면에서 이어 쓰기', () => {
     await beforeAnnouncement(() => window.history.forward());
     expect(getAddress()).toBe('/search?query=postgres');
     expect(getSearchInput()).toHaveValue('postgres');
+  });
+
+  it('적은 주소가 알려지기 전에 이어 쓰고 칩을 누르면 마지막 글자와 고른 탭이 함께 남는다', async () => {
+    await openSearch('/search?query=post');
+
+    await beforeAnnouncement(() => {
+      typeAndStop('gres');
+      continueTyping('ql');
+      screen.getByRole('button', { name: /^글/ }).click();
+    });
+    await passTime(1000);
+
+    expect(getAddress()).toBe('/search?query=postgresql&tab=posts');
+    expect(getSearchInput()).toHaveValue('postgresql');
+  });
+
+  it('칩을 누른 주소가 알려지기 전에 이어 쓰면 그 탭에서 마지막 글자로 찾는다', async () => {
+    await openSearch('/search?query=post');
+
+    await beforeAnnouncement(() => {
+      screen.getByRole('button', { name: /^글/ }).click();
+      typeAndStop('gres');
+    });
+    await passTime(1000);
+
+    expect(getAddress()).toBe('/search?query=postgres&tab=posts');
+    expect(getSearchInput()).toHaveValue('postgres');
+  });
+
+  it('쓰자마자 칩을 누르고 바로 메뉴의 "검색"을 눌러도, 기다리던 검색이 처음 화면의 주소를 덮어쓰지 않는다', async () => {
+    await openSearch('/search?query=post');
+
+    await beforeAnnouncement(() => {
+      continueTyping('gres');
+      screen.getByRole('button', { name: /^글/ }).click();
+      window.history.pushState(null, '', '/search');
+      stopTyping();
+    });
+
+    expect(getAddress()).toBe('/search');
+    expect(getSearchInput()).toHaveValue('');
   });
 });

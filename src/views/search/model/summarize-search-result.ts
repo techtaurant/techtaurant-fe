@@ -4,11 +4,13 @@ import type {
   SearchExcerptResponse,
   SearchOrganizationResponse,
   SearchPostResponse,
+  SearchSummaryResponse,
   SearchUserResponse,
 } from '@/shared/api/generated';
 import { getOrganizationPath, getPostPath, getProfilePath } from '@/shared/config/navigation';
 import { getNameInitial } from '@/shared/lib/get-name-initial';
 import { getHueNumber, type HueNumber } from '@/shared/lib/hue';
+import type { ResultTabId } from '@/views/search/model/search-tabs';
 
 export type SearchResultMark =
   | { icon: LucideIcon }
@@ -68,3 +70,9 @@ export const summarizeUserResult = ({ user, excerpt, followerCount }: SearchUser
     },
   };
 };
+
+export const summarizeSearchGroups = (summary: SearchSummaryResponse): Record<ResultTabId, SearchResultSummary[]> => ({
+  posts: summary.posts.content.map(summarizePostResult),
+  orgs: summary.organizations.content.map(summarizeOrganizationResult),
+  people: summary.users.content.map(summarizeUserResult),
+});
