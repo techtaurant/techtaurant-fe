@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -37,6 +37,110 @@ const renderView = (client = new QueryClient({ defaultOptions: { queries: { retr
 describe('조직 화면', () => {
   afterEach(() => {
     global.fetch = originalFetch;
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+  });
+
+  const message = '함께 공부하고 싶어요';
+  const join = () => screen.findByRole('button', { name: '가입 요청' });
+  const empty = Object.assign(reply(200), { json: async () => ({ status: 200, data: [], message: '' }) });
+  const denied = Object.assign(reply(401), { clone: () => reply(401) });
+  // 재조회와 React Query가 다음 틱에 보내는 화면 갱신 알림을 차례로 기다린다.
+  async function flush(action?: () => void) {
+    await act(async () => action?.());
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  }
+
+  function mockPage(guest = false) {
+    const { client, read } = mockJoinRequest(createOrganization());
+    if (guest) client.removeQueries({ queryKey: getMeQueryKey() });
+    const api = global.fetch;
+    const invites = jest.fn(async (): Promise<Response> => empty);
+    // 세 번째 호출부터 응답을 보류해 결함이 있어도 무한 재조회를 막는다.
+    const me = jest.fn(() => new Promise<Response>(() => {})).mockResolvedValueOnce(denied);
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/api/users/me/organization-invites')) return invites();
+      if (String(url).endsWith('/api/users/me')) return me();
+      return api(url, init);
+    };
+    return { client, read, invites, me };
+  }
+
+  async function writeRequest() {
+    const page = mockPage();
+    renderView(page.client);
+    const user = userEvent.setup();
+    await user.click(await join());
+    await user.type(await screen.findByRole('textbox'), message);
+    expect(screen.getByRole('textbox')).toHaveValue(message);
+    return { ...page, user };
+  }
+
+  function resume(event = '창 복귀') {
+    const toggle = (on: boolean) => (event === '재연결' ? onlineManager.setOnline(on) : focusManager.setFocused(on));
+    toggle(false);
+    return flush(() => toggle(true));
+  }
+
+  it.each(['창 복귀', '재연결'])('%s 때 초대 재조회 중과 완료 후에 가입 요청 창과 쓴 말이 남는다', async (event) => {
+    const { invites, client } = await writeRequest();
+    const response = Promise.withResolvers<Response>();
+    invites.mockClear().mockReturnValueOnce(response.promise);
+    const draft = () => screen.queryByRole('dialog') && screen.queryByRole<HTMLTextAreaElement>('textbox')?.value;
+    await resume(event);
+    expect(invites).toHaveBeenCalledTimes(1);
+    const during = draft();
+    await flush(() => response.resolve(empty));
+    expect(client.isFetching()).toBe(0);
+    expect([during, draft()]).toEqual([message, message]);
+  });
+
+  it('게스트의 첫 401 뒤 가입 요청 버튼이 나타나고 내 정보 조회가 반복되지 않는다', async () => {
+    const { client, me, invites } = mockPage(true);
+    me.mockResolvedValueOnce(denied);
+    renderView(client);
+    for (let i = 0; i < 3; i++) await flush();
+    expect(me).toHaveBeenCalled();
+    expect(me.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(screen.getByRole('button', { name: '가입 요청' })).toBeVisible();
+    expect(invites).not.toHaveBeenCalled();
+  });
+
+  it('게스트가 창에 복귀하면 가입 요청 버튼의 포커스를 유지하고 401 뒤에 내 정보를 반복 조회하지 않는다', async () => {
+    const { client, me, invites } = mockPage(true);
+    // 첫 마운트에서만 반복을 막아 포커스를 줄 수 있게 한다.
+    client.setQueryDefaults(getMeQueryKey(), { retryOnMount: false });
+    renderView(client);
+    const button = await join();
+    client.setQueryDefaults(getMeQueryKey(), { retryOnMount: true });
+    const response = Promise.withResolvers<Response>();
+    me.mockReturnValueOnce(response.promise);
+    button.focus();
+    expect(button).toHaveFocus();
+    await resume();
+    expect(me).toHaveBeenCalledTimes(2);
+    const focused = button === document.activeElement;
+    const loading = !!screen.queryByRole('status', { name: '조직 초대를 불러오는 중' });
+    await flush(() => response.resolve(denied));
+    expect(invites).not.toHaveBeenCalled();
+    const requests = me.mock.calls.length;
+    expect({ focused, loading, requests }).toEqual({ focused: true, loading: false, requests: 2 });
+    expect(button).toHaveFocus();
+  });
+
+  it.each(['계정 전환', '401'])('%s 뒤 가입 요청 창에 이전 사람이 쓴 말이 남지 않는다', async (event) => {
+    const { client, read, user } = await writeRequest();
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    read.mockReturnValueOnce(promise);
+    const switchUser = () => client.setQueryData(getMeQueryKey(), { data: { id: 'other' } });
+    await flush(event === '401' ? () => client.refetchQueries({ queryKey: getMeQueryKey() }) : switchUser);
+    await screen.findByRole('status', { name: '조직을 불러오는 중' });
+    expect(read).toHaveBeenCalled();
+    expect(screen.queryByDisplayValue(message)).toBeNull();
+    await flush(() => resolve(reply(200, 200, createOrganization())));
+    if (event === '401') await flush(switchUser);
+    await user.click(await join());
+    expect(await screen.findByRole('textbox')).toHaveValue('');
   });
 
   it.each([
