@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { removeCachedPost } from '@/entities/post-list';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { createSeriesDetail } from '@/entities/series/testing/create-series-detail';
 import { createSeriesListItem } from '@/entities/series/testing/create-series-list-item';
@@ -41,9 +42,9 @@ const respondByPath = (responses: Record<string, () => Response>) => {
 
 const findTile = (seriesTitle: string) => screen.findByRole('button', { name: new RegExp(`^${seriesTitle}`) });
 
-const renderSeriesList = () =>
+const renderSeriesList = (queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={queryClient}>
       <OrganizationSeriesList organizationId="org-1" />
     </QueryClientProvider>,
   );
@@ -231,5 +232,30 @@ describe('조직 시리즈 목록', () => {
     await waitFor(() => expect(deletedSeriesTile).not.toBeInTheDocument());
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(await findTile('JVM 혼자 공부하기')).toBeInTheDocument();
+  });
+
+  it('지운 글은 회차를 다시 읽은 응답이 오기 전에도 다시 펼친 자리에 없다', async () => {
+    const user = userEvent.setup();
+    const posts = [
+      createPostListItem({ id: 'deleted-id', title: '지운 회차' }),
+      createPostListItem({ id: 'other-id', title: '남은 회차' }),
+    ];
+    respondByPath({
+      [SERIES_LIST_PATH]: () => respondWith([createSeriesListItem({ id: 'series-1', title: '운영 DB 일지' })]),
+      [getSeriesDetailPath('series-1')]: () => respondWith(createSeriesDetail({ id: 'series-1', posts })),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderSeriesList(queryClient);
+    const tile = await findTile('운영 DB 일지');
+    await user.click(tile);
+    expect(await screen.findByRole('link', { name: /지운 회차/ })).toBeInTheDocument();
+    await user.click(tile);
+    fetchMock.mockReturnValue(new Promise(() => {}));
+
+    void removeCachedPost(queryClient, 'deleted-id');
+    await user.click(tile);
+
+    expect(screen.getByRole('link', { name: /남은 회차/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /지운 회차/ })).not.toBeInTheDocument();
   });
 });

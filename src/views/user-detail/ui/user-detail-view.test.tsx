@@ -17,7 +17,7 @@ import {
   startGoogleLogin,
 } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
-import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
+import { getGetOrganizationPostsApiInfiniteQueryKey, getGetSeriesDetailApiQueryKey } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { ModalProvider } from '@/shared/ui/modal';
 import { toast, Toaster } from '@/shared/ui/toast';
@@ -525,6 +525,7 @@ describe('프로필에서 차단과 차단 해제', () => {
         getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
         getSearchUserListQueryKey({ keyword: '김', size: 20 }),
         getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
+        getGetSeriesDetailApiQueryKey('series-id'),
         getCommentsQueryKey(),
         getMyBannedUsersQueryKey(),
         ...getUserQueryKeys(me.id),

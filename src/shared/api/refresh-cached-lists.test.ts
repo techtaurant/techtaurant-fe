@@ -9,6 +9,7 @@ import {
   getGetSearchOrganizationsApiInfiniteQueryKey,
   getGetSearchPostsApiInfiniteQueryKey,
   getGetSearchUsersApiInfiniteQueryKey,
+  getGetSeriesDetailApiQueryKey,
   getGetUserProfileApiQueryKey,
   getSearchByNameApiQueryKey,
 } from '@/shared/api/generated';
@@ -33,6 +34,7 @@ const POST_LIST_KEYS = [
   [...getGetPostsApiInfiniteQueryKey({ sort: 'LATEST' }), 'categories', ['category-id']],
   getGetSearchPostsApiInfiniteQueryKey({ keyword: '인덱스' }),
   getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
+  getGetSeriesDetailApiQueryKey('series-id'),
 ];
 
 // 글은 아니지만 서버가 차단한 사람을 빼고 주는 목록이다.
