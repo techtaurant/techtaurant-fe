@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { useGetOrganization } from '@/entities/organization';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
@@ -78,6 +79,7 @@ describe('조직 관계 행동 줄', () => {
     await waitFor(() => expect(read).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('button', { name: '가입 요청 취소' })).not.toBeInTheDocument());
     expect(button('팔로우')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '가입 요청' })).toBeVisible();
   });
 
   it('초대 전용이면 버튼을 비활성화하고 이유를 설명한다', () => {
@@ -110,5 +112,63 @@ describe('조직 관계 행동 줄', () => {
     await waitFor(() => expect(read).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('button', { name: '가입 요청 취소' })).not.toBeInTheDocument());
     expect(button('팔로우')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '가입 요청' })).toBeVisible();
+  });
+
+  it.each([
+    ['가입 요청', open],
+    ['팔로우', createOrganization({ isAcceptingJoinRequests: false })],
+  ] as const)('키보드로 취소하면 새 상태에서 쓸 수 있는 %s 버튼으로 포커스가 간다', async (target, next) => {
+    const user = userEvent.setup();
+    const { read } = renderActions();
+    read.mockResolvedValue(reply(200, 200, next));
+
+    await user.tab();
+    expect(button('가입 요청 취소')).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: '가입 요청 취소' })).not.toBeInTheDocument());
+    if (!next.isAcceptingJoinRequests) expect(button('초대로만 가입')).toBeDisabled();
+    await waitFor(() => expect(button(target)).toHaveFocus());
+  });
+
+  it('취소 응답 전에 팔로우로 옮긴 포커스를 새 가입 요청 버튼이 빼앗지 않는다', async () => {
+    const user = userEvent.setup();
+    const { cancel, read } = renderActions();
+    const response = Promise.withResolvers<Response>();
+    cancel.mockReturnValue(response.promise);
+    read.mockResolvedValue(reply(200, 200, open));
+
+    await user.tab();
+    expect(button('가입 요청 취소')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    await user.tab();
+    expect(button('팔로우')).toHaveFocus();
+    await act(async () => response.resolve(reply(204)));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: '가입 요청 취소' })).not.toBeInTheDocument());
+    expect(button('팔로우')).toHaveFocus();
+    expect(await screen.findByRole('button', { name: '가입 요청' })).toBeVisible();
+    expect(button('팔로우')).toHaveFocus();
+  });
+
+  it('가입 요청 응답 전에 떠나도 돌아오면 조직을 다시 읽고 취소 버튼을 보인다', async () => {
+    const { send, read, leave, returnToPage, client } = renderActions(open);
+    const response = Promise.withResolvers<Response>();
+    send.mockReturnValue(response.promise);
+
+    fireEvent.click(button('가입 요청'));
+    fireEvent.click(await screen.findByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    leave();
+    read.mockClear().mockResolvedValue(reply(200, 200, pending));
+    await act(async () => response.resolve(reply(201)));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    returnToPage();
+
+    expect(await screen.findByRole('button', { name: '가입 요청 취소' })).toBeVisible();
+    expect(read).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '가입 요청' })).not.toBeInTheDocument();
   });
 });
