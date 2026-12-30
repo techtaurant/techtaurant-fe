@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
-import { getMessagesQueryKey, type MessageResponse } from '@/entities/message';
+import { getMessagesQueryKey, getMyRepostListQueryKey, type MessageResponse } from '@/entities/message';
 import { flushQueryUpdates } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { startGoogleLogin } from '@/entities/user';
@@ -41,6 +41,12 @@ function MessageList({ name, readMessage }: { name: string; readMessage: () => P
   const { data: message } = useQuery({ queryKey, queryFn: readMessage, staleTime: Infinity });
 
   return <section aria-label={name}>{message && <MessageCardWithActions message={message} />}</section>;
+}
+
+// 프로필의 리포스트 탭을 연 화면이다.
+function MyRepostList({ readReposts }: { readReposts: () => Promise<string> }) {
+  useQuery({ queryKey: getMyRepostListQueryKey(HANA.id), queryFn: readReposts, staleTime: Infinity });
+  return null;
 }
 
 describe('MessageCardWithActions', () => {
@@ -89,14 +95,14 @@ describe('MessageCardWithActions', () => {
     expect(within(replyRow).getByRole('link', { name: '답글 달기' })).toHaveAttribute('href', '/posts/post-1');
   });
 
-  it('맨 위 메시지에는 "답글 달기", "추천", "비추천", "공유"가 차례로 있고 답글에는 "공유"가 없다', () => {
+  it('맨 위 메시지에는 "답글 달기", "추천", "비추천", "리포스트", "공유"가 차례로 있고 답글에는 "리포스트"와 "공유"가 없다', () => {
     const { container } = renderCard(
       <MessageCardWithActions message={MESSAGE} replies={[REPLY]} onReply={jest.fn()} />,
     );
 
     // 버튼이 늘면 이 목록에 제자리로 더한다. 정하지 않은 버튼이 끼어들거나 순서가 바뀌면 실패해야 한다.
     expect(getRows(container).map(getActionNames)).toEqual([
-      ['답글 달기', '추천', '비추천', '공유'],
+      ['답글 달기', '추천', '비추천', '리포스트', '공유'],
       ['답글 달기', '추천', '비추천'],
     ]);
   });
@@ -370,6 +376,242 @@ describe('MessageCardWithActions', () => {
       press('추천');
 
       expect([isAnimated('추천'), isAnimated('비추천')]).toEqual([true, false]);
+    });
+  });
+
+  describe('리포스트', () => {
+    const REPOSTED_NOTICE = '내 프로필에 리포스트했어요';
+    const CANCELLED_NOTICE = '리포스트를 취소했어요';
+    const REPOST_FAILED_NOTICE = '리포스트하지 못했어요. 잠시 후 다시 시도해 주세요.';
+    const CANCEL_FAILED_NOTICE = '리포스트를 취소하지 못했어요. 잠시 후 다시 시도해 주세요.';
+    const readMessage = jest.fn<Promise<MessageResponse>, []>();
+    const readMyReposts = jest.fn<Promise<string>, []>();
+    let sentMethods: string[];
+    // 리포스트 요청의 응답이다. 앞에서부터 하나씩 쓰고, 다 쓰면 바로 성공한다.
+    let repostResponses: Promise<Response>[];
+    let meResponse: Response;
+
+    beforeEach(() => {
+      readMessage.mockReset();
+      readMyReposts.mockReset().mockResolvedValue('');
+      jest.mocked(startGoogleLogin).mockClear();
+      sentMethods = [];
+      repostResponses = [];
+      meResponse = createResponse(HANA);
+      global.fetch = async (input, init) => {
+        if (String(input).endsWith('/users/me')) return meResponse;
+        expect(String(input)).toMatch(/\/api\/messages\/root\/repost$/);
+        sentMethods.push(String(init?.method));
+        return repostResponses.shift() ?? createResponse(null);
+      };
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const holdRepostResponse = () => {
+      const { promise, resolve } = Promise.withResolvers<Response>();
+      repostResponses.push(promise);
+      return (status = 200) => act(async () => resolve(createResponse(null, status)));
+    };
+
+    // 같은 메시지가 목록 둘에 있는 화면이다.
+    const openLists = async (message: Partial<MessageResponse> = {}) => {
+      const names = ['홈', '방'];
+      names.forEach((name) => {
+        getQueryClient().setQueryData([...getMessagesQueryKey(), name], { ...MESSAGE, ...message });
+      });
+      renderCard(
+        <>
+          {names.map((name) => (
+            <MessageList key={name} name={name} readMessage={readMessage} />
+          ))}
+          <Toaster />
+        </>,
+      );
+      await waitFor(() => expect(getQueryClient().isFetching()).toBe(0));
+    };
+
+    const getRepostButton = (list = '홈') => {
+      return within(screen.getByRole('region', { name: list })).getByRole('button', { name: '리포스트' });
+    };
+    const press = (list?: string) => fireEvent.click(getRepostButton(list));
+    const readRepost = (list: string) => {
+      const button = getRepostButton(list);
+      return `${button.getAttribute('aria-pressed') === 'true' ? '켜짐 ' : ''}${button.textContent}`;
+    };
+    const waitForRepost = (repost: string) => {
+      return waitFor(() => expect([readRepost('홈'), readRepost('방')]).toEqual([repost, repost]));
+    };
+
+    it('누르면 모든 목록에서 켜지고 수 1이 보이며, 내 리포스트로 가는 "보기"와 함께 알린다', async () => {
+      await openLists();
+      const isAnimated = () => {
+        return getRepostButton().querySelector('svg')!.classList.contains('motion-safe:animate-action-pop');
+      };
+      expect([readRepost('홈'), isAnimated()]).toEqual(['', false]);
+
+      press();
+
+      await waitForRepost('켜짐 1');
+      expect(getRepostButton()).toHaveAccessibleDescription('1');
+      expect(isAnimated()).toBe(true);
+      expect(await screen.findByText(REPOSTED_NOTICE)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '보기' })).toHaveAttribute('href', '/users/hana?tab=reposts');
+    });
+
+    it('리포스트했다는 알림은 5초 동안 보인다', async () => {
+      await openLists();
+      jest.useFakeTimers();
+
+      press();
+      expect(await screen.findByText(REPOSTED_NOTICE)).toBeInTheDocument();
+
+      await act(() => jest.advanceTimersByTimeAsync(4_800));
+      expect(screen.getByText(REPOSTED_NOTICE)).toBeInTheDocument();
+      await act(() => jest.advanceTimersByTimeAsync(700));
+      expect(screen.queryByText(REPOSTED_NOTICE)).not.toBeInTheDocument();
+    });
+
+    it('다른 사람의 수에 내 것만 더하고, 다시 누르면 내 것만 빼고 알린다', async () => {
+      await openLists({ repostCount: 2 });
+
+      press();
+      await waitForRepost('켜짐 3');
+      expect(await screen.findByText(REPOSTED_NOTICE)).toBeInTheDocument();
+      press();
+
+      await waitForRepost('2');
+      expect(await screen.findByText(CANCELLED_NOTICE)).toBeInTheDocument();
+      expect(sentMethods).toEqual(['POST', 'DELETE']);
+      expect(readMessage).not.toHaveBeenCalled();
+    });
+
+    it('응답이 오기 전에 두 번 누르면 올리기가 끝난 뒤에 취소를 보내고, 취소했다고만 알린다', async () => {
+      const respondToFirst = holdRepostResponse();
+      const respondToSecond = holdRepostResponse();
+      await openLists({ repostCount: 2 });
+
+      press();
+      await waitForRepost('켜짐 3');
+      press();
+      await waitForRepost('2');
+      expect(sentMethods).toEqual(['POST']);
+      await respondToFirst();
+      await flushQueryUpdates();
+      expect(sentMethods).toEqual(['POST', 'DELETE']);
+      expect(readRepost('홈')).toBe('2');
+      await respondToSecond();
+
+      expect(await screen.findByText(CANCELLED_NOTICE)).toBeInTheDocument();
+      expect(screen.queryByText(REPOSTED_NOTICE)).not.toBeInTheDocument();
+      expect(readRepost('홈')).toBe('2');
+    });
+
+    it.each([
+      ['올리기가', { isReposted: false, repostCount: 2 }, 500, '켜짐 3', '2', REPOST_FAILED_NOTICE],
+      ['취소가', { isReposted: true, repostCount: 3 }, 500, '2', '켜짐 3', CANCEL_FAILED_NOTICE],
+      ['로그인이 만료돼 올리기가', { isReposted: false, repostCount: 2 }, 401, '켜짐 3', '2', REPOST_FAILED_NOTICE],
+    ])('%s 실패하면 수와 눌림을 되돌리고 알린다', async (_, message, status, pressed, reverted, notice) => {
+      const respond = holdRepostResponse();
+      await openLists(message);
+
+      press();
+      await waitForRepost(pressed);
+      await respond(status);
+
+      await waitForRepost(reverted);
+      expect(screen.getByText(notice)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['됐으면 켜 둔 채로', 200, '켜짐 3'],
+      ['실패했으면 처음대로', 500, '2'],
+    ])('올리자마자 취소했는데 취소가 실패하면, 올리기가 %s 되돌리고 알린다', async (_, firstStatus, repost) => {
+      const respondToFirst = holdRepostResponse();
+      const respondToSecond = holdRepostResponse();
+      await openLists({ repostCount: 2 });
+
+      press('홈');
+      await waitForRepost('켜짐 3');
+      press('방');
+      await waitForRepost('2');
+      await respondToFirst(firstStatus);
+      await respondToSecond(500);
+      await flushQueryUpdates();
+
+      expect([readRepost('홈'), readRepost('방')]).toEqual([repost, repost]);
+      expect(screen.getByText(CANCEL_FAILED_NOTICE)).toBeInTheDocument();
+      expect(screen.queryByText(REPOSTED_NOTICE)).not.toBeInTheDocument();
+    });
+
+    it('요청하는 동안 다시 읽은 목록에 옛 값이 들어와도, 끝나면 누른 대로 보인다', async () => {
+      const respond = holdRepostResponse();
+      await openLists();
+      readMessage.mockResolvedValue(MESSAGE);
+
+      press();
+      await waitForRepost('켜짐 1');
+      await act(() => getQueryClient().refetchQueries({ queryKey: [...getMessagesQueryKey(), '홈'] }));
+      await waitFor(() => expect(readRepost('홈')).toBe(''));
+      await respond();
+
+      await waitForRepost('켜짐 1');
+    });
+
+    it('지난 요청에서 받은 상태를 남기지 않고, 누를 때 보이던 상태로 되돌린다', async () => {
+      await openLists();
+      press();
+      expect(await screen.findByText(REPOSTED_NOTICE)).toBeInTheDocument();
+      // 다른 곳에서 취소해 다시 읽은 목록이다.
+      act(() => {
+        ['홈', '방'].forEach((name) => getQueryClient().setQueryData([...getMessagesQueryKey(), name], MESSAGE));
+      });
+      await waitForRepost('');
+      const respond = holdRepostResponse();
+
+      press();
+      await waitForRepost('켜짐 1');
+      await respond(500);
+
+      await waitForRepost('');
+    });
+
+    it('성공하면 내 리포스트 목록만 다시 부르고, 방과 홈의 조회는 부르지 않는다', async () => {
+      // 차단, 삭제, 공개 전환, 프로필 수정은 메시지 조회를 모두 다시 읽으므로 그 아래에 있어야 함께 읽힌다.
+      expect(getMyRepostListQueryKey('hana')).toEqual([...getMessagesQueryKey(), 'user', 'hana', 'reposts']);
+      await openLists();
+      renderCard(<MyRepostList readReposts={readMyReposts} />);
+      await waitFor(() => expect(getQueryClient().isFetching()).toBe(0));
+      readMyReposts.mockClear();
+
+      press();
+
+      await waitFor(() => expect(readMyReposts).toHaveBeenCalledTimes(1));
+      expect(readMessage).not.toHaveBeenCalled();
+    });
+
+    it('처음 읽는 중이던 내 리포스트 목록은 성공한 뒤에 새로 요청한다', async () => {
+      readMyReposts.mockReturnValue(new Promise(() => {}));
+      await openLists();
+      renderCard(<MyRepostList readReposts={readMyReposts} />);
+
+      press();
+
+      await waitFor(() => expect(readMyReposts).toHaveBeenCalledTimes(2));
+    });
+
+    it('로그인하지 않고 누르면 로그인을 시작하고, 요청과 수 변화가 없다', async () => {
+      meResponse = createResponse(null, 401);
+      await openLists({ repostCount: 2 });
+
+      press();
+      await flushQueryUpdates();
+
+      expect(startGoogleLogin).toHaveBeenCalledTimes(1);
+      expect(sentMethods).toEqual([]);
+      expect(readRepost('홈')).toBe('2');
     });
   });
 });

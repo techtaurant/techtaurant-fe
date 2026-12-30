@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 import { getMessagePath, type MessageReplyTarget, type MessageResponse } from '@/entities/message';
 import { copyMessageLink } from '@/features/message-interactions/lib/copy-message-link';
+import { MessageRepostButton } from '@/features/message-interactions/ui/message-repost-button';
 import { MessageVoteControl } from '@/features/message-interactions/ui/message-vote-control';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { MessageFooter } from '@/shared/ui/message';
@@ -42,12 +43,16 @@ export function MessageActions({ message, rootMessage, onReply }: Props) {
         }
       />
       <MessageVoteControl message={message} />
+      {/* 답글은 서버가 리포스트를 받지 않고, 주소는 "더 보기"에서 복사한다. */}
       {kind !== 'REPLY' && (
-        <MessageAction
-          label="공유"
-          icon={Send}
-          control={<Button variant="ghost" size="icon" onClick={() => copyMessageLink(messagePath)} />}
-        />
+        <>
+          <MessageRepostButton message={message} />
+          <MessageAction
+            label="공유"
+            icon={Send}
+            control={<Button variant="ghost" size="icon" onClick={() => copyMessageLink(messagePath)} />}
+          />
+        </>
       )}
     </MessageFooter>
   );

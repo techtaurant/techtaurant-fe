@@ -5,10 +5,12 @@ export {
   getMessagesQueryKey,
   useGetMessageReplies,
 } from '@/entities/message/api/use-get-message-replies';
+export { getMyRepostListQueryKey } from '@/entities/message/api/use-get-my-repost-list';
 export {
   getMessageLikeMutationKey,
   useUpdateMessageLikeStatus,
 } from '@/entities/message/api/use-update-message-like-status';
+export { getMessageRepostMutationKey, useUpdateMessageRepost } from '@/entities/message/api/use-update-message-repost';
 export { getMessagePath } from '@/entities/message/lib/get-message-path';
 export { patchCachedMessage } from '@/entities/message/lib/patch-cached-message';
 export { refreshCachedMessages } from '@/entities/message/lib/refresh-cached-messages';
