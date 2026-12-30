@@ -3,8 +3,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import { getOrganizationQueryKey, useGetOrganization } from '@/entities/organization';
+import { getOrganizationQueryKey, useGetMyOrganizationInvites, useGetOrganization } from '@/entities/organization';
 import { useGetMe } from '@/entities/user';
+import { OrganizationInviteBanner } from '@/features/organization-invite';
 import { ApiError } from '@/shared/api/api-error';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
@@ -25,6 +26,23 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const viewerId = error instanceof ApiError && error.httpStatus === 401 ? null : (me?.id ?? null);
   const previousViewerId = useRef<string | null | undefined>(undefined);
 
+  const invites = useGetMyOrganizationInvites(viewerId);
+  const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
+  const invite = !organization?.viewerRole && pending;
+  const isLoadingInvites = !organization?.viewerRole && (isCheckingLogin || (!pending && invites.isFetching));
+  const column = useRef<HTMLDivElement>(null);
+  const focusedInvite = useRef(false);
+
+  useEffect(() => {
+    if (invite || !focusedInvite.current) return;
+    focusedInvite.current = false;
+    if (document.activeElement === document.body) {
+      column.current
+        ?.querySelector<HTMLButtonElement>('[data-organization-actions] button:enabled')
+        ?.focus({ preventScroll: true });
+    }
+  }, [invite]);
+
   // 조직 조회 키에는 계정이 없어 이전 계정의 역할과 가입 요청까지 남는다.
   useEffect(() => {
     if (isCheckingLogin) return;
@@ -38,8 +56,24 @@ export function OrganizationDetailView({ organizationId }: Props) {
 
   return (
     <div className="@container">
-      <PageColumn inset="none">
-        {organization ? <OrganizationHeader organization={organization} /> : <OrganizationDetailSkeleton />}
+      <PageColumn ref={column} inset="none">
+        {organization ? (
+          <OrganizationHeader organization={organization} hasInvite={!!invite} isLoadingInvites={isLoadingInvites} />
+        ) : (
+          <OrganizationDetailSkeleton />
+        )}
+        {organization && invite && (
+          <div
+            onFocusCapture={() => {
+              focusedInvite.current = true;
+            }}
+            onBlurCapture={() => {
+              if (document.hasFocus()) focusedInvite.current = false;
+            }}
+          >
+            <OrganizationInviteBanner invite={invite} />
+          </div>
+        )}
       </PageColumn>
     </div>
   );

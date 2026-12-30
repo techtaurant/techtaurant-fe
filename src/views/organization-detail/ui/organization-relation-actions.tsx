@@ -8,17 +8,20 @@ import { CancelJoinRequestButton, JoinRequestButton } from '@/features/organizat
 import type { OrganizationResponse } from '@/shared/api/generated';
 import { formatAbsoluteTime } from '@/shared/lib/format-date';
 import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 const INVITE_ONLY_REASON = '초대받은 사람만 들어올 수 있는 조직이에요.';
 const REQUEST_NOTICE = '가입을 요청했어요. 관리자가 승인하면 알려 드려요.';
 
 type Props = {
   organization: OrganizationResponse;
+  hasInvite?: boolean;
+  isLoadingInvites?: boolean;
 };
 
-export function OrganizationRelationActions({ organization }: Props) {
+export function OrganizationRelationActions({ organization, hasInvite, isLoadingInvites }: Props) {
   const { id, name, isFollowing, viewerJoinRequestedAt } = organization;
-  const relation = getOrganizationRelation(organization);
+  const relation = isLoadingInvites ? 'loading' : getOrganizationRelation(organization, hasInvite);
   const descriptionId = useId();
   const actions = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
@@ -33,6 +36,7 @@ export function OrganizationRelationActions({ organization }: Props) {
     <div className="flex flex-col gap-2 pt-2">
       <div
         ref={actions}
+        data-organization-actions
         className="grid auto-cols-fr grid-flow-col gap-2"
         onFocusCapture={(event) => {
           focused.current = event.target;
@@ -42,6 +46,9 @@ export function OrganizationRelationActions({ organization }: Props) {
           if (document.hasFocus() && event.currentTarget.contains(event.target)) focused.current = null;
         }}
       >
+        {relation === 'loading' && (
+          <Skeleton role="status" aria-label="조직 초대를 불러오는 중" className="h-12 md:h-10" />
+        )}
         {relation === 'can-request' && <JoinRequestButton organizationId={id} organizationName={name} />}
         {relation === 'join-requested' && <CancelJoinRequestButton organizationId={id} descriptionId={descriptionId} />}
         {relation === 'invite-only' && (

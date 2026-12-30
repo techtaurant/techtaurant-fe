@@ -14,9 +14,11 @@ const INVITE_ONLY_LABEL = '초대로만 가입';
 
 type Props = {
   organization: OrganizationResponse;
+  hasInvite?: boolean;
+  isLoadingInvites?: boolean;
 };
 
-export function OrganizationHeader({ organization }: Props) {
+export function OrganizationHeader({ organization, ...inviteState }: Props) {
   const { id, name, description, logoUrl, viewerRole, followerCount, isAcceptingJoinRequests } = organization;
   const joinPolicyLabel = isAcceptingJoinRequests ? JOIN_REQUEST_LABEL : INVITE_ONLY_LABEL;
 
@@ -44,7 +46,7 @@ export function OrganizationHeader({ organization }: Props) {
     >
       {description && <p className="text-base wrap-break-word break-keep">{description}</p>}
       <OrganizationFollowerCount followerCount={followerCount} />
-      <OrganizationRelationActions organization={organization} />
+      <OrganizationRelationActions organization={organization} {...inviteState} />
     </OwnerHeader>
   );
 }
