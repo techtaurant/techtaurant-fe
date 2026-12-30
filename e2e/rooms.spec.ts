@@ -62,6 +62,27 @@ test.describe('방 목록 데스크톱 1440px', () => {
     await expect(searchBox(page)).toBeFocused();
   });
 
+  test('참여와 알림 끄기는 저장돼 새로고침 뒤에도 남는다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    // 방을 연 사람은 저절로 참여한다.
+    const roomId = await createRoom(context, createUniqueName('MCP'));
+    const joinButton = page.getByRole('button', { name: '참여하기' });
+    const muteButton = page.getByRole('button', { name: '알림 끄기' });
+    await page.goto(`/rooms/${roomId}`);
+    await waitForAppReady(page);
+
+    await page.getByRole('button', { name: '참여 중' }).click();
+    await muteButton.click();
+    // 알림은 서버가 답한 뒤에 뜬다. 그 전에 새로고침하면 요청이 끊긴다.
+    await expect(page.getByText('방에서 나왔어요. 대화는 계속 볼 수 있어요')).toBeVisible();
+    await expect(page.getByText('이 방의 알림을 껐어요')).toBeVisible();
+
+    await page.reload();
+
+    await expect(joinButton).toBeVisible();
+    await expect(muteButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('없는 방 주소는 빈 상태와 방 둘러보기 버튼을 보인다', async ({ page }) => {
     await page.goto('/rooms/00000000-0000-7000-8000-000000000000');
 
@@ -70,6 +91,20 @@ test.describe('방 목록 데스크톱 1440px', () => {
     await expect(page).toHaveURL('/rooms');
     await expect(page.getByRole('heading', { level: 1, name: '방', exact: true })).toBeVisible();
   });
+});
+
+test('참여와 알림 버튼이 하단 탭에 가리지 않는다 (390px)', async ({ context, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAsMember(context, createUniqueName('김디비'));
+  const roomId = await createRoom(context, createUniqueName('PostgreSQL'));
+  await page.goto(`/rooms/${roomId}`);
+  const joinButton = page.getByRole('button', { name: '참여 중' });
+  await expect(joinButton).toBeVisible();
+
+  const tabBarBox = await page.getByRole('navigation', { name: '하단 메뉴' }).boundingBox();
+  const joinButtonBox = await joinButton.boundingBox();
+  expect(joinButtonBox!.y + joinButtonBox!.height).toBeLessThanOrEqual(tabBarBox!.y);
+  expect(joinButtonBox!.height).toBeGreaterThanOrEqual(44);
 });
 
 for (const viewport of [
