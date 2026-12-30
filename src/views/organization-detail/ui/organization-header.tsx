@@ -1,4 +1,7 @@
+import Link from 'next/link';
+
 import type { OrganizationResponse } from '@/shared/api/generated';
+import { getOrganizationEditPath } from '@/shared/config/navigation';
 import { OrganizationRelationActions } from '@/views/organization-detail/ui/organization-relation-actions';
 import {
   OrganizationFollowerCount,
@@ -24,6 +27,17 @@ export function OrganizationHeader({ organization }: Props) {
       caption={
         <>
           조직 블로그 · <span data-testid="organization-join-policy">{joinPolicyLabel}</span>
+          {viewerRole === 'ADMIN' && (
+            <span className="whitespace-nowrap">
+              {' · '}
+              <Link
+                href={getOrganizationEditPath(id)}
+                className="text-foreground -my-3 inline-flex h-11 items-center font-bold underline underline-offset-4"
+              >
+                조직 수정
+              </Link>
+            </span>
+          )}
         </>
       }
       avatar={{ id, name, imageUrl: logoUrl ?? null }}

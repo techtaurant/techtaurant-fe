@@ -15,6 +15,19 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 describe('조직 화면의 머리', () => {
+  it('관리자만 보조 줄에서 조직 수정으로 이동할 수 있다', () => {
+    const admin = createOrganization({ viewerRole: 'ADMIN' });
+    const { rerender } = render(<OrganizationHeader organization={admin} />, { wrapper });
+    const link = () => screen.queryByRole('link', { name: '조직 수정' });
+    expect(link()).toHaveAttribute('href', `/orgs/${admin.id}/edit`);
+    expect(screen.getByTestId('organization-join-policy').parentElement).toContainElement(link());
+
+    for (const viewerRole of ['MEMBER', null] as const) {
+      rerender(<OrganizationHeader organization={createOrganization({ viewerRole })} />);
+      expect(link()).toBeNull();
+    }
+  });
+
   it('가입 요청을 받는지, 팔로워가 몇 명인지, 내 역할이 무엇인지 보인다', () => {
     const { container } = render(
       <OrganizationHeader

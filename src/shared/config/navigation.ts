@@ -14,6 +14,7 @@ export const getRoomPath = (roomId: string) => `${ROOMS_PATH}/${roomId}`;
 export const getRoomFocusPath = (roomId: string, messageId: string) =>
   `${getRoomPath(roomId)}?focus=${encodeURIComponent(messageId)}`;
 export const getOrganizationPath = (organizationId: string) => `/orgs/${organizationId}`;
+export const getOrganizationEditPath = (organizationId: string) => `${getOrganizationPath(organizationId)}/edit`;
 export const getDraftEditPath = (draftId: string) => `${WRITE_PATH}?draftId=${encodeURIComponent(draftId)}`;
 export const getPostEditPath = (postId: string) => `${WRITE_PATH}?postId=${encodeURIComponent(postId)}`;
 // 전체 탭이면 tab을 넘기지 않는다. 탭 목록은 위층(views)에 있어 여기서는 글자로 받는다.
