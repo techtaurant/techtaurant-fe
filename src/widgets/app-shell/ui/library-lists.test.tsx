@@ -1,15 +1,20 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { getMyRoomsQueryKey } from '@/entities/room';
 import { createJoinedRoom } from '@/entities/room/testing/create-joined-room';
 import { createRoomViewerState } from '@/entities/room/testing/create-room-viewer-state';
 import { getMeQueryKey } from '@/entities/user';
+import { useUpdateOrganization } from '@/features/organization-edit';
+import { OrganizationFollowButton } from '@/features/organization-follow';
 import { RoomMembershipActions } from '@/features/room-membership';
 import { useUserBlock } from '@/features/user-block';
+import { type PostOrganizationResponse, useGetMyOrganizationFollowsApi } from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
+import { toast } from '@/shared/ui/toast';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AppShell } from '@/widgets/app-shell/ui/app-shell';
 
@@ -25,6 +30,7 @@ const readRoom = { ...room, unreadCount: 0 };
 const client = getQueryClient();
 const originalFetch = global.fetch;
 const readRooms = jest.fn<Promise<Response>, []>();
+const readFollows = jest.fn<Promise<Response>, []>();
 const refresh = jest.fn<Promise<Response>, []>();
 const respond = (data: unknown, status = 200, code = status) => {
   const response = {
@@ -36,14 +42,15 @@ const respond = (data: unknown, status = 200, code = status) => {
   };
   return response as unknown as Response;
 };
+const createShell = (children?: ReactNode) => (
+  <ReactQueryProvider>
+    <TooltipProvider>
+      <AppShell>{children}</AppShell>
+    </TooltipProvider>
+  </ReactQueryProvider>
+);
 const openSidebar = (children?: ReactNode) => {
-  render(
-    <ReactQueryProvider>
-      <TooltipProvider>
-        <AppShell>{children}</AppShell>
-      </TooltipProvider>
-    </ReactQueryProvider>,
-  );
+  render(createShell(children));
   return within(document.getElementById('primary-sidebar')!);
 };
 function BlockButton() {
@@ -51,26 +58,28 @@ function BlockButton() {
   return <button onClick={blockUser}>차단</button>;
 }
 
-describe('참여한 방', () => {
-  beforeEach(() => {
-    stubViewportWidth(1440);
-    jest.mocked(usePathname).mockReturnValue('/search');
-    client.setQueryData(getMeQueryKey(), { data: me });
-    readRooms.mockReset().mockResolvedValue(respond([room]));
-    refresh.mockReset().mockResolvedValue(respond(null, 401, 3008));
-    global.fetch = async (url) => {
-      const { pathname } = new URL(String(url));
-      if (pathname === '/api/users/me/rooms') return readRooms();
-      if (pathname === '/open-api/auth/refresh') return refresh();
-      if (pathname === '/api/notifications/unread-count') return respond({ unreadCount: 0 });
-      throw new Error(`뜻밖의 요청: ${pathname}`);
-    };
-  });
-  afterEach(() => {
-    client.clear();
-    global.fetch = originalFetch;
-  });
+beforeEach(() => {
+  stubViewportWidth(1440);
+  jest.mocked(usePathname).mockReturnValue('/search');
+  client.setQueryData(getMeQueryKey(), { data: me });
+  readRooms.mockReset().mockResolvedValue(respond([room]));
+  readFollows.mockReset().mockResolvedValue(respond([]));
+  refresh.mockReset().mockResolvedValue(respond(null, 401, 3008));
+  global.fetch = async (url) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === '/api/users/me/organization-follows') return readFollows();
+    if (pathname === '/api/users/me/rooms') return readRooms();
+    if (pathname === '/open-api/auth/refresh') return refresh();
+    if (pathname === '/api/notifications/unread-count') return respond({ unreadCount: 0 });
+    throw new Error(`뜻밖의 요청: ${pathname}`);
+  };
+});
+afterEach(() => {
+  client.clear();
+  global.fetch = originalFetch;
+});
 
+describe('참여한 방', () => {
   it('참여 순서대로 12개와 99+를 보이고 0은 숨기며 정확히 일치하는 첫 방만 현재 항목이다', async () => {
     readRooms.mockResolvedValue(
       respond([
@@ -213,4 +222,183 @@ describe('참여한 방', () => {
       expect(sidebar.queryAllByTestId('unread-dot-rooms')).toHaveLength(after.unreadCount ? 1 : 0);
     },
   );
+});
+
+const { id, name, logoUrl } = createOrganization({ name: '운영 DB 길드', logoUrl: null });
+const guild = { id, name, logoUrl };
+const team = { id: '0198f2a1-7c3e-7a10-9b1c-5d2e8f4a6c31', name: '개발팀', logoUrl: '/team.png' };
+
+describe('팔로우한 조직', () => {
+  it('참여한 방 아래에 응답 순서대로 이름과 첫 글자 또는 로고를 담은 조직 링크를 보인다', async () => {
+    readFollows.mockResolvedValue(respond([guild, team]));
+
+    const sidebar = openSidebar();
+    const roomName = await sidebar.findByText(room.name);
+    const title = await sidebar.findByText('팔로우한 조직');
+
+    const guildLink = sidebar.getByRole('link', { name: /운영 DB 길드/ });
+    const teamLink = sidebar.getByRole('link', { name: /개발팀/ });
+    expect(roomName).toAppearBefore(title);
+    expect(title).toAppearBefore(guildLink);
+    expect(guildLink).toAppearBefore(teamLink);
+    expect(guildLink).toHaveAttribute('href', `/orgs/${guild.id}`);
+    expect(within(guildLink).getByText('운영 DB 길드')).toBeVisible();
+    expect(within(guildLink).getByText('운')).toBeVisible();
+    expect(guildLink.querySelector('img')).toBeNull();
+    expect(within(teamLink).getByText(team.name)).toBeVisible();
+    expect(teamLink).toHaveAttribute('href', `/orgs/${team.id}`);
+    expect(decodeURIComponent(teamLink.querySelector('img')?.src ?? '')).toContain(team.logoUrl);
+  });
+
+  it('조직 주소와 일치하는 줄에만 현재 페이지를 표시한다', async () => {
+    readFollows.mockResolvedValue(respond([guild, team]));
+    jest.mocked(usePathname).mockReturnValue(`/orgs/${team.id}`);
+
+    const sidebar = openSidebar();
+    const current = await sidebar.findByRole('link', { name: /개발팀/ });
+
+    expect(sidebar.getByRole('link', { name: /운영 DB 길드/ })).not.toHaveAttribute('aria-current');
+    expect(sidebar.getAllByRole('link', { current: 'page' })).toEqual([current]);
+  });
+
+  it.each([
+    ['목록이 비면', respond([])],
+    ['첫 조회가 실패하면', respond(null, 500)],
+  ] as const)('%s 조직 제목을 숨기고 참여한 방은 유지한다', async (_, response) => {
+    readFollows.mockResolvedValue(response);
+
+    const sidebar = openSidebar();
+    await sidebar.findByText(room.name);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(sidebar.queryByText('팔로우한 조직')).not.toBeInTheDocument();
+    expect(sidebar.getByText('참여한 방')).toBeVisible();
+    expect(sidebar.getByRole('link', { name: /postgresql/ })).toHaveAttribute('href', `/rooms/${room.id}`);
+  });
+
+  it('로그인을 확인하는 동안과 비로그인 상태에서는 목록을 요청하지 않는다', async () => {
+    client.removeQueries({ queryKey: getMeQueryKey() });
+    const pending = Promise.withResolvers<Response>();
+    const fetchBeforeLogin = global.fetch;
+    global.fetch = (url, init) =>
+      new URL(String(url)).pathname === '/api/users/me' ? pending.promise : fetchBeforeLogin(url, init);
+
+    const sidebar = openSidebar();
+    await sidebar.findByText('로그인 상태를 확인하는 중입니다.');
+    expect(readFollows).not.toHaveBeenCalled();
+    pending.resolve(respond(null, 401, 3008));
+    await sidebar.findByRole('button', { name: '로그인' });
+
+    expect(readFollows).not.toHaveBeenCalled();
+    expect(sidebar.queryByText('팔로우한 조직')).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('계정을 바꾸면 이전 목록을 숨기고 새로 읽는다 (로그아웃 %s)', async (logout) => {
+    readFollows.mockResolvedValue(respond([guild]));
+    const sidebar = openSidebar();
+    await sidebar.findByText(guild.name);
+    const pending = Promise.withResolvers<Response>();
+    readFollows.mockReturnValue(pending.promise);
+
+    if (logout) {
+      client.setQueryData(getMeQueryKey(), { data: null });
+      await sidebar.findByRole('button', { name: '로그인' });
+      expect(sidebar.queryByText('팔로우한 조직')).not.toBeInTheDocument();
+      expect(readFollows).toHaveBeenCalledTimes(1);
+    }
+    client.setQueryData(getMeQueryKey(), { data: { id: 'other', name: '두리' } });
+    await sidebar.findByRole('button', { name: '두리 내 프로필' });
+
+    expect(sidebar.queryByText(guild.name)).not.toBeInTheDocument();
+    expect(sidebar.queryByText('팔로우한 조직')).not.toBeInTheDocument();
+    pending.resolve(respond([team]));
+    expect(await sidebar.findByText(team.name)).toBeVisible();
+    expect(sidebar.queryByText(guild.name)).not.toBeInTheDocument();
+  });
+
+  it('다른 화면에 다녀오면 셸을 다시 열지 않아도 바뀐 목록을 읽는다', async () => {
+    readFollows.mockResolvedValue(respond([guild]));
+    const { rerender } = render(createShell());
+    await screen.findByText(guild.name);
+    jest.mocked(usePathname).mockReturnValue('/posts');
+    rerender(createShell());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    readFollows.mockResolvedValue(respond([team]));
+    jest.mocked(usePathname).mockReturnValue('/search');
+    rerender(createShell());
+
+    expect(await screen.findByText(team.name)).toBeVisible();
+    expect(screen.queryByText(guild.name)).not.toBeInTheDocument();
+  });
+});
+
+describe('팔로우한 조직 갱신', () => {
+  afterEach(() => {
+    toast.dismiss();
+  });
+
+  // 셸이 없어도 변경 요청 뒤 같은 키의 활성 조회가 갱신되는지 확인한다.
+  const observeFollows = async (before: PostOrganizationResponse[], pending?: Promise<Response>) => {
+    readFollows.mockResolvedValue(respond(before));
+    if (pending) readFollows.mockReturnValueOnce(pending);
+    const { result } = renderHook(() => useGetMyOrganizationFollowsApi(), { wrapper: ReactQueryProvider });
+    if (pending) await waitFor(() => expect(readFollows).toHaveBeenCalled());
+    else await waitFor(() => expect(result.current.data?.data).toEqual(before));
+    return result;
+  };
+
+  it.each(['팔로우', '팔로우 취소', '첫 조회 중 팔로우'])('%s 뒤에 목록을 다시 읽는다', async (action) => {
+    const isFollowing = action === '팔로우 취소';
+    const pending = action === '첫 조회 중 팔로우' ? Promise.withResolvers<Response>() : undefined;
+    const follows = await observeFollows(isFollowing ? [guild] : [], pending?.promise);
+    const after = isFollowing ? [] : [guild];
+    const changeFollow = jest.fn(async (_method?: string) => {
+      readFollows.mockResolvedValue(respond(after));
+      return respond(null);
+    });
+    const fetchBeforeChange = global.fetch;
+    global.fetch = (url, init) =>
+      new URL(String(url)).pathname === `/api/organizations/${guild.id}/follow`
+        ? changeFollow(init?.method)
+        : fetchBeforeChange(url, init);
+    render(<OrganizationFollowButton organizationId={id} organizationName={name} isFollowing={isFollowing} />, {
+      wrapper: ReactQueryProvider,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: isFollowing ? '팔로잉' : '팔로우' }));
+
+    await waitFor(() => expect(changeFollow).toHaveBeenCalledWith(isFollowing ? 'DELETE' : 'POST'));
+    await waitFor(() => expect(follows.current.data?.data).toEqual(after));
+    if (pending) {
+      await act(async () => pending.resolve(respond([])));
+      expect(follows.current.data?.data).toEqual(after);
+    }
+    expect(readFollows.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it.each(['이름', '로고'])('%s 수정 뒤에 목록을 다시 읽는다', async (field) => {
+    const initial = { name: team.name, description: '', isAcceptingJoinRequests: true };
+    const after = field === '이름' ? { ...team, name: '새 개발팀' } : { ...team, logoUrl: null };
+    const follows = await observeFollows([team]);
+    const fetchBeforeChange = global.fetch;
+    global.fetch = async (url, init) => {
+      if (new URL(String(url)).pathname !== `/api/organizations/${team.id}` || init?.method !== 'PATCH') {
+        return fetchBeforeChange(url, init);
+      }
+      readFollows.mockResolvedValue(respond([after]));
+      return respond(null);
+    };
+    const { result } = renderHook(() => useUpdateOrganization(team.id, initial), { wrapper: ReactQueryProvider });
+
+    await act(() =>
+      result.current.mutateAsync({
+        values: { ...initial, name: after.name },
+        logo: { type: field === '이름' ? 'keep' : 'remove' },
+      }),
+    );
+
+    await waitFor(() => expect(follows.current.data?.data).toEqual([after]));
+    expect(readFollows.mock.calls.length).toBeGreaterThan(1);
+  });
 });
