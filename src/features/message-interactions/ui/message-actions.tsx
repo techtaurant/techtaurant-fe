@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 import { getMessagePath, type MessageReplyTarget, type MessageResponse } from '@/entities/message';
 import { copyMessageLink } from '@/features/message-interactions/lib/copy-message-link';
+import { MessageVoteControl } from '@/features/message-interactions/ui/message-vote-control';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { MessageFooter } from '@/shared/ui/message';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -40,6 +41,7 @@ export function MessageActions({ message, rootMessage, onReply }: Props) {
           )
         }
       />
+      <MessageVoteControl message={message} />
       {kind !== 'REPLY' && (
         <MessageAction
           label="공유"

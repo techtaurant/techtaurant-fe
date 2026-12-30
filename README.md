@@ -339,12 +339,30 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 #### 쿼리 키와 목록
 
 - 쿼리 키는 `src/entities/<대상>/api`의 `get<대상>QueryKey` 함수로만 만듭니다. 함수는 orval이 만든 키를 감쌉니다.
+- 메시지가 들어 있는 조회만 앞부분을 손으로 짓습니다: `['messages', …]`. 추천을 누르면 같은 메시지가 보이는 모든 목록을
+  한 번에 고치기 위해서입니다. 검색의 전체 탭과 메시지 탭도 `['messages', 'search', …]`로 시작합니다.
 - 목록 훅은 `src/entities/post-list/api/use-get-post-list.ts`의 모양을 따릅니다. 조건을 바꾸는 동안에는 앞 결과를 흐리게
   둡니다.
 - 이어 보기(cursor) 목록은 `orval.config.ts`의 `operations`에 메서드 이름을 더합니다(`useInfinite: true`,
   `useInfiniteQueryParam: 'cursor'`).
 - 목록의 끝은 `src/shared/ui/intersection-observer`의 `Observer`로 알아챕니다. 다음 쪽이 없거나 읽는 중이면 부르지
   않습니다.
+
+#### 내 상태와 갱신
+
+- 글과 메시지의 내 추천·리포스트 상태는 응답에 함께 온 `likeStatus`, `isReposted`를 씁니다. 따로 읽지 않습니다.
+- 방의 참여와 알림 끔만 `GET /api/rooms/me/states`로 따로
+  읽습니다([BZ-B021 be#363](https://github.com/techtaurant/be/issues/363)). 로그인했을 때만 부르고 한 번에 방 100개까지
+  보냅니다. 답이 오기 전에는 글자가 바뀌는 버튼 자리에 스켈레톤을 둡니다.
+- 방의 안 읽은 수는 참여한 방 목록(`GET /api/users/me/rooms`, 훅은 `useGetMyRooms`)에만
+  있습니다([BZ-B028 be#370](https://github.com/techtaurant/be/issues/370),
+  [BZ-F135 #334](https://github.com/techtaurant/techtaurant-fe/issues/334)). 사이드바의 숫자, "방" 메뉴의 점, 방 목록의
+  배지가 모두 이 조회 하나를 봅니다.
+- 행동이 성공하면 관련 조회를 무효화합니다. 응답을 기다리지 않고 화면을 먼저 고치는 것은 메시지의 추천·리포스트와 방의
+  참여·알림 끄기뿐입니다.
+- 메시지를 먼저 고칠 때는 `patchCachedMessage`로 `['messages']` 아래의 같은 메시지를 모두 고칩니다. 성공하면 한 번 더
+  고치고, 실패하면 되돌리고 토스트를 보입니다. 목록을 다시 읽지 않고, `cancelQueries`도 부르지 않습니다. 다음 쪽을 읽던
+  요청까지 취소되기 때문입니다.
 
 #### 상태 화면
 
@@ -370,4 +388,6 @@ Segment는 각 Slice별로 필요한 것만 사용합니다.
 
 - 한 화면에서만 쓰는 부품은 `src/views/<화면>/ui`에 둡니다. 두 화면 이상이 쓰면 아래층으로 내립니다. 위층과 같은 층의
   다른 폴더는 가져올 수 없습니다.
+- 메시지는 `src/features/message-interactions`가 내보내는 카드로 그립니다. 화면마다 버튼을 다시 끼우지 않습니다. 답글
+  묶음은 `src/entities/message`에 있습니다([BZ-F043 #242](https://github.com/techtaurant/techtaurant-fe/issues/242)).
 - 목업의 `lib/store`, `data`, `hooks/use-all-*`는 옮기지 않습니다. 서버 데이터로 바뀝니다.
