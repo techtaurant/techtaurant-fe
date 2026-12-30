@@ -107,6 +107,10 @@ for (const width of [1440, 390]) {
             expectedTop = await rowTop();
             expect(expectedTop).toBeGreaterThan(before + 1);
           }
+          await page.evaluate(async () => {
+            const transitions = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+            await Promise.allSettled(transitions.map((transition) => transition.finished));
+          });
         } finally {
           response.resolve();
         }
@@ -116,6 +120,7 @@ for (const width of [1440, 390]) {
         else await expect(retry).toBeVisible();
         expect(Math.abs((await rowTop()) - expectedTop)).toBeLessThanOrEqual(1);
         expect(requests).toBe(index + 2);
+        await expect(result === '성공' ? rows.nth(20).getByRole('link').first() : retry).toBeFocused();
         if (result === '스크롤 후 재실패') await scrollToEnd();
       }
     });
