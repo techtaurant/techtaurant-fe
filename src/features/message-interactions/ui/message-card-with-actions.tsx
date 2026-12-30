@@ -13,7 +13,7 @@ export function MessageCardWithActions({ message, replies, onReply }: Props) {
     <MessageCard
       message={message}
       replies={replies}
-      renderRow={(row) => <MessageRowWithActions {...row} onReply={onReply} />}
+      renderRow={(row) => <MessageRowWithActions {...row} rootMessage={message} onReply={onReply} />}
     />
   );
 }
