@@ -322,51 +322,81 @@ describe('팔로우한 조직', () => {
     expect(sidebar.queryByText(guild.name)).not.toBeInTheDocument();
   });
 
-  it.each([
-    { status: 401, code: 3008, result: '숨긴다' },
-    { status: 500, code: 500, result: '유지한다' },
-  ])('내 정보가 남아 있어도 조직 재조회가 $status 응답이면 기존 링크를 $result', async ({ status, code }) => {
+  const openShellWithGuild = async () => {
     jest.useFakeTimers();
     readFollows.mockResolvedValue(respond([guild]));
-    const sidebar = openSidebar();
-    const link = () => sidebar.queryByRole('link', { name: /운영 DB 길드/ });
+    const { rerender } = render(createShell());
+    const sidebar = within(document.getElementById('primary-sidebar')!);
     await sidebar.findByRole('link', { name: /운영 DB 길드/ });
-    const queryKey = getMyOrganizationFollowsQueryKey();
-    readFollows.mockResolvedValue(respond(null, status, code));
+    const moveTo = async (pathname: string) => {
+      jest.mocked(usePathname).mockReturnValue(pathname);
+      rerender(createShell());
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      await act(() => jest.advanceTimersByTimeAsync(1));
+    };
+    return { sidebar, moveTo };
+  };
 
-    await act(async () => {
+  it.each([
+    { source: '조직', status: 401, result: '숨긴다' },
+    { source: '조직', status: 500, result: '유지한다' },
+    { source: '방', status: 401, result: '숨긴다' },
+    { source: '방', status: 500, result: '유지한다' },
+  ])('내 정보가 남아 있어도 $source 재조회가 $status 응답이면 조직 링크를 $result', async ({ source, status }) => {
+    const { sidebar, moveTo } = await openShellWithGuild();
+    const queryKey = source === '방' ? getMyRoomsQueryKey() : getMyOrganizationFollowsQueryKey();
+    const failure = respond(null, status, status === 401 ? 3008 : 500);
+    if (source === '방') {
+      readRooms.mockResolvedValue(failure);
+      await moveTo('/posts');
+      expect(readFollows).toHaveBeenCalledTimes(1);
+    } else {
+      readFollows.mockResolvedValue(failure);
       await client.refetchQueries({ queryKey });
-      await jest.advanceTimersByTimeAsync(1);
-    });
+      await act(() => jest.advanceTimersByTimeAsync(1));
+      expect(sidebar.getByText(room.name)).toBeVisible();
+    }
 
     expect(client.getQueryState(queryKey)?.error).toMatchObject({ httpStatus: status });
     expect(client.getQueryData(getMeQueryKey())).toEqual({ data: me });
-    expect(sidebar.getByText(room.name)).toBeVisible();
+    const link = sidebar.queryByRole('link', { name: /운영 DB 길드/ });
     if (status === 401) {
-      expect(link()).not.toBeInTheDocument();
+      expect(link).not.toBeInTheDocument();
       expect(sidebar.queryByText('팔로우한 조직')).not.toBeInTheDocument();
     } else {
-      expect(link()).toHaveAttribute('href', `/orgs/${guild.id}`);
+      expect(link).toHaveAttribute('href', `/orgs/${guild.id}`);
       expect(sidebar.getByText('팔로우한 조직')).toBeVisible();
     }
+  });
+
+  it.each(['갱신 실패', '무효화'])('조직 목록 %s 직후 화면을 옮기면 다시 읽는다', async (reason) => {
+    const { moveTo } = await openShellWithGuild();
+    const queryKey = getMyOrganizationFollowsQueryKey();
+    if (reason === '갱신 실패') {
+      readFollows.mockResolvedValueOnce(respond(null, 500));
+      await client.invalidateQueries({ queryKey });
+      expect(client.getQueryState(queryKey)?.error).toMatchObject({ httpStatus: 500 });
+    } else await client.invalidateQueries({ queryKey, refetchType: 'none' });
+    expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    readFollows.mockClear().mockResolvedValue(respond([team]));
+
+    await moveTo('/posts');
+
+    expect(readFollows).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(team.name)).toBeVisible();
+    expect(screen.queryByText(guild.name)).not.toBeInTheDocument();
   });
 
   it.each([
     ['바로', 0],
     ['9분 59초 뒤', 599_000],
   ] as const)('목록을 읽고 %s 다른 화면에 다녀오면 조직은 다시 읽지 않는다', async (_, elapsed) => {
-    jest.useFakeTimers();
-    readFollows.mockResolvedValue(respond([guild]));
-    const { rerender } = render(createShell());
-    await screen.findByText(guild.name);
+    const { moveTo } = await openShellWithGuild();
     readFollows.mockResolvedValue(respond([team]));
 
     await act(() => jest.advanceTimersByTimeAsync(elapsed));
-    for (const pathname of ['/posts', '/search']) {
-      jest.mocked(usePathname).mockReturnValue(pathname);
-      rerender(createShell());
-      await waitFor(() => expect(client.isFetching()).toBe(0));
-    }
+    await moveTo('/posts');
+    await moveTo('/search');
 
     expect(readRooms).toHaveBeenCalledTimes(3);
     expect(readFollows).toHaveBeenCalledTimes(1);
@@ -375,19 +405,13 @@ describe('팔로우한 조직', () => {
   });
 
   it('다른 화면에서 10분 1초 뒤 돌아오면 셸을 다시 열지 않아도 바뀐 목록을 읽는다', async () => {
-    jest.useFakeTimers();
-    readFollows.mockResolvedValue(respond([guild]));
-    const { rerender } = render(createShell());
-    await screen.findByText(guild.name);
-    jest.mocked(usePathname).mockReturnValue('/posts');
-    rerender(createShell());
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const { moveTo } = await openShellWithGuild();
+    await moveTo('/posts');
     readFollows.mockClear().mockResolvedValue(respond([team]));
 
     await act(() => jest.advanceTimersByTimeAsync(601_000));
     expect(readFollows).not.toHaveBeenCalled();
-    jest.mocked(usePathname).mockReturnValue('/search');
-    rerender(createShell());
+    await moveTo('/search');
 
     expect(await screen.findByText(team.name)).toBeVisible();
     expect(screen.queryByText(guild.name)).not.toBeInTheDocument();
