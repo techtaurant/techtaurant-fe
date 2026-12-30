@@ -22,14 +22,14 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const { data: organization, isPending, refetch } = useGetOrganization(organizationId);
 
   const client = useQueryClient();
-  const { data: me, error, isPending: isCheckingLogin } = useGetMe();
+  const { data: me, error, isFetched: hasCheckedLogin } = useGetMe();
   const viewerId = error instanceof ApiError && error.httpStatus === 401 ? null : (me?.id ?? null);
   const previousViewerId = useRef<string | null | undefined>(undefined);
 
   const invites = useGetMyOrganizationInvites(viewerId);
   const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
   const invite = !organization?.viewerRole && pending;
-  const isLoadingInvites = !organization?.viewerRole && (isCheckingLogin || (!pending && invites.isFetching));
+  const isLoadingInvites = !organization?.viewerRole && (!hasCheckedLogin || (!!viewerId && !invites.isFetched));
   const column = useRef<HTMLDivElement>(null);
   const focusedInvite = useRef(false);
 
@@ -45,12 +45,12 @@ export function OrganizationDetailView({ organizationId }: Props) {
 
   // 조직 조회 키에는 계정이 없어 이전 계정의 역할과 가입 요청까지 남는다.
   useEffect(() => {
-    if (isCheckingLogin) return;
+    if (!hasCheckedLogin) return;
     if (previousViewerId.current !== undefined && previousViewerId.current !== viewerId) {
       void client.resetQueries({ queryKey: getOrganizationQueryKey(organizationId) });
     }
     previousViewerId.current = viewerId;
-  }, [client, organizationId, viewerId, isCheckingLogin]);
+  }, [client, organizationId, viewerId, hasCheckedLogin]);
 
   if (!organization && !isPending) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
 
