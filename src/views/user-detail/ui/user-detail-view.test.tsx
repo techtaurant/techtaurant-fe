@@ -358,6 +358,43 @@ describe('프로필에서 차단과 차단 해제', () => {
     expect(isBlockedScreen()).toBe(true);
   });
 
+  describe('차단 해제가 404로 끝날 때', () => {
+    const respondToUnblockWith404 = (customStatusCode: number) => {
+      global.fetch = async (input, init) =>
+        init?.method === 'DELETE'
+          ? ({
+              ok: false,
+              status: 404,
+              json: async () => ({ status: customStatusCode, message: '', data: null }),
+            } as Response)
+          : respond(input, init);
+    };
+
+    it('다른 탭에서 이미 풀었으면 실패라고 알리지 않고, 프로필을 다시 읽어 팔로우와 글 목록이 돌아온다', async () => {
+      const { unblockButton } = await openProfile();
+      isBanned = false;
+      respondToUnblockWith404(1005);
+
+      fireEvent.click(unblockButton);
+
+      expect(await screen.findByRole('button', { name: '팔로우' })).toBeInTheDocument();
+      expect(isPostListShown()).toBe(true);
+      await waitFor(() => expect(requests.filter((request) => request === PROFILE_REQUEST)).toHaveLength(2));
+      expect(isBlockedScreen()).toBe(false);
+      expect(screen.queryByText(/차단을 해제하지 못했어요/)).not.toBeInTheDocument();
+    });
+
+    it('까닭이 다르면 풀지 못했다고 알리고 화면은 그대로다', async () => {
+      const { unblockButton } = await openProfile();
+      respondToUnblockWith404(404);
+
+      fireEvent.click(unblockButton);
+
+      expect(await screen.findByText(/차단을 해제하지 못했어요/)).toBeInTheDocument();
+      expect(isBlockedScreen()).toBe(true);
+    });
+  });
+
   it('"차단 해제"를 빠르게 두 번 눌러도 요청은 한 번이다', async () => {
     const { unblockButton } = await openProfile();
 
