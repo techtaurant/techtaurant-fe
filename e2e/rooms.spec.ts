@@ -16,6 +16,19 @@ function searchBox(page: Page) {
   return page.getByRole('searchbox', { name: '이름이나 태그로 찾기' });
 }
 
+function roomTitle(page: Page, roomName: string) {
+  return page.getByRole('heading', { level: 1, name: `#${roomName}` });
+}
+
+// 방이 많으면 첫 쪽에 없을 수 있어 이름으로 찾아 들어간다. 목록으로 돌아오면 검색칸이 비므로 부를 때마다 다시 찾는다.
+async function openRoomFromList(page: Page, roomName: string) {
+  await searchBox(page).fill(roomName);
+  await roomLinks(page)
+    .filter({ hasText: `#${roomName}` })
+    .click();
+  await expect(roomTitle(page, roomName)).toBeVisible();
+}
+
 test.describe('방 목록 데스크톱 1440px', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -48,7 +61,51 @@ test.describe('방 목록 데스크톱 1440px', () => {
     await expect(searchBox(page)).toHaveValue('');
     await expect(searchBox(page)).toBeFocused();
   });
+
+  test('없는 방 주소는 빈 상태와 방 둘러보기 버튼을 보인다', async ({ page }) => {
+    await page.goto('/rooms/00000000-0000-7000-8000-000000000000');
+
+    await expect(page.getByRole('heading', { level: 1, name: '방을 찾을 수 없어요' })).toBeVisible();
+    await page.getByRole('link', { name: '방 둘러보기' }).click();
+    await expect(page).toHaveURL('/rooms');
+    await expect(page.getByRole('heading', { level: 1, name: '방', exact: true })).toBeVisible();
+  });
 });
+
+for (const viewport of [
+  { name: '데스크톱 1440px', width: 1440, height: 900 },
+  { name: '태블릿 768px', width: 768, height: 1024 },
+  { name: '모바일 390px', width: 390, height: 844 },
+]) {
+  test.describe(`방 선택 화면과 방 상세 화면 ${viewport.name}`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('방을 고르면 상세로 들어가고, 방 목록으로 링크와 브라우저 뒤로 가기로 선택 화면에 돌아온다', async ({
+      context,
+      page,
+    }) => {
+      await loginAsMember(context, createUniqueName('김디비'));
+      const firstRoomName = createUniqueName('Kotlin');
+      const firstRoomId = await createRoom(context, firstRoomName);
+      const secondRoomName = createUniqueName('MCP');
+      await createRoom(context, secondRoomName);
+      await page.goto('/rooms');
+      await waitForAppReady(page);
+
+      await openRoomFromList(page, firstRoomName);
+      await expect(page).toHaveURL(`/rooms/${firstRoomId}`);
+      await expect(page.getByRole('navigation', { name: '모든 방' })).toHaveCount(0);
+
+      await page.goBack();
+      await expect(page).toHaveURL('/rooms');
+      await openRoomFromList(page, secondRoomName);
+
+      await page.getByRole('link', { name: '방 목록으로' }).click();
+      await expect(page).toHaveURL('/rooms');
+      await expect(searchBox(page)).toBeVisible();
+    });
+  });
+}
 
 test('모바일에서 마지막 방과 안내문까지 스크롤하면 하단 탭에 가리지 않는다 (390px)', async ({ context, page }) => {
   await page.setViewportSize({ width: 390, height: 640 });

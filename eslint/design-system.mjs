@@ -50,7 +50,12 @@ export const designSystemConfigs = [
   },
   {
     // 페이지 가장자리와 만나는 요소를 그리는 파일이다. 이름이 -view.tsx가 아니면 여기에 직접 더한다.
-    files: ['src/views/**/*-view.tsx', 'src/app/**/loading.tsx', 'src/views/post-detail/ui/post-detail-cover.tsx'],
+    files: [
+      'src/views/**/*-view.tsx',
+      'src/app/**/loading.tsx',
+      'src/views/post-detail/ui/post-detail-cover.tsx',
+      'src/views/room-detail/ui/room-header.tsx',
+    ],
     rules: { 'design-system/page-layout': 'error' },
   },
   // 아래는 같은 파일 안에서 페이지 틀이 아닌 안쪽 요소가 쓰는 값이다. 적지 않은 값은 그대로 오류다.
