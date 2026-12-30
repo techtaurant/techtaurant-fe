@@ -56,8 +56,14 @@ export const designSystemConfigs = [
       'src/app/**/loading.tsx',
       'src/views/post-detail/ui/post-detail-cover.tsx',
       'src/views/room-detail/ui/room-header.tsx',
+      'src/widgets/room-conversation/ui/room-conversation.tsx',
+      'src/entities/message/ui/day-divider.tsx',
     ],
     rules: { 'design-system/page-layout': 'error' },
+  },
+  {
+    files: ['src/entities/message/ui/day-divider.tsx'],
+    rules: { 'design-system/page-layout': ['error', { allow: ['pt-4'] }] },
   },
   // 아래는 같은 파일 안에서 페이지 틀이 아닌 안쪽 요소가 쓰는 값이다. 적지 않은 값은 그대로 오류다.
   {

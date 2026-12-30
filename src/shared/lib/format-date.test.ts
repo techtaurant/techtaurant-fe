@@ -1,4 +1,9 @@
-import { formatAbsoluteDate, formatAbsoluteTime, formatMessageTime } from '@/shared/lib/format-date';
+import {
+  formatAbsoluteDate,
+  formatAbsoluteTime,
+  formatConversationDate,
+  formatMessageTime,
+} from '@/shared/lib/format-date';
 
 const NOW_IN_KOREA = new Date('2026-12-25T14:00:00+09:00');
 
@@ -31,6 +36,13 @@ describe('한국 시각으로 보여 주는 날짜와 시각', () => {
 
   it('시각으로 읽을 수 없는 글자는 받은 그대로 보인다', () => {
     expect(formatAbsoluteTime('abc')).toBe('abc');
+  });
+
+  it('대화 구분선은 한국 자정을 기준으로 일주일까지 상대 날짜를 보인다', () => {
+    expect(formatConversationDate('2026-12-24T15:01:00Z')).toBe('오늘');
+    expect(formatConversationDate('2026-12-24T14:59:00Z')).toBe('어제');
+    expect(formatConversationDate('2026-12-17T15:01:00Z')).toBe('7일 전');
+    expect(formatConversationDate('2026-12-17T14:59:00Z')).toBe('2026-12-17');
   });
 
   it('메시지의 시각은 24시간 차이가 아니라 한국 달력으로 센 날에 따라 보인다', () => {
