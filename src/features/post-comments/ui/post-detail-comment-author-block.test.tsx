@@ -9,7 +9,7 @@ import {
   setUpBlockableServer,
 } from '@/entities/message/testing/blockable-conversation';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey } from '@/entities/user';
 import { PostDetailCommentItem } from '@/features/post-comments/ui/post-detail-comment-item';
 import { getQueryClient } from '@/shared/api/react-query-provider';
@@ -85,11 +85,12 @@ describe('댓글에서 차단', () => {
     expect(await screen.findByText(LOAD_FAILED_TEXT)).toBeInTheDocument();
   });
 
-  it('글 목록, 검색 결과, 그 사람의 프로필을 다시 읽게 한다', async () => {
+  it('글 목록, 글과 사람의 검색 결과, 그 사람의 프로필을 다시 읽게 한다', async () => {
     const queryClient = getQueryClient();
     const outdatedQueryKeys = [
       getPostListQueryKey(),
       getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getSearchUserListQueryKey({ keyword: '김', size: 20 }),
       getUserProfileQueryKey(BLOCK_TARGET.id),
     ];
     outdatedQueryKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));

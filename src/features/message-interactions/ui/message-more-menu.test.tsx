@@ -15,7 +15,7 @@ import {
 } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import {
   getMyBannedUsersQueryKey,
   getUserFollowCountsQueryKey,
@@ -186,7 +186,7 @@ describe('메시지의 "더 보기"', () => {
       expect(isTargetShown()).toBe(false);
     });
 
-    it('글 목록, 검색 결과, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다', async () => {
+    it('글 목록, 글과 사람의 검색 결과, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다', async () => {
       const queryClient = getQueryClient();
       const getUserQueryKeys = (userId: string) => [
         getUserProfileQueryKey(userId),
@@ -197,6 +197,7 @@ describe('메시지의 "더 보기"', () => {
       const changedQueryKeys = [
         getPostListQueryKey(),
         getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+        getSearchUserListQueryKey({ keyword: '김', size: 20 }),
         getMyBannedUsersQueryKey(),
         ...getUserQueryKeys(MY_MESSAGE.author.id),
         ...getUserQueryKeys(BLOCK_TARGET.id),

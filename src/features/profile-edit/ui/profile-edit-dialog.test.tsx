@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getMeQueryKey, getUserProfileImageQueryKey, getUserProfileQueryKey } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { ProfileEditButton } from '@/features/profile-edit/ui/profile-edit-button';
@@ -257,6 +257,7 @@ describe('프로필 편집 창', () => {
       [...getMessagesQueryKey(), 'replies'],
       getPostListQueryKey({ authorId: me.id }),
       getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getSearchUserListQueryKey({ keyword: me.name, size: 20 }),
     ];
     queryKeysShowingMyName.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     await replaceText(user, nameInput, '로키');
@@ -268,7 +269,7 @@ describe('프로필 편집 창', () => {
     const invalidatedStates = queryKeysShowingMyName.map(
       (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
     );
-    expect(invalidatedStates).toEqual([true, true, true, true, true]);
+    expect(invalidatedStates).toEqual([true, true, true, true, true, true]);
   });
 
   it('저장한 뒤 내 정보를 다시 읽지 못해도, 저장된 이름과 소개가 프로필과 다시 연 창에 보인다', async () => {

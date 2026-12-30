@@ -6,6 +6,7 @@ import {
   getGetPostLinesApiQueryKey,
   getGetPostsApiInfiniteQueryKey,
   getGetSearchPostsApiInfiniteQueryKey,
+  getGetSearchUsersApiInfiniteQueryKey,
   getGetUserProfileApiQueryKey,
   getSearchByNameApiQueryKey,
 } from '@/shared/api/generated';
@@ -31,6 +32,9 @@ const POST_LIST_KEYS = [
   getGetSearchPostsApiInfiniteQueryKey({ keyword: '인덱스' }),
 ];
 
+// 글은 아니지만 서버가 차단한 사람을 빼고 주는 목록이다.
+const USER_SEARCH_KEYS = [getGetSearchUsersApiInfiniteQueryKey({ keyword: '김' })];
+
 const SINGLE_ITEM_KEYS = [
   getGetPostDetailApiQueryKey('post-id'),
   getGetPostLinesApiQueryKey('post-id'),
@@ -44,7 +48,7 @@ describe('글이 담긴 목록 다시 읽기', () => {
   });
 
   it('글 한 편, 임시저장한 글, 프로필, 사람 검색은 다시 읽지 않는다', async () => {
-    const otherKeys = [...SINGLE_ITEM_KEYS, getSearchByNameApiQueryKey({ name: '김' })];
+    const otherKeys = [...SINGLE_ITEM_KEYS, ...USER_SEARCH_KEYS, getSearchByNameApiQueryKey({ name: '김' })];
 
     expect(await findRefreshedKeys(refreshCachedPostLists, otherKeys)).toEqual([]);
   });
@@ -53,6 +57,10 @@ describe('글이 담긴 목록 다시 읽기', () => {
 describe('차단한 사람이 빠지는 목록 다시 읽기', () => {
   it('글 목록, 카테고리의 글 목록, 검색 결과를 모두 다시 읽게 한다', async () => {
     expect(await findRefreshedKeys(refreshCachedBlockFilteredLists, POST_LIST_KEYS)).toEqual(POST_LIST_KEYS);
+  });
+
+  it('차단한 사람이 남지 않게 사람 검색 결과도 다시 읽게 한다', async () => {
+    expect(await findRefreshedKeys(refreshCachedBlockFilteredLists, USER_SEARCH_KEYS)).toEqual(USER_SEARCH_KEYS);
   });
 
   it('글 한 편, 임시저장한 글, 프로필은 다시 읽지 않는다', async () => {
