@@ -30,6 +30,7 @@ type Props = {
 
 export function PostDeleteDialog({ post, isDeletingAsAdmin, isOpen, finalFocusRef, onOpenChange, onDeleted }: Props) {
   const { deletePost, isPostDeleting } = useDeletePostDetail({
+    authorId: post.author.id,
     postId: post.id,
     onError: () => toast.error(DELETE_FAILED_MESSAGE),
     onSuccess: () => {

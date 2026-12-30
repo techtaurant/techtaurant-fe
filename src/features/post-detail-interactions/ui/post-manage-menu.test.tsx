@@ -2,9 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getMessagesQueryKey } from '@/entities/message';
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { useGetMe } from '@/entities/user';
+import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
 import { PostManageMenu, type PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
@@ -124,11 +125,12 @@ describe('글 관리 메뉴', () => {
   it.each([
     { status: 'PUBLISHED', itemName: '비공개로 전환', nextStatus: 'PRIVATE', message: '비공개로 전환했어요.' },
     { status: 'PRIVATE', itemName: '공개로 전환', nextStatus: 'PUBLISHED', message: '공개로 전환했어요.' },
-  ] as const)('"$itemName"을 누르면 알리고 글 상세와 목록을 다시 읽는다', async (visibility) => {
+  ] as const)('"$itemName"을 누르면 알리고 글 상세, 목록, 대화를 다시 읽는다', async (visibility) => {
     fetchMock.mockResolvedValue(createResponse(200));
     const { menu, queryClient, user } = await openMenu({ ...MY_POST, status: visibility.status });
     queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
     queryClient.setQueryData(getPostListQueryKey(), {});
+    queryClient.setQueryData(getMessagesQueryKey(), []);
 
     await user.click(menu.getByRole('menuitem', { name: visibility.itemName }));
 
@@ -138,15 +140,19 @@ describe('글 관리 메뉴', () => {
     ]);
     expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
   });
 
-  it('공개 범위를 바꾸지 못하면 알린다', async () => {
+  it('공개 범위를 바꾸지 못하면 알리고, 바꿨다고 하지 않는다', async () => {
     fetchMock.mockResolvedValue(createResponse(500));
-    const { menu, user } = await openMenu(MY_POST);
+    const { menu, queryClient, user } = await openMenu(MY_POST);
+    queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
 
     await user.click(menu.getByRole('menuitem', { name: '비공개로 전환' }));
 
     expect(await screen.findByText('전환하지 못했어요. 잠시 후 다시 시도해주세요.')).toBeInTheDocument();
+    expect(screen.queryByText('비공개로 전환했어요.')).not.toBeInTheDocument();
+    expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))?.isInvalidated).toBe(false);
   });
 
   it.each([
@@ -221,24 +227,35 @@ describe('글 관리 메뉴', () => {
     expect(deleteButton).toHaveFocus();
   });
 
-  it('지우는 동안 화면을 떠나면 늦게 지워져도 화면에 알리지 않는다', async () => {
-    let finishDeleting = () => {};
-    fetchMock.mockReturnValue(
-      new Promise((resolve) => {
-        finishDeleting = () => resolve(createResponse(204));
-      }),
-    );
-    const { deleteButton, queryClient, unmount, user } = await openDeleteDialog(MY_POST);
-    await user.click(deleteButton);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  it.each([{ place: '글 화면에 있으면' }, { place: '지우는 동안 화면을 떠났어도', isLeaving: true }])(
+    '$place 화면에 알리고, 지운 글을 보이던 조회를 정리한다',
+    async ({ isLeaving }) => {
+      let finishDeleting = () => {};
+      fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+          finishDeleting = () => resolve(createResponse(204));
+        }),
+      );
+      const { deleteButton, queryClient, unmount, user } = await openDeleteDialog(ADMIN_POST, '관리자로 글 삭제');
+      queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
+      queryClient.setQueryData(getPostListQueryKey(), { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
+      queryClient.setQueryData(getMessagesQueryKey(), [{ post: { id: 'post-id' } }]);
+      queryClient.setQueryData(getUserProfileQueryKey('author-id'), {});
+      await user.click(deleteButton);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    unmount();
-    finishDeleting();
+      if (isLeaving) unmount();
+      finishDeleting();
 
-    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
-    // 화면은 이 알림을 받으면 글 목록으로 옮긴다. 이미 다른 화면을 보는 사람을 옮기면 안 된다.
-    expect(onDeleted).not.toHaveBeenCalled();
-  });
+      await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+      expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))).toBeUndefined();
+      await waitFor(() => {
+        expect(queryClient.getQueryData(getPostListQueryKey())).toEqual({ pages: [{ data: { content: [] } }] });
+        expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
+        expect(queryClient.getQueryState(getUserProfileQueryKey('author-id'))?.isInvalidated).toBe(true);
+      });
+    },
+  );
 
   it('취소하면 지우지 않고 포커스가 "글 관리"로 돌아온다', async () => {
     const { dialog, user } = await openDeleteDialog(MY_POST);

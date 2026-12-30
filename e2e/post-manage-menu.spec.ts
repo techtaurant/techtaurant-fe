@@ -38,6 +38,45 @@ test.describe('글 관리 메뉴', () => {
     await expect(getManageButton(page)).toHaveCount(0);
   });
 
+  test('작성자가 확인 다이얼로그에서 제목을 보고 지우면 삭제된 글 상태가 되고 새로 고쳐도 유지된다', async ({
+    context,
+    page,
+  }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    const otherPost = { ...createNewPost(), title: createUniqueName('남는 글') };
+    await publishPost(context, otherPost);
+    const post = createNewPost();
+    const postId = await publishPost(context, post);
+    const postInList = page.getByRole('link', { name: post.title });
+    const deletedPostHeading = page.getByRole('heading', { level: 1, name: '삭제된 글이에요' });
+    await page.goto('/posts');
+    await waitForAppReady(page);
+    await postInList.first().click();
+    await expect(getPostArticle(page).getByText(post.content)).toBeVisible();
+
+    const manageMenu = await openManageMenu(page);
+    await manageMenu.getByRole('menuitem', { name: '글 삭제' }).click();
+    const deleteDialog = page.getByRole('alertdialog', { name: '이 글을 삭제할까요?' });
+    await expect(deleteDialog.getByTestId('delete-post-title')).toHaveText(post.title);
+    await deleteDialog.getByRole('button', { name: '삭제' }).click();
+
+    await expect(page.getByText('글을 삭제했어요')).toBeVisible();
+    await expect(deletedPostHeading).toBeVisible();
+    await expect(getPostArticle(page)).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe(`/posts/${postId}`);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect(page.getByRole('link', { name: otherPost.title }).first()).toBeVisible();
+    await expect(postInList).toHaveCount(0);
+    await page.goForward();
+    await expect(deletedPostHeading).toBeVisible();
+
+    await page.reload();
+    await expect(deletedPostHeading).toBeVisible();
+    await expect(page.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute('href', '/');
+  });
+
   test('취소하면 다이얼로그만 닫히고 글이 남는다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     const post = createNewPost();

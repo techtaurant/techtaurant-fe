@@ -4,13 +4,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type * as PostDetailEntity from '@/entities/post-detail';
 import { useGetPostDetail } from '@/entities/post-detail';
 import type { CategoryResponse, PostDetailResponse } from '@/shared/api/generated';
-import { HOME_PATH } from '@/shared/config/navigation';
 import { PostDetailView } from '@/views/post-detail/ui/post-detail-view';
 
-const mockReplace = jest.fn();
-
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn(), useGetPostLines: () => ({}) }));
@@ -63,25 +60,56 @@ const post: PostDetailResponse = {
   updatedAt: '2026-11-13T00:00:00Z',
 };
 
-const renderPost = (postCategory?: CategoryResponse) => {
-  jest
-    .mocked(useGetPostDetail)
-    .mockReturnValue({ data: { ...post, category: postCategory } } as ReturnType<typeof useGetPostDetail>);
-
+const renderView = (queryClient = new QueryClient()) => {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <PostDetailView postId={post.id} />
     </QueryClientProvider>,
   );
 };
 
+const renderPost = (postCategory?: CategoryResponse, queryClient?: QueryClient) => {
+  jest
+    .mocked(useGetPostDetail)
+    .mockReturnValue({ data: { ...post, category: postCategory } } as ReturnType<typeof useGetPostDetail>);
+
+  return renderView(queryClient);
+};
+
 describe('글을 지운 뒤', () => {
-  it('글 목록으로 간다', () => {
-    renderPost();
+  it('그 자리에서 삭제된 글이라고 알리고, 떠났다 돌아와도 글이 다시 보이지 않는다', async () => {
+    const queryClient = new QueryClient();
+    const { unmount } = renderPost(undefined, queryClient);
 
     fireEvent.click(screen.getByRole('button', { name: '글 삭제' }));
 
-    expect(mockReplace.mock.calls).toEqual([[HOME_PATH]]);
+    expect(await screen.findByRole('heading', { name: '삭제된 글이에요' })).toBeInTheDocument();
+    expect(screen.queryByText(post.title)).not.toBeInTheDocument();
+
+    // 쓰지 않는 조회는 5분 뒤에 캐시에서 지워진다. 그보다 오래 떠나 있어도 기억해야 한다.
+    jest.useFakeTimers();
+    unmount();
+    jest.advanceTimersByTime(10 * 60 * 1000);
+    jest.useRealTimers();
+    renderPost(undefined, queryClient);
+
+    expect(screen.getByRole('heading', { name: '삭제된 글이에요' })).toBeInTheDocument();
+    expect(screen.queryByText(post.title)).not.toBeInTheDocument();
+  });
+
+  it('다른 글로 옮겨 가면 그 글이 보인다', async () => {
+    const queryClient = new QueryClient();
+    const { rerender } = renderPost(undefined, queryClient);
+    fireEvent.click(screen.getByRole('button', { name: '글 삭제' }));
+    await screen.findByRole('heading', { name: '삭제된 글이에요' });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <PostDetailView postId="other-post-id" />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: post.title })).toBeInTheDocument();
   });
 });
 
@@ -111,7 +139,7 @@ describe('글을 불러오는 중인 화면', () => {
       .mocked(useGetPostDetail)
       .mockReturnValue({ data: undefined, isPending: true, isLoading: true } as ReturnType<typeof useGetPostDetail>);
 
-    render(<PostDetailView postId={post.id} />);
+    renderView();
 
     expect(screen.getByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
@@ -122,7 +150,7 @@ describe('글을 불러오는 중인 화면', () => {
       .mocked(useGetPostDetail)
       .mockReturnValue({ data: undefined, isPending: false, isError: true } as ReturnType<typeof useGetPostDetail>);
 
-    render(<PostDetailView postId={post.id} />);
+    renderView();
 
     expect(screen.queryByRole('status', { name: '글을 불러오는 중' })).not.toBeInTheDocument();
   });

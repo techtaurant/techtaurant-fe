@@ -1,0 +1,51 @@
+import { type InfiniteData, QueryClient, QueryObserver } from '@tanstack/react-query';
+
+import { getPostListQueryKey } from '@/entities/post-list/api/use-get-post-list';
+import { removeCachedPost } from '@/entities/post-list/lib/remove-cached-post';
+
+const createPages = (...postIds: string[]) => ({
+  pageParams: [undefined],
+  pages: [{ data: { content: postIds.map((id) => ({ id })) } }],
+});
+
+describe('목록 캐시에서 지운 글 빼기', () => {
+  it('이어 보는 목록과 카테고리 목록에서 그 글만 빼고 다시 읽게 한다', async () => {
+    const queryClient = new QueryClient();
+    const categoryListQueryKey = [...getPostListQueryKey({ sort: 'LATEST' }), 'categories', ['category-id']];
+    queryClient.setQueryData(getPostListQueryKey(), createPages('post-id', 'other-id'));
+    queryClient.setQueryData(categoryListQueryKey, [{ id: 'other-id' }, { id: 'post-id' }]);
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(getPostListQueryKey())).toEqual(createPages('other-id'));
+    expect(queryClient.getQueryData(categoryListQueryKey)).toEqual([{ id: 'other-id' }]);
+    expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(categoryListQueryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('서버의 시계가 빨라도 목록을 받은 때를 앞당기지 않는다', async () => {
+    const queryClient = new QueryClient();
+    const receivedAt = Date.now() + 60_000;
+    queryClient.setQueryData(getPostListQueryKey(), createPages('post-id'), { updatedAt: receivedAt });
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryState(getPostListQueryKey())?.dataUpdatedAt).toBe(receivedAt);
+  });
+
+  it('처음 읽던 목록은 지우기 전의 응답을 버리고 새로 읽는다', async () => {
+    const queryClient = new QueryClient();
+    const queryFn = jest
+      .fn<Promise<InfiniteData<unknown>>, []>()
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValue(createPages('other-id'));
+    const stopReading = new QueryObserver(queryClient, { queryKey: getPostListQueryKey(), queryFn }).subscribe(
+      () => {},
+    );
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(getPostListQueryKey())).toEqual(createPages('other-id'));
+    stopReading();
+  });
+});
