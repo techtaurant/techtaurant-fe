@@ -52,3 +52,13 @@ export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) =
 export const refreshCachedBlockFilteredLists = (queryClient: QueryClient) => {
   return queryClient.invalidateQueries(createUrlQueryFilters(BLOCK_FILTERED_URL_PATTERNS));
 };
+
+// 조직의 이름과 로고는 다른 멤버의 프로필에도 나온다.
+export const refreshCachedOrganizationLists = (queryClient: QueryClient) => {
+  const filters = createUrlQueryFilters([
+    ...SEARCH_ORGANIZATION_LIST_URL_PATTERNS,
+    /\/open-api\/users\/[^/]+\/organizations$/,
+    /\/open-api\/search\/posts$/,
+  ]);
+  return queryClient.invalidateQueries({ ...filters, refetchType: 'all' });
+};

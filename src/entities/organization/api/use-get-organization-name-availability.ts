@@ -1,8 +1,8 @@
 import { useGetNameAvailabilityApi } from '@/shared/api/generated';
 
-export const useGetOrganizationNameAvailability = (name: string) => {
+export const useGetOrganizationNameAvailability = (name: string, excludeOrganizationId?: string) => {
   const { data, isSuccess, isFetching } = useGetNameAvailabilityApi(
-    { name },
+    { name, excludeOrganizationId },
     { query: { enabled: !!name, staleTime: 0, retry: false, select: (response) => response.data } },
   );
 

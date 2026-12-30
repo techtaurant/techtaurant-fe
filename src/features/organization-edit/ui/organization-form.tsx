@@ -20,6 +20,8 @@ const INVITE_ONLY = '초대받은 사람만 들어올 수 있어요';
 export type OrganizationFormValues = { name: string; description: string; isAcceptingJoinRequests: boolean };
 
 type Props = {
+  initialValues?: OrganizationFormValues;
+  excludeOrganizationId?: string;
   title: string;
   cancelHref: string;
   isSaving: boolean;
@@ -27,24 +29,40 @@ type Props = {
   onSubmit: (values: OrganizationFormValues) => void;
 };
 
-export function OrganizationForm({ title, cancelHref, isSaving, isNameTaken, onSubmit }: Props) {
+export function OrganizationForm({
+  title,
+  cancelHref,
+  isSaving,
+  isNameTaken,
+  onSubmit,
+  initialValues,
+  excludeOrganizationId,
+}: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<{ name: string } | null>(null);
-  const [description, setDescription] = useState('');
-  const [isAcceptingJoinRequests, setAcceptingJoinRequests] = useState(true);
+  const [description, setDescription] = useState(initialValues?.description ?? '');
+  const [isAcceptingJoinRequests, setAcceptingJoinRequests] = useState(initialValues?.isAcceptingJoinRequests ?? true);
   const [wasSubmitted, setWasSubmitted] = useState(false);
 
   // 지웠다가 같은 이름으로 돌아와도 마지막 타자부터 300ms를 기다린다.
   const settled = useDebouncedValue({ value: draft, delayMs: 300 });
   const isSettled = draft !== null && draft === settled;
-  const name = draft?.name ?? '';
+  const name = draft?.name ?? initialValues?.name ?? '';
   const lengthError = getOrganizationNameError(name);
-  const available = useGetOrganizationNameAvailability(isSettled && !lengthError ? name.trim() : '');
+  const available = useGetOrganizationNameAvailability(
+    isSettled && !lengthError ? name.trim() : '',
+    excludeOrganizationId,
+  );
   const rejected = isNameTaken && wasSubmitted && !isSaving;
   const taken = rejected || available === false;
   const error = taken ? NAME_TAKEN : isSettled && lengthError;
-  const disabled = isSaving || !!lengthError || taken;
+  const unchanged =
+    initialValues &&
+    name.trim() === initialValues.name &&
+    description === initialValues.description &&
+    isAcceptingJoinRequests === initialValues.isAcceptingJoinRequests;
+  const disabled = isSaving || !!lengthError || taken || !!unchanged;
 
   useEffect(() => {
     if (rejected) input.current?.focus();
