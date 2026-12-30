@@ -91,3 +91,10 @@ const formatDateToYmd = (date: Date) => {
 
   return `${year}-${month}-${day}`;
 };
+
+export const formatConversationDate = (value: string) => {
+  const days = countCalendarDaysAgo(value);
+  if (days === 0) return '오늘';
+  if (days === 1) return '어제';
+  return days <= RELATIVE_CALENDAR_DAY_LIMIT ? `${days}일 전` : formatAbsoluteDate(value);
+};

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
-import { fetchRoomDetail } from '@/entities/room';
+import { fetchRoomDetail, prefetchGetRoomMessages } from '@/entities/room';
 import { getRoomApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
 import { buildRoomDetailMetadata, RoomDetailView } from '@/views/room-detail';
@@ -40,7 +40,11 @@ export default async function Page({ params }: Props) {
   const queryClient = new QueryClient();
   const cookieHeader = (await cookies()).toString();
 
-  await fetchRoomDetail(queryClient, { roomId, options: { cache: 'no-store', cookieHeader } });
+  const options = { cache: 'no-store', cookieHeader } as const;
+  await Promise.all([
+    fetchRoomDetail(queryClient, { roomId, options }),
+    prefetchGetRoomMessages(queryClient, { roomId, options }),
+  ]);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
