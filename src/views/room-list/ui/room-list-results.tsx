@@ -26,6 +26,7 @@ export function RoomListResults({ keyword, onClearSearch }: Props) {
     isFetchNextPageError,
     isPending,
     isPlaceholderData,
+    isRefetching,
     refetch,
   } = useGetRooms({ params: keyword ? { keyword } : undefined });
 
@@ -57,7 +58,10 @@ export function RoomListResults({ keyword, onClearSearch }: Props) {
       </nav>
       {/* 실패한 뒤에도 목록의 끝을 지켜보면 보이는 동안 계속 다시 부르므로, 다시 부르는 것은 버튼에 맡긴다. */}
       {isFetchNextPageError && <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={loadNextPage} />}
-      {hasNextPage && !isFetchNextPageError && <Observer onEnter={loadNextPage} />}
+      {/* 끝이 계속 보이면 알림이 다시 오지 않으므로, 방이 늘거나 다시 읽기가 끝나면 끝을 새로 지켜본다. */}
+      {hasNextPage && !isFetchNextPageError && (
+        <Observer key={`${rooms.length}-${isRefetching}`} onEnter={loadNextPage} />
+      )}
       {isLastPageShown && <p className="text-muted-foreground text-xs">{ROOM_LIST_GUIDE}</p>}
     </>
   );
