@@ -13,6 +13,8 @@ const REPLY_PAGE_SIZE = 100;
 
 type Props = {
   rootMessageId: string;
+  threadVersion: string;
+  readingAll?: boolean;
   parentId: string;
   replies: MessageResponse[];
   total: number;
@@ -21,22 +23,27 @@ type Props = {
   reportExpansion: (expanded: boolean) => void;
 };
 
-function useReplyList({ rootMessageId, parentId, replies, total, recordView, reportExpansion }: Props) {
+function useReplyList(props: Props) {
+  const { rootMessageId, parentId, replies, total, recordView, reportExpansion } = props;
   const depth = parentId === rootMessageId ? 1 : 2;
-  const [status, setStatus] = useState<'closed' | 'requested' | 'failed'>('closed');
-  const wantsExpanded = status === 'requested';
+  const [status, setStatus] = useState<'closed' | 'requested' | 'open' | 'failed'>('closed');
+  const isExpanded = status === 'open';
+  const wantsExpanded = status === 'requested' || isExpanded;
   const preview = buildReplyEntries(replies, parentId, depth);
   const incomplete = preview.length < total;
-  const needsReplies = wantsExpanded && incomplete;
+  // 1단을 다시 읽으면 2단도 함께 오므로 같은 답글을 따로 요청하지 않는다.
+  const needsReplies = wantsExpanded && incomplete && !props.readingAll;
   const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = useGetMessageReplies({
     rootMessageId,
     messageId: parentId,
+    threadVersion: props.threadVersion,
     size: REPLY_PAGE_SIZE,
     enabled: needsReplies,
   });
 
   const loaded = data !== undefined && !hasNextPage;
-  const isExpanded = wantsExpanded && (!incomplete || loaded);
+  // 처음 펼칠 때만 마지막 쪽을 기다린다. 갱신 중에는 새 미리보기를 펼친 채 보여 준다.
+  if (status === 'requested' && (!incomplete || loaded)) setStatus('open');
   if (needsReplies && !loaded && isError && !isFetching) setStatus('failed');
 
   useEffect(() => {
@@ -61,36 +68,19 @@ function useReplyList({ rootMessageId, parentId, replies, total, recordView, rep
     if (open) {
       if (wantsExpanded) return;
       recordView();
-      if (incomplete && isError) void refetch({ cancelRefetch: false });
+      if (incomplete && !props.readingAll && isError) void refetch({ cancelRefetch: false });
     }
     setStatus(open ? 'requested' : 'closed');
   };
 
-  const fetched = loaded ? buildReplyEntries(data, parentId, depth) : undefined;
-  const entries = fetched ? selectEntries(preview, fetched, depth, needsReplies) : preview;
-  return { depth, entries, isExpanded, toggle } as const;
-}
-
-function selectEntries(preview: ReplyEntry[], fetched: ReplyEntry[], depth: 1 | 2, useFetched: boolean) {
-  const entries = useFetched ? fetched : preview;
-  if (depth === 2) return entries;
-
-  // 1단을 접어도 이미 받은 2단을 유지한다. 새 thread에 2단 전체가 들어오면 그것을 우선한다.
-  const byId = new Map(fetched.map((entry) => [entry.reply.id, entry]));
-  for (const entry of preview) {
-    if (entry.nestedReplies.length === entry.reply.replyCount) byId.set(entry.reply.id, entry);
-  }
-  return entries.map((entry) => {
-    const full = byId.get(entry.reply.id);
-    if (!full || full.nestedReplies.length !== full.reply.replyCount) return entry;
-    if (full.reply.replyCount !== entry.reply.replyCount) return useFetched ? full : entry;
-    return { reply: entry.reply, nestedReplies: full.nestedReplies };
-  });
+  // 지금 받은 thread에서 읽은 전체 목록은 접어도 유지하고, 표시할 행 수만 줄인다.
+  const entries = loaded && incomplete ? buildReplyEntries(data, parentId, depth) : preview;
+  return { depth, entries, isExpanded, toggle, readingAll: depth === 1 && needsReplies && !loaded } as const;
 }
 
 export function MessageReplyList(props: Props) {
   const { rootMessageId, parentId, total, renderRow } = props;
-  const { depth, entries, isExpanded, toggle } = useReplyList(props);
+  const { depth, entries, isExpanded, toggle, readingAll } = useReplyList(props);
   const hasMore = total > PREVIEW_COUNT;
 
   const renderEntry = ({ reply, nestedReplies }: ReplyEntry, index: number) => {
@@ -110,6 +100,8 @@ export function MessageReplyList(props: Props) {
         {hasNestedReplies && (
           <MessageReplyList
             rootMessageId={rootMessageId}
+            threadVersion={props.threadVersion}
+            readingAll={readingAll}
             parentId={reply.id}
             replies={nestedReplies}
             total={reply.replyCount}

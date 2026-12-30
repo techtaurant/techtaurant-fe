@@ -5,6 +5,7 @@ type Params = {
   messageId: string;
   rootMessageId: string;
   size?: number;
+  threadVersion?: string;
 };
 
 const DEFAULT_REPLY_LIST_SIZE = 20;
@@ -21,7 +22,9 @@ export const useGetMessageReplies = ({
   messageId,
   rootMessageId,
   size = DEFAULT_REPLY_LIST_SIZE,
+  threadVersion,
 }: Params) => {
+  const key = getMessageRepliesQueryKey(rootMessageId, messageId);
   return useGetMessageRepliesApiInfinite(
     messageId,
     { size },
@@ -30,7 +33,8 @@ export const useGetMessageReplies = ({
         enabled,
         getNextPageParam: (lastPage) => lastPage.data?.nextCursor ?? undefined,
         initialPageParam: undefined as string | undefined,
-        queryKey: getMessageRepliesQueryKey(rootMessageId, messageId),
+        queryKey: threadVersion ? [...key, threadVersion] : key,
+        ...(threadVersion && { gcTime: 0 }),
         select: (data) => data.pages.flatMap((page) => page.data?.content ?? []),
       },
     },
