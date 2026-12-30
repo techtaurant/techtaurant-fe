@@ -32,8 +32,8 @@ export function SearchView() {
   const isKeywordTooLong = keyword.length > MAX_KEYWORD_LENGTH;
   const tabChipsRef = useRef<HTMLDivElement>(null);
 
-  // 누른 "모두 보기"는 화면이 바뀌며 사라진다. 열린 탭의 칩으로 포커스를 옮겨 자리를 잃지 않게 한다.
-  const openTabFromOverview = (tab: ResultTabId) => {
+  // 결과에서 누른 버튼은 화면이 바뀌며 사라진다. 열린 탭의 칩으로 포커스를 옮겨 자리를 잃지 않게 한다.
+  const openTabFromResults = (tab: ResultTabId) => {
     openTab(tab);
     tabChipsRef.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
   };
@@ -50,7 +50,7 @@ export function SearchView() {
         {keyword && !isKeywordTooLong && (
           <>
             <SearchTabChips ref={tabChipsRef} keyword={keyword} activeTab={activeTab} onOpenTab={openTab} />
-            <TabResults keyword={keyword} onOpenTab={openTabFromOverview} />
+            <TabResults keyword={keyword} onOpenTab={openTabFromResults} />
           </>
         )}
       </div>

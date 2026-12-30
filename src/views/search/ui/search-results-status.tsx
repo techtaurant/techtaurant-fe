@@ -1,13 +1,12 @@
-import { SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
+import type { ResultTabId, SearchTabId } from '@/views/search/model/search-tabs';
+import { SearchNoResults } from '@/views/search/ui/search-no-results';
 
 const LOADING_LABEL = '검색 결과를 불러오는 중';
 const LOAD_ERROR_TITLE = '검색 결과를 불러오지 못했어요.';
-const NO_RESULTS_DESCRIPTION = '다른 낱말로 찾아보세요.';
 const SKELETON_ROW_COUNT = 5;
 
 type Props = {
@@ -17,9 +16,20 @@ type Props = {
   isLoading: boolean;
   isEmpty: boolean;
   onRetry: () => void;
+  tab: SearchTabId;
+  onOpenTab: (tab: ResultTabId) => void;
 };
 
-export function SearchResultsStatus({ children, keyword, isError, isLoading, isEmpty, onRetry }: Props) {
+export function SearchResultsStatus({
+  children,
+  keyword,
+  isError,
+  isLoading,
+  isEmpty,
+  onRetry,
+  tab,
+  onOpenTab,
+}: Props) {
   if (isError) {
     return (
       <div className="py-14">
@@ -30,15 +40,7 @@ export function SearchResultsStatus({ children, keyword, isError, isLoading, isE
 
   if (isLoading) return <SearchResultsSkeleton />;
 
-  if (isEmpty) {
-    return (
-      <SearchEmptyState
-        icon={SearchX}
-        title={`‘${keyword}’에 맞는 결과가 없어요`}
-        description={NO_RESULTS_DESCRIPTION}
-      />
-    );
-  }
+  if (isEmpty) return <SearchNoResults keyword={keyword} tab={tab} onOpenTab={onOpenTab} />;
 
   return children;
 }

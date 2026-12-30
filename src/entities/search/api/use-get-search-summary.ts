@@ -7,11 +7,13 @@ import { getGetSearchSummaryApiQueryKey, useGetSearchSummaryApi } from '@/shared
 export const getSearchSummaryQueryKey = (keyword: string) =>
   ['messages', ...getGetSearchSummaryApiQueryKey({ keyword })] as const;
 
-export const useGetSearchSummary = (keyword: string) => {
+// enabled가 false면 요청하지 않고 다른 곳이 읽어 온 묶음을 받기만 한다.
+export const useGetSearchSummary = (keyword: string, { enabled = true } = {}) => {
   return useGetSearchSummaryApi(
     { keyword },
     {
       query: {
+        enabled,
         placeholderData: keepPreviousData,
         queryKey: getSearchSummaryQueryKey(keyword),
         select: (response) => response.data,

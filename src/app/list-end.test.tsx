@@ -53,7 +53,7 @@ const LISTS: List[] = [
   {
     name: '검색한 글 목록',
     path: '/open-api/search/posts',
-    screen: <SearchPostResults keyword="인덱스" />,
+    screen: <SearchPostResults keyword="인덱스" onOpenTab={() => {}} />,
     createRow: (id) => createSearchPost({ id }),
   },
   DRAFT_LIST,
