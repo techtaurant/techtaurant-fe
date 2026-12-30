@@ -96,11 +96,6 @@
       "count": 1
     }
   },
-  "src/views/activity/ui/notification-list-item.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 3
-    }
-  },
   "src/views/post-detail/ui/post-detail-article-header.tsx": {
     "design-system/type-scale": {
       "count": 1
