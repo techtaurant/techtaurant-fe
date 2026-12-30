@@ -1,10 +1,11 @@
 'use client';
 
 import { Search } from 'lucide-react';
+import { useRef } from 'react';
 
 import { PageColumn } from '@/shared/ui/page-column';
 import { MAX_KEYWORD_LENGTH } from '@/views/search/config/constants';
-import { RESULT_TYPE_LABELS } from '@/views/search/model/search-tabs';
+import { RESULT_TYPE_LABELS, type ResultTabId } from '@/views/search/model/search-tabs';
 import { useSearchState } from '@/views/search/model/use-search-state';
 import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
 import { SearchForm } from '@/views/search/ui/search-form';
@@ -29,6 +30,13 @@ export function SearchView() {
   const { keyword, activeTab, inputValue, changeInput, openTab, clear } = useSearchState();
   const TabResults = TAB_RESULTS[activeTab];
   const isKeywordTooLong = keyword.length > MAX_KEYWORD_LENGTH;
+  const tabChipsRef = useRef<HTMLDivElement>(null);
+
+  // 누른 "모두 보기"는 화면이 바뀌며 사라진다. 열린 탭의 칩으로 포커스를 옮겨 자리를 잃지 않게 한다.
+  const openTabFromOverview = (tab: ResultTabId) => {
+    openTab(tab);
+    tabChipsRef.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
+  };
 
   return (
     <PageColumn>
@@ -41,8 +49,8 @@ export function SearchView() {
         {isKeywordTooLong && <p className="text-muted-foreground text-center text-sm">{LONG_KEYWORD_MESSAGE}</p>}
         {keyword && !isKeywordTooLong && (
           <>
-            <SearchTabChips keyword={keyword} activeTab={activeTab} onOpenTab={openTab} />
-            <TabResults keyword={keyword} onOpenTab={openTab} />
+            <SearchTabChips ref={tabChipsRef} keyword={keyword} activeTab={activeTab} onOpenTab={openTab} />
+            <TabResults keyword={keyword} onOpenTab={openTabFromOverview} />
           </>
         )}
       </div>

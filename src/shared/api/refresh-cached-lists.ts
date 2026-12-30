@@ -1,10 +1,16 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
 
+// 검색의 전체 탭 묶음에는 글, 사람, 조직이 함께 담긴다.
+const SEARCH_SUMMARY_URL_PATTERN = /\/open-api\/search$/;
+
 // 여러 글을 담은 응답의 주소다. /posts로 끝나는 공개 API는 새로 생겨도 저절로 들어오고, 주소가 다른 것은 여기에 더한다.
-const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/];
+const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, SEARCH_SUMMARY_URL_PATTERN];
 
 // 사람을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 사진, 팔로워 수가 보인다.
-const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/];
+const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/, SEARCH_SUMMARY_URL_PATTERN];
+
+// 조직을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 로고, 멤버와 팔로워 수가 보인다.
+const SEARCH_ORGANIZATION_LIST_URL_PATTERNS = [/\/open-api\/search\/organizations$/, SEARCH_SUMMARY_URL_PATTERN];
 
 // 서버가 보는 사람이 차단한 사람을 빼고 주는 목록이다. 글이 바뀔 때는 다시 읽을 필요가 없는 목록도 여기에는 더한다.
 const BLOCK_FILTERED_URL_PATTERNS = [...POST_LIST_URL_PATTERNS, ...SEARCH_USER_LIST_URL_PATTERNS];
@@ -27,6 +33,11 @@ export const refreshCachedPostLists = (queryClient: QueryClient) => {
 // 사람의 이름, 소개, 사진, 팔로워 수가 바뀌면 부른다.
 export const refreshCachedSearchUserLists = (queryClient: QueryClient) => {
   return queryClient.invalidateQueries(createUrlQueryFilters(SEARCH_USER_LIST_URL_PATTERNS));
+};
+
+// 조직의 이름, 소개, 로고, 멤버 수, 팔로워 수가 바뀌면 부른다.
+export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) => {
+  return queryClient.invalidateQueries(createUrlQueryFilters(SEARCH_ORGANIZATION_LIST_URL_PATTERNS));
 };
 
 // 차단하거나 차단을 풀면 부른다.
