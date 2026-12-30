@@ -12,7 +12,7 @@ import {
   type UpdateUserRequest,
   type UserResponse,
 } from '@/shared/api/generated';
-import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
+import { refreshCachedPostLists, refreshCachedSearchUserLists } from '@/shared/api/refresh-cached-lists';
 
 export type EditableProfile = { name: string; bio: string };
 export type ProfileChanges = Pick<UpdateUserRequest, 'name' | 'bio'>;
@@ -78,6 +78,7 @@ export const useUpdateMyProfile = () => {
 
       void queryClient.invalidateQueries({ queryKey: getMessagesQueryKey() });
       void refreshCachedPostLists(queryClient);
+      void refreshCachedSearchUserLists(queryClient);
       void queryClient.invalidateQueries({ queryKey: getUserProfileImageQueryKey(userId) });
       void queryClient.invalidateQueries({ queryKey: getMeQueryKey() });
       void queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(userId) });
