@@ -41,6 +41,39 @@ test.describe('방 타임라인 데스크톱 1440px', () => {
     await expect.poll(distanceFromEnd).toBeLessThanOrEqual(1);
     await expect(scrollToEndButton).toHaveAttribute('data-active', 'false');
   });
+
+  test('맨 아래에서 다음 쪽 읽기가 실패하면 스크롤하지 않아도 안내와 다시 시도가 보인다', async ({ page }) => {
+    const context = page.context();
+    const name = createUniqueName('이어읽기');
+    await loginAsMember(context, createUniqueName('독자'));
+    const id = await createRoom(context, name);
+    const send = (content: string) => createMessage(context, { roomIds: [id], content });
+    await send('먼저 읽은 대화');
+    await page.goto(`/rooms/${id}`);
+    const viewport = conversation(page, name);
+    await expect(viewport.getByText('먼저 읽은 대화')).toBeInViewport();
+
+    // 창 복귀로 첫 20개를 받은 뒤, 그다음 커서의 요청만 끊는다.
+    let firstCursor: string | undefined;
+    await page.route(
+      (url) => url.pathname === `/open-api/rooms/${id}/messages`,
+      (route) => {
+        const request = route.request();
+        const cursor = new URL(request.url()).searchParams.get('cursor');
+        if (request.method() !== 'GET' || !cursor) return route.continue();
+        firstCursor ??= cursor;
+        return cursor === firstCursor ? route.continue() : route.abort();
+      },
+    );
+    for (let i = 1; i <= 21; i++) await send(`새 대화 ${i}번째 줄입니다.`);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+    await expect(viewport.getByText('새 대화 20번째 줄입니다.')).toBeAttached();
+    const notice = viewport.getByText('다음 대화를 불러오지 못했어요.');
+    await expect(notice).toBeVisible();
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    await expect(viewport.getByRole('button', { name: '다시 시도' })).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test.describe('방 타임라인 로딩 1440px', () => {

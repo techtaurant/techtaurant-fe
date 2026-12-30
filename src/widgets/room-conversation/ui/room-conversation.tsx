@@ -28,13 +28,14 @@ import { PageColumn } from '@/shared/ui/page-column';
 
 const LOAD_ERROR = '대화를 불러오지 못했어요.';
 const OLDER_ERROR = '이전 대화를 불러오지 못했어요.';
+const NEWER_ERROR = '다음 대화를 불러오지 못했어요.';
 const EMPTY_TITLE = '아직 대화가 없어요';
 const EMPTY_DESCRIPTION = '태그가 붙은 글과 링크, 메시지가 올라오면 여기에 모여요.';
 
 export function RoomConversation({ room }: { room: RoomResponse }) {
   const conversation = useGetRoomMessages({ roomId: room.id });
-  const { data, isFetching, isPending, isFetchPreviousPageError, isFetchNextPageError, refetch } = conversation;
-  const { readOlder, readNewer } = useConversationPages(conversation);
+  const { data, isPending, isFetchingPreviousPage, isFetchingNextPage, refetch } = conversation;
+  const { readOlder, readNewer, olderFailed, newerFailed } = useConversationPages(conversation);
   if (isPending) return <ConversationSkeleton />;
   if (!data) return <LoadErrorState title={LOAD_ERROR} onRetry={refetch} />;
 
@@ -46,7 +47,7 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
         entry.thread ? [{ message: entry.thread.message, createdAt: entry.createdAt }] : [],
       ) ?? [],
   );
-  if (!messages.length && !first?.hasPrevious && !last?.hasNext)
+  if (!messages.length && !first?.hasPrevious && !last?.hasNext && !newerFailed)
     return (
       <Empty>
         <EmptyHeader>
@@ -66,10 +67,8 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
       <div className="@container flex min-h-0 flex-1 flex-col">
         <MessageScroller>
           <MessageScrollerViewport aria-label={`#${room.name} 대화`} className="overflow-x-hidden">
-            {!isFetching && isFetchPreviousPageError && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
-            {first?.hasPrevious && !isFetchPreviousPageError && (
-              <ConversationEdge key={first.previousCursor} read={readOlder} />
-            )}
+            {olderFailed && !isFetchingPreviousPage && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
+            {first?.hasPrevious && !olderFailed && <ConversationEdge key={first.previousCursor} read={readOlder} />}
             <MessageScrollerContent spacing="flush">
               {messages.map(({ message, createdAt }, index) => {
                 const { id } = message;
@@ -96,8 +95,10 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
                   </Fragment>
                 );
               })}
+              {/* 맨 아래를 보던 경우에만 안내까지 따라가도록 스크롤 부품이 높이를 재는 안쪽에 둔다. */}
+              {newerFailed && !isFetchingNextPage && <LoadErrorState title={NEWER_ERROR} onRetry={readNewer} />}
             </MessageScrollerContent>
-            {last?.hasNext && !isFetchNextPageError && <ConversationEdge key={last.nextCursor} read={readNewer} />}
+            {last?.hasNext && !newerFailed && <ConversationEdge key={last.nextCursor} read={readNewer} />}
           </MessageScrollerViewport>
           <MessageScrollerButton size="icon" />
           <PendingConversationSkeleton />
