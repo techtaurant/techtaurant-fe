@@ -4,9 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { getPostDetailQueryKey, useUpdatePost } from '@/entities/post-detail';
-import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey } from '@/entities/post-write';
 import { CreatePostRequestStatus } from '@/shared/api/generated';
+import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
 import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
 import { buildCreatePostRequest } from '@/views/post-write/lib/build-create-post-request';
@@ -37,7 +37,7 @@ export const usePostEditAction = () => {
         onSuccess: async () => {
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: getPostDetailQueryKey(postId) }),
-            queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
+            refreshCachedPostLists(queryClient),
             queryClient.invalidateQueries({ queryKey: getDraftDetailQueryKey(postId) }),
           ]);
           router.replace(getPostPath(postId));

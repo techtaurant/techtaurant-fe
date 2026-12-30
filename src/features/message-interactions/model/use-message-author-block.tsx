@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { UserX } from 'lucide-react';
 
 import { type MessageResponse, refreshCachedMessages } from '@/entities/message';
-import { getPostListQueryKey } from '@/entities/post-list';
 import {
   getMyBannedUsersQueryKey,
   getUserFollowCountsQueryKey,
@@ -14,6 +13,7 @@ import {
   useBanUser,
   useGetMe,
 } from '@/entities/user';
+import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
 import { toast } from '@/shared/ui/toast';
 
 type Params = {
@@ -33,7 +33,6 @@ export const useMessageAuthorBlock = ({ author, onBlocked }: Params) => {
         // 차단하면 서버가 서로의 팔로우를 함께 풀어 두 사람의 수와 목록이 바뀐다.
         const userIds = me ? [me.id, author.id] : [author.id];
         const outdatedQueryKeys = [
-          getPostListQueryKey(),
           getMyBannedUsersQueryKey(),
           ...userIds.flatMap((userId) => [
             getUserProfileQueryKey(userId),
@@ -44,6 +43,7 @@ export const useMessageAuthorBlock = ({ author, onBlocked }: Params) => {
         ];
         await Promise.all([
           refreshCachedMessages(queryClient, author.id),
+          refreshCachedBlockFilteredLists(queryClient),
           ...outdatedQueryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         ]);
         onBlocked();

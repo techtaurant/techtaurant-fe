@@ -4,8 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { getCommentsQueryKey } from '@/entities/comment';
 import { refreshCachedMessages } from '@/entities/message';
-import { getPostListQueryKey } from '@/entities/post-list';
-import { getMyBannedUsersQueryKey, getUserFollowingsQueryKey, useBanUser, useGetMe } from '@/entities/user';
+import {
+  getMyBannedUsersQueryKey,
+  getUserFollowingsQueryKey,
+  getUserProfileQueryKey,
+  useBanUser,
+  useGetMe,
+} from '@/entities/user';
+import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
 
 type BlockCommentAuthorParams = {
   targetUserId: string;
@@ -25,7 +31,8 @@ export const useCommentAuthorBlock = () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getMyBannedUsersQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
+      refreshCachedBlockFilteredLists(queryClient),
+      queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(blockedUserId) }),
       ...(currentUserId ? [queryClient.invalidateQueries({ queryKey: getUserFollowingsQueryKey(currentUserId) })] : []),
     ]);
   };

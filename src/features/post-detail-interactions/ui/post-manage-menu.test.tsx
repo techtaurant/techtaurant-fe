@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
+import { getSearchPostListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
 import { PostManageMenu, type PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
@@ -28,6 +29,7 @@ const ORGANIZATION = { id: 'organization-id', name: '운영 DB 길드' };
 const ADMIN_POST: Post = { ...MY_POST, author: AUTHOR, organization: ORGANIZATION, canEdit: false };
 const AGENT_POST: Post = { ...MY_POST, author: AUTHOR };
 
+const SEARCH_QUERY_KEY = getSearchPostListQueryKey({ keyword: '인덱스', size: 20 });
 const DELETE_FAILED_MESSAGE = '글을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.';
 
 const originalFetch = global.fetch;
@@ -125,11 +127,12 @@ describe('글 관리 메뉴', () => {
   it.each([
     { status: 'PUBLISHED', itemName: '비공개로 전환', nextStatus: 'PRIVATE', message: '비공개로 전환했어요.' },
     { status: 'PRIVATE', itemName: '공개로 전환', nextStatus: 'PUBLISHED', message: '공개로 전환했어요.' },
-  ] as const)('"$itemName"을 누르면 알리고 글 상세, 목록, 대화를 다시 읽는다', async (visibility) => {
+  ] as const)('"$itemName"을 누르면 알리고 글 상세, 목록, 검색 결과, 대화를 다시 읽는다', async (visibility) => {
     fetchMock.mockResolvedValue(createResponse(200));
     const { menu, queryClient, user } = await openMenu({ ...MY_POST, status: visibility.status });
     queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
     queryClient.setQueryData(getPostListQueryKey(), {});
+    queryClient.setQueryData(SEARCH_QUERY_KEY, {});
     queryClient.setQueryData(getMessagesQueryKey(), []);
 
     await user.click(menu.getByRole('menuitem', { name: visibility.itemName }));
@@ -140,6 +143,7 @@ describe('글 관리 메뉴', () => {
     ]);
     expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(SEARCH_QUERY_KEY)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
   });
 
@@ -239,6 +243,7 @@ describe('글 관리 메뉴', () => {
       const { deleteButton, queryClient, unmount, user } = await openDeleteDialog(ADMIN_POST, '관리자로 글 삭제');
       queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
       queryClient.setQueryData(getPostListQueryKey(), { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
+      queryClient.setQueryData(SEARCH_QUERY_KEY, { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
       queryClient.setQueryData(getMessagesQueryKey(), [{ post: { id: 'post-id' } }]);
       queryClient.setQueryData(getUserProfileQueryKey('author-id'), {});
       await user.click(deleteButton);
@@ -251,6 +256,7 @@ describe('글 관리 메뉴', () => {
       expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))).toBeUndefined();
       await waitFor(() => {
         expect(queryClient.getQueryData(getPostListQueryKey())).toEqual({ pages: [{ data: { content: [] } }] });
+        expect(queryClient.getQueryData(SEARCH_QUERY_KEY)).toEqual({ pages: [{ data: { content: [] } }] });
         expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
         expect(queryClient.getQueryState(getUserProfileQueryKey('author-id'))?.isInvalidated).toBe(true);
       });

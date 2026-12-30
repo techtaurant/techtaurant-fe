@@ -8,7 +8,11 @@ import {
   renderWithConversation,
   setUpBlockableServer,
 } from '@/entities/message/testing/blockable-conversation';
+import { getPostListQueryKey } from '@/entities/post-list';
+import { getSearchPostListQueryKey } from '@/entities/search';
+import { getUserProfileQueryKey } from '@/entities/user';
 import { PostDetailCommentItem } from '@/features/post-comments/ui/post-detail-comment-item';
+import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
 
@@ -79,6 +83,23 @@ describe('댓글에서 차단', () => {
 
     await waitFor(() => expect(isTargetShown()).toBe(false));
     expect(await screen.findByText(LOAD_FAILED_TEXT)).toBeInTheDocument();
+  });
+
+  it('글 목록, 검색 결과, 그 사람의 프로필을 다시 읽게 한다', async () => {
+    const queryClient = getQueryClient();
+    const outdatedQueryKeys = [
+      getPostListQueryKey(),
+      getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getUserProfileQueryKey(BLOCK_TARGET.id),
+    ];
+    outdatedQueryKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
+    await openScreen();
+
+    await blockCommentAuthor();
+    await screen.findByText(BLOCKED_NOTICE);
+
+    const refreshedKeys = outdatedQueryKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated);
+    expect(refreshedKeys).toEqual(outdatedQueryKeys);
   });
 
   it('차단하지 못하면 메시지를 다시 읽지 않고 대화도 그대로다', async () => {

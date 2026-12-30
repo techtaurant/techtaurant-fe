@@ -1,25 +1,25 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
-import { getPostListQueryKey } from '@/entities/post-list/api/use-get-post-list';
-import type { getPostsApi, PostListItemResponse } from '@/shared/api/generated';
+import { postListQueryFilters, refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
 
-type CachedPostList = InfiniteData<Awaited<ReturnType<typeof getPostsApi>>> | PostListItemResponse[];
+type CachedPost = { id: string };
+type CachedPostList = InfiniteData<{ data?: { content: CachedPost[] } }> | CachedPost[];
 
 // 다시 읽기만 시키면 목록으로 돌아갔을 때 지운 글이 잠깐 보인다. 저장된 목록에서 먼저 뺀 뒤 다시 읽는다.
 export const removeCachedPost = async (queryClient: QueryClient, postId: string) => {
-  const postListFilters = { queryKey: getPostListQueryKey() };
-  const removePost = (posts: PostListItemResponse[]) => posts.filter((post) => post.id !== postId);
+  const removePost = (posts: CachedPost[]) => posts.filter((post) => post.id !== postId);
 
   // 처음 읽는 중인 목록은 무효화해도 이미 나간 요청을 기다려 지운 글을 받는다. 먼저 취소해 새로 읽게 한다.
-  await queryClient.cancelQueries(postListFilters);
+  await queryClient.cancelQueries(postListQueryFilters);
   queryClient
     .getQueryCache()
-    .findAll(postListFilters)
+    .findAll(postListQueryFilters)
     .forEach(({ queryKey, state }) => {
       queryClient.setQueryData<CachedPostList>(
         queryKey,
         (cached) => {
-          if (!cached || Array.isArray(cached)) return cached && removePost(cached);
+          if (Array.isArray(cached)) return removePost(cached);
+          if (!cached?.pages) return cached;
 
           const pages = cached.pages.map((page) => {
             return { ...page, data: page.data && { ...page.data, content: removePost(page.data.content) } };
@@ -30,5 +30,5 @@ export const removeCachedPost = async (queryClient: QueryClient, postId: string)
         { updatedAt: Math.max(Date.now(), state.dataUpdatedAt) },
       );
     });
-  await queryClient.invalidateQueries(postListFilters);
+  await refreshCachedPostLists(queryClient);
 };

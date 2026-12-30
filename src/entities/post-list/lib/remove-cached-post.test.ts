@@ -2,6 +2,7 @@ import { type InfiniteData, QueryClient, QueryObserver } from '@tanstack/react-q
 
 import { getPostListQueryKey } from '@/entities/post-list/api/use-get-post-list';
 import { removeCachedPost } from '@/entities/post-list/lib/remove-cached-post';
+import { getGetPostsApiQueryKey, getGetSearchPostsApiInfiniteQueryKey } from '@/shared/api/generated';
 
 const createPages = (...postIds: string[]) => ({
   pageParams: [undefined],
@@ -21,6 +22,28 @@ describe('목록 캐시에서 지운 글 빼기', () => {
     expect(queryClient.getQueryData(categoryListQueryKey)).toEqual([{ id: 'other-id' }]);
     expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(categoryListQueryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('검색 결과에서도 그 글만 빼고 다시 읽게 한다', async () => {
+    const queryClient = new QueryClient();
+    const searchQueryKey = getGetSearchPostsApiInfiniteQueryKey({ keyword: '인덱스' });
+    queryClient.setQueryData(searchQueryKey, createPages('post-id', 'other-id'));
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(searchQueryKey)).toEqual(createPages('other-id'));
+    expect(queryClient.getQueryState(searchQueryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('쪽으로 나뉘지 않은 응답은 고치지 않고 다시 읽게만 한다', async () => {
+    const queryClient = new QueryClient();
+    const [response] = createPages('post-id').pages;
+    queryClient.setQueryData(getGetPostsApiQueryKey(), response);
+
+    await removeCachedPost(queryClient, 'post-id');
+
+    expect(queryClient.getQueryData(getGetPostsApiQueryKey())).toEqual(response);
+    expect(queryClient.getQueryState(getGetPostsApiQueryKey())?.isInvalidated).toBe(true);
   });
 
   it('서버의 시계가 빨라도 목록을 받은 때를 앞당기지 않는다', async () => {
