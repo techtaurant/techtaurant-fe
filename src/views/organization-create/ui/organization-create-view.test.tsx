@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { useGetUserOrganizations } from '@/entities/organization';
-import { getMeQueryKey } from '@/entities/user';
+import { getMeQueryKey, startGoogleLogin } from '@/entities/user';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 import { OrganizationCreateView } from '@/views/organization-create/ui/organization-create-view';
 
 const mockReplace = jest.fn();
+jest.mock('@/entities/user/lib/start-google-login', () => ({ startGoogleLogin: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 
 const reply = (status: number, data?: unknown, code = status) => {
@@ -37,6 +39,7 @@ const openForm = (create: () => Promise<Response>) => {
     .mockReturnValue(reply(200, [{ id: 'new-id', name: '길드', role: 'ADMIN' }]));
   global.fetch = jest.fn(async (url, options) => {
     const path = new URL(String(url)).pathname;
+    if (path === '/api/users/me') return reply(401);
     if (path === '/open-api/users/me-id/organizations') return list();
     if (path === '/open-api/auth/refresh') return refresh();
     if (path === '/api/organizations/name-availability') return reply(200, { isAvailable: true });
@@ -65,7 +68,7 @@ const openForm = (create: () => Promise<Response>) => {
   fireEvent.change(description, { target: { value: '소개글' } });
   fireEvent.click(toggle);
   expect(toggle).toHaveAccessibleDescription('초대받은 사람만 들어올 수 있어요');
-  return { posts, refresh, list, name, description, toggle, save };
+  return { queryClient, posts, refresh, list, name, description, toggle, save };
 };
 
 describe('조직 만들기 화면', () => {
@@ -74,6 +77,7 @@ describe('조직 만들기 화면', () => {
     stubViewportWidth(390);
     Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent });
     mockReplace.mockClear();
+    jest.mocked(startGoogleLogin).mockClear();
   });
   afterEach(() => {
     toast.dismiss();
@@ -116,11 +120,20 @@ describe('조직 만들기 화면', () => {
     expect(posts).toEqual(Array(2).fill({ name: '길드', isAcceptingJoinRequests: false }));
   });
 
-  it.each([409, 500, 401])('HTTP %i 응답으로 실패해도 세 칸을 유지하고 실패 이유를 알린다', async (status) => {
-    const { posts, refresh, name, description, toggle, save } = openForm(async () =>
+  it.each([409, 500, 401, '내 정보 재조회 후 401'])('%s 실패 시 입력을 유지하고 이유를 알린다', async (failure) => {
+    const status = typeof failure === 'number' ? failure : 401;
+    const { queryClient, posts, refresh, name, description, toggle, save } = openForm(async () =>
       reply(status, null, status === 409 ? 9002 : status === 401 ? 3008 : 998),
     );
-    fireEvent.click(save);
+    if (failure === '내 정보 재조회 후 401') {
+      await act(() => queryClient.refetchQueries({ queryKey: getMeQueryKey() }));
+      expect(queryClient.getQueryState(getMeQueryKey())).toMatchObject({
+        data: { data: { id: 'me-id' } },
+        error: { httpStatus: 401 },
+      });
+    }
+    await userEvent.click(save);
+    expect(startGoogleLogin).not.toHaveBeenCalled();
     if (status === 409) {
       expect(await screen.findByText('이미 사용 중인 이름이에요')).toBeVisible();
       expect(name).toHaveFocus();

@@ -38,6 +38,7 @@ describe('조직 관계 행동 줄', () => {
   beforeEach(() => stubViewportWidth(390));
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.useRealTimers();
     toast.dismiss();
     global.fetch = originalFetch;
@@ -131,6 +132,46 @@ describe('조직 관계 행동 줄', () => {
     if (!next.isAcceptingJoinRequests) expect(button('초대로만 가입')).toBeDisabled();
     await waitFor(() => expect(button(target)).toHaveFocus());
   });
+
+  it('키보드로 가입 요청을 보내면 가입 요청 취소 버튼으로 포커스가 간다', async () => {
+    const user = userEvent.setup();
+    const { send, read } = renderActions(open);
+    read.mockResolvedValue(reply(200, 200, pending));
+
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+    await user.keyboard('{Tab}{Tab}{Enter}');
+
+    await waitFor(() => expect(button('가입 요청 취소')).toHaveFocus());
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['가입 요청', '가입 요청 취소'])(
+    '%s 응답 전에 빈 곳을 누르면 포커스와 스크롤을 옮기지 않는다',
+    async (action) => {
+      const user = userEvent.setup();
+      const joining = action === '가입 요청';
+      const { cancel, read } = renderActions(joining ? open : pending);
+      const response = Promise.withResolvers<Response>();
+      const delayed = joining ? read : cancel;
+      read.mockResolvedValue(reply(200, 200, open));
+      delayed.mockReturnValue(response.promise);
+
+      await user.click(button(action));
+      if (joining) await user.click(await screen.findByRole('button', { name: '요청 보내기' }));
+      await waitFor(() => expect(delayed).toHaveBeenCalled());
+      await waitFor(() => expect(button(action)).toHaveFocus());
+      await user.click(document.body);
+      expect(document.body).toHaveFocus();
+
+      const scroll = jest.spyOn(Element.prototype, 'scrollIntoView');
+      await act(async () => response.resolve(joining ? reply(200, 200, pending) : reply(204)));
+      expect(await screen.findByRole('button', { name: joining ? '가입 요청 취소' : '가입 요청' })).toBeVisible();
+      expect(scroll).not.toHaveBeenCalled();
+      expect(document.body).toHaveFocus();
+    },
+  );
 
   it('취소 응답 전에 팔로우로 옮긴 포커스를 새 가입 요청 버튼이 빼앗지 않는다', async () => {
     const user = userEvent.setup();

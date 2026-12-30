@@ -1,11 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { useGetOrganization } from '@/entities/organization';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
-import { startGoogleLogin } from '@/entities/user';
+import { getMeQueryKey, startGoogleLogin } from '@/entities/user';
 import { mockJoinRequest, reply } from '@/features/organization-join-request/testing/mock-join-request';
 import { JoinRequestButton } from '@/features/organization-join-request/ui/join-request-button';
+import { ApiError } from '@/shared/api/api-error';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 
@@ -20,7 +22,7 @@ function OrganizationPage() {
   return data && <JoinRequestButton organizationId={data.id} organizationName={data.name} />;
 }
 
-const clickJoin = (loggedIn = true) => {
+const renderJoin = (loggedIn = true) => {
   const api = mockJoinRequest(organization, loggedIn);
   render(
     <QueryClientProvider client={api.client}>
@@ -28,6 +30,11 @@ const clickJoin = (loggedIn = true) => {
       <Toaster />
     </QueryClientProvider>,
   );
+  return api;
+};
+
+const clickJoin = () => {
+  const api = renderJoin();
   fireEvent.click(screen.getByRole('button', { name: '가입 요청' }));
   return api;
 };
@@ -71,9 +78,13 @@ describe('조직 가입 요청 창', () => {
     expect(screen.getByText('200자까지 쓸 수 있어요.')).toBeVisible();
   });
 
-  it.each([9010, 9012])('이미 멤버이거나 대기 중이면 창을 닫고 조직을 다시 읽는다 (%i)', async (code) => {
+  it.each([
+    [409, 9010],
+    [409, 9012],
+    [403, 9011],
+  ])('가입 조건이 바뀌면 창을 닫고 조직을 다시 읽는다 (%i/%i)', async (status, code) => {
     const { send, read } = clickJoin();
-    send.mockResolvedValue(reply(409, code));
+    send.mockResolvedValue(reply(status, code));
     const submit = await writeMessage(message);
     read.mockClear();
 
@@ -95,8 +106,19 @@ describe('조직 가입 요청 창', () => {
     expect(screen.getByRole('textbox')).toHaveValue(message);
   });
 
-  it('로그인하지 않으면 창을 열지 않고 로그인을 시작한다', async () => {
-    const { send } = clickJoin(false);
+  it.each(['비로그인', '내 정보 재조회 401'])('%s이면 창을 열지 않고 로그인을 시작한다', async (state) => {
+    const { client, send } = renderJoin(state !== '비로그인');
+    if (state === '내 정보 재조회 401') {
+      await act(() =>
+        client.prefetchQuery({
+          queryKey: getMeQueryKey(),
+          staleTime: 0,
+          queryFn: () => Promise.reject(new ApiError({ httpStatus: 401 })),
+        }),
+      );
+      expect(client.getQueryData(getMeQueryKey())).toEqual({ data: { id: 'me' } });
+    }
+    await userEvent.click(screen.getByRole('button', { name: '가입 요청' }));
 
     await waitFor(() => expect(startGoogleLogin).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
