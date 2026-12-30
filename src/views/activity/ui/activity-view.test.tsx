@@ -75,7 +75,12 @@ describe('활동 화면', () => {
   const preventNavigation = (event: MouseEvent) => event.preventDefault();
   beforeEach(() => {
     document.addEventListener('click', preventNavigation);
-    global.fetch = fetchMock.mockReset();
+    fetchMock.mockReset();
+    global.fetch = async (url, options) => {
+      if (String(url).endsWith('/api/users/me')) return createJsonResponse({ id: 'me' });
+      if (String(url).endsWith('/open-api/users/me/followings')) return createJsonResponse([]);
+      return fetchMock(url, options);
+    };
   });
 
   afterEach(() => {
