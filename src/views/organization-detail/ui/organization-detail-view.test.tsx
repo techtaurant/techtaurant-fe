@@ -51,6 +51,10 @@ describe('조직 화면', () => {
     );
     const response = Promise.withResolvers<Response>();
     read.mockReturnValue(response.promise);
+    const api = global.fetch;
+    const res = Object.assign(reply(200), { json: async () => ({ status: 200, data: [], message: '' }) });
+    global.fetch = async (url, req) =>
+      !admin && req?.method === 'GET' && `${url}`.endsWith('/api/users/me/organization-invites') ? res : api(url, req);
     renderView(client);
     const cancel = () => screen.queryByRole('button', { name: '가입 요청 취소' });
     const notice = () => screen.queryByText(/가입을 요청했어요/);
@@ -58,6 +62,7 @@ describe('조직 화면', () => {
     if (admin) {
       expect(role()).toHaveTextContent('관리자');
     } else {
+      await screen.findByRole('button', { name: '가입 요청 취소' });
       expect(cancel()).toBeVisible();
       expect(notice()).toBeVisible();
     }
