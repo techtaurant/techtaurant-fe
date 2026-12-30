@@ -13,7 +13,15 @@ import { MessageRowWithActions } from '@/features/message-interactions';
 import { ProfileMenu } from '@/widgets/app-shell/ui/profile-menu';
 
 const ME = { ...createMessage().author, email: 'me@example.com', profileImageUrl: '' };
-const profileMenu = <ProfileMenu user={ME} trigger={<button>프로필 메뉴</button>} side="bottom" align="end" />;
+const profileMenu = (
+  <ProfileMenu
+    user={ME}
+    trigger={<button>프로필 메뉴</button>}
+    side="bottom"
+    align="end"
+    onProfileEditOpen={jest.fn()}
+  />
+);
 
 // 차단은 메시지의 "더 보기"가, 해제는 프로필 메뉴의 "차단한 계정"이 한다. 두 기능을 함께 가져올 수 있는 이 층에서 확인한다.
 describe('메시지에서 차단한 사람을 "차단한 계정"에서 풀기', () => {
