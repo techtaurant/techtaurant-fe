@@ -128,16 +128,22 @@ describe('조직 화면', () => {
     expect(button).toHaveFocus();
   });
 
-  it.each(['계정 전환', '401'])('%s 뒤 가입 요청 창에 이전 사람이 쓴 말이 남지 않는다', async (event) => {
+  it.each([
+    ['계정 전환', '응답 보류'],
+    ['401', '응답 보류'],
+    ['계정 전환', '즉시 응답'],
+    ['401', '즉시 응답'],
+  ])('%s 뒤 가입 요청 창에 이전 사람이 쓴 말이 남지 않는다 (%s)', async (event, timing) => {
     const { client, read, user } = await writeRequest();
-    const { promise, resolve } = Promise.withResolvers<Response>();
-    read.mockReturnValueOnce(promise);
+    const response = timing === '응답 보류' ? Promise.withResolvers<Response>() : null;
+    if (response) read.mockReturnValueOnce(response.promise);
     const switchUser = () => client.setQueryData(getMeQueryKey(), { data: { id: 'other' } });
     await flush(event === '401' ? () => client.refetchQueries({ queryKey: getMeQueryKey() }) : switchUser);
-    await screen.findByRole('status', { name: '조직을 불러오는 중' });
+    if (response) await screen.findByRole('status', { name: '조직을 불러오는 중' });
+    else await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(read).toHaveBeenCalled();
     expect(screen.queryByDisplayValue(message)).toBeNull();
-    await flush(() => resolve(reply(200, 200, createOrganization())));
+    if (response) await flush(() => response.resolve(reply(200, 200, createOrganization())));
     if (event === '401') await flush(switchUser);
     await user.click(await join());
     expect(await screen.findByRole('textbox')).toHaveValue('');
