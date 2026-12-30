@@ -3,8 +3,10 @@
 import { useRef, useState } from 'react';
 
 import { useGetMe } from '@/entities/user';
+import { getProfileImageError } from '@/features/profile-edit/lib/get-profile-image-error';
 import { type ProfileChanges, useUpdateMyProfile } from '@/features/profile-edit/model/use-update-my-profile';
 import { ProfileEditForm } from '@/features/profile-edit/ui/profile-edit-form';
+import { ProfileImageField } from '@/features/profile-edit/ui/profile-image-field';
 import { ApiError } from '@/shared/api/api-error';
 import { useIsMobile } from '@/shared/lib/use-is-mobile';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
@@ -18,6 +20,12 @@ const NAME_TAKEN_STATUS_CODE = 1009;
 
 const isNameTakenError = (error: Error | null) =>
   error instanceof ApiError && error.customStatusCode === NAME_TAKEN_STATUS_CODE;
+
+// 서버가 거절한 까닭은 다시 시도해도 그대로이므로 서버의 문구를 보인다.
+const getSaveErrorMessage = (error: Error) => {
+  const isRejectedByServer = error instanceof ApiError && error.httpStatus < 500 && !!error.customStatusCode;
+  return isRejectedByServer ? error.message : SAVE_FAILED_MESSAGE;
+};
 
 type Props = {
   open: boolean;
@@ -34,6 +42,8 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
   // 폭이 바뀌면 창과 시트가 바뀌며 폼이 새로 만들어지므로, 쓰던 값을 둘의 바깥에 둔다.
   const [initialProfile, setInitialProfile] = useState({ name: '', bio: '' });
   const [draft, setDraft] = useState(initialProfile);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
 
   if (!me) return null;
@@ -44,6 +54,8 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
       const savedProfile = { name: me.name, bio: me.bio ?? '' };
       setInitialProfile(savedProfile);
       setDraft(savedProfile);
+      setImageFile(null);
+      setImageError(null);
     }
   }
 
@@ -58,10 +70,16 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
     else closeDialog();
   };
 
+  const selectImage = (file: File) => {
+    const invalidImageMessage = getProfileImageError(file);
+    setImageError(invalidImageMessage);
+    if (!invalidImageMessage) setImageFile(file);
+  };
+
   const saveProfile = (changes: ProfileChanges) => {
     setIsSaving(true);
     updateMyProfile(
-      { userId: me.id, changes },
+      { userId: me.id, changes, imageFile },
       {
         onSuccess: () => {
           toast.success(SAVED_MESSAGE);
@@ -69,7 +87,7 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
         },
         onError: (saveError) => {
           if (isNameTakenError(saveError)) nameInputRef.current?.focus();
-          else toast.error(SAVE_FAILED_MESSAGE);
+          else toast.error(getSaveErrorMessage(saveError));
         },
         onSettled: () => setIsSaving(false),
       },
@@ -77,6 +95,16 @@ export function ProfileEditDialog({ open, onOpenChange }: Props) {
   };
 
   const formProps = {
+    imageField: (
+      <ProfileImageField
+        user={me}
+        imageFile={imageFile}
+        error={imageError}
+        disabled={isSaving}
+        onImageSelect={selectImage}
+      />
+    ),
+    isImageChanged: imageFile !== null,
     initialProfile,
     draft,
     nameInputRef,

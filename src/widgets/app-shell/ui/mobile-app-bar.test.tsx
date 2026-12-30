@@ -3,6 +3,7 @@ import { usePathname } from 'next/navigation';
 
 import { useGetMe } from '@/entities/user';
 import { ReactQueryProvider } from '@/shared/api/react-query-provider';
+import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { MobileAppBar } from '@/widgets/app-shell/ui/mobile-app-bar';
 
 jest.mock('next/navigation', () => ({ usePathname: jest.fn() }));
@@ -30,6 +31,8 @@ const renderAppBar = (pathname: string) => {
 };
 
 describe('모바일 앱바', () => {
+  beforeEach(() => stubViewportWidth(390));
+
   it('로그인하지 않은 사람에게는 첫 화면으로 가는 "Buzzet 홈" 링크와 "로그인" 버튼이 있고, 화면을 옮겨도 그대로 있다', () => {
     setLogin({ isFetched: true, isPending: false });
     const { moveTo } = renderAppBar('/posts');
@@ -73,16 +76,16 @@ describe('모바일 앱바', () => {
     expect(screen.getByRole('button', { name: '내 프로필 메뉴' })).toBeInTheDocument();
   });
 
-  it('시트에서 연 "언어" 창은 화면을 옮겨도 열려 있다', async () => {
+  it.each(['프로필 편집', '언어'])('시트에서 연 "%s" 창은 화면을 옮겨도 열려 있다', async (itemName) => {
     setLogin({ data: ME, isFetched: true, isPending: false });
     const { moveTo } = renderAppBar('/posts');
     fireEvent.click(screen.getByRole('button', { name: '내 프로필 메뉴' }));
     const drawer = await screen.findByRole('dialog', { name: '내 프로필 메뉴' });
-    fireEvent.click(within(drawer).getByRole('button', { name: '언어' }));
+    fireEvent.click(within(drawer).getByRole('button', { name: itemName }));
     await waitFor(() => expect(drawer).not.toBeInTheDocument());
 
     moveTo('/search');
 
-    expect(screen.getByRole('dialog', { name: '언어' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: itemName })).toBeInTheDocument();
   });
 });

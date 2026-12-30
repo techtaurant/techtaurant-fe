@@ -34,7 +34,7 @@ export function UserAvatar({ className, name, profileImageUrl, userId, fallbackC
         </span>
       </AvatarFallback>
       {/* 가장 크게 쓰는 프로필 편집 화면의 너비다. */}
-      {hasPhoto && <AvatarImage src={photoUrl} alt="" sizes="96px" unoptimized={unoptimized} />}
+      {hasPhoto && <AvatarImage src={photoUrl} alt="" sizes="80px" unoptimized={unoptimized} />}
     </Avatar>
   );
 }
