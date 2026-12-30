@@ -101,12 +101,18 @@ describe('프로필 메뉴', () => {
     global.fetch = originalFetch;
   });
 
-  it('묶음이 "내 콘텐츠", "화면 모드", "계정" 순서이고, 내 프로필과 임시 저장 목록으로 갈 수 있다', async () => {
+  it('묶음이 "내 콘텐츠", "도구", "화면 모드", "계정" 순서이고, 내 프로필과 임시 저장 목록으로 갈 수 있다', async () => {
     const { menu } = await openProfileMenu();
 
-    expect(getGroupNames(menu)).toEqual(['내 콘텐츠', '화면 모드', '계정']);
+    expect(getGroupNames(menu)).toEqual(['내 콘텐츠', '도구', '화면 모드', '계정']);
     expect(within(menu).getByRole('menuitem', { name: '내 프로필' })).toHaveAttribute('href', '/users/my-id');
     expect(within(menu).getByRole('menuitem', { name: '임시 저장 글' })).toHaveAttribute('href', '/write/drafts');
+  });
+
+  it('도구의 조직 만들기는 새 조직을 만드는 화면으로 간다', async () => {
+    const { menu } = await openProfileMenu();
+    const tools = within(menu).getByRole('group', { name: '도구' });
+    expect(within(tools).getByRole('menuitem', { name: '조직 만들기' })).toHaveAttribute('href', '/orgs/new');
   });
 
   it('머리에 이름과 "@아이디"를 보이고 이메일은 보이지 않는다', async () => {

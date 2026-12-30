@@ -83,7 +83,7 @@ describe('프로필 메뉴 시트', () => {
     await user.click(screen.getByRole('button', { name: '데스크톱 메뉴' }));
     const desktopMenu = await screen.findByRole('menu');
     const desktopGroups = describeGroups(desktopMenu, '[role^="menuitem"]');
-    expect(desktopGroups.map(({ label }) => label)).toEqual(['내 콘텐츠', '화면 모드', '계정']);
+    expect(desktopGroups.map(({ label }) => label)).toEqual(['내 콘텐츠', '도구', '화면 모드', '계정']);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(desktopMenu).not.toBeInTheDocument());
 
