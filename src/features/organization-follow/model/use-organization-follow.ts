@@ -2,9 +2,10 @@
 
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { getOrganizationQueryKey } from '@/entities/organization';
+import { getMyOrganizationFollowsQueryKey, getOrganizationQueryKey } from '@/entities/organization';
 import { useEnsureLoggedIn } from '@/entities/user';
 import { followOrganizationApi, unfollowOrganizationApi } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 import { refreshCachedSearchOrganizationLists } from '@/shared/api/refresh-cached-lists';
 import { toast } from '@/shared/ui/toast';
 
@@ -37,6 +38,7 @@ export const useOrganizationFollow = ({ organizationId, organizationName, isFoll
           : `${organizationName} 팔로우를 취소했어요`,
       );
       void refreshCachedSearchOrganizationLists(queryClient);
+      void refetchWithNewRequest(queryClient, getMyOrganizationFollowsQueryKey());
       // 다시 읽을 때까지 처리 중으로 둔다. 그 전에 옛 버튼을 누르면 방금 한 일을 되돌린다.
       await queryClient.invalidateQueries({ queryKey: getOrganizationQueryKey(organizationId) });
       onSuccess?.(nextFollowingState);

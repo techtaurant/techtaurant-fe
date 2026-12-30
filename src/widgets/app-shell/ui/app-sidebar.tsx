@@ -34,12 +34,13 @@ const SIDEBAR_ID = 'primary-sidebar';
 const LABEL_IN_RAIL_CLASS = 'group-data-[collapsible=icon]:sr-only';
 
 type Props = {
+  isLibraryReady: boolean;
   joinedRooms: JoinedRoomResponse[] | null | undefined;
   unreadKinds: Record<UnreadKind, boolean>;
   onProfileEditOpen: () => void;
 };
 
-export function AppSidebar({ joinedRooms, unreadKinds, onProfileEditOpen }: Props) {
+export function AppSidebar({ isLibraryReady, joinedRooms, unreadKinds, onProfileEditOpen }: Props) {
   const pathname = usePathname();
   const { open } = useSidebar();
   const { data: me, isFetched } = useGetMe();
@@ -70,7 +71,7 @@ export function AppSidebar({ joinedRooms, unreadKinds, onProfileEditOpen }: Prop
             </nav>
           </SidebarGroup>
         </div>
-        {open && joinedRooms !== null && <LibraryLists rooms={joinedRooms} pathname={pathname} />}
+        {open && isLibraryReady && <LibraryLists rooms={joinedRooms} pathname={pathname} />}
       </SidebarContent>
       <SidebarFooter>
         {/* 로그아웃한 방문자는 다시 읽을 때마다 isPending이 되므로, 로그인 버튼이 깜빡이지 않게 첫 응답 전인지만 본다. */}

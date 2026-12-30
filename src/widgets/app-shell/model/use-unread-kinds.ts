@@ -3,6 +3,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { getMyUnreadNotificationCountQueryKey, useGetMyUnreadNotificationCount } from '@/entities/notification';
+import { getMyOrganizationFollowsQueryKey } from '@/entities/organization';
 import { getMyRoomsQueryKey, useGetMyRooms } from '@/entities/room';
 import { useGetMe } from '@/entities/user';
 import { ApiError } from '@/shared/api/api-error';
@@ -20,7 +21,10 @@ export const useUnreadKinds = () => {
   // 계정이 바뀌면 앞 계정의 요청과 응답을 비운 다음 같은 키로 조회한다.
   useEffect(() => {
     let current = true;
-    void queryClient.resetQueries({ queryKey: getMyRoomsQueryKey() }).then(() => {
+    void Promise.all([
+      queryClient.resetQueries({ queryKey: getMyRoomsQueryKey() }),
+      queryClient.resetQueries({ queryKey: getMyOrganizationFollowsQueryKey() }),
+    ]).then(() => {
       if (current) setOwnerId(userId);
     });
     return () => {
@@ -31,6 +35,10 @@ export const useUnreadKinds = () => {
   // 셸은 화면을 옮겨도 남으므로 직접 다시 읽는다. 이미 읽는 중이면 그 응답을 함께 쓴다.
   useEffect(() => {
     void queryClient.refetchQueries({ queryKey: getMyRoomsQueryKey(), type: 'active' }, { cancelRefetch: false });
+    void queryClient.refetchQueries(
+      { queryKey: getMyOrganizationFollowsQueryKey(), type: 'active' },
+      { cancelRefetch: false },
+    );
     queryClient.refetchQueries(
       { queryKey: getMyUnreadNotificationCountQueryKey(), type: 'active', stale: true },
       { cancelRefetch: false },
@@ -43,5 +51,5 @@ export const useUnreadKinds = () => {
     activity: unreadNotificationCount > 0,
     rooms: !!joinedRooms?.some((room) => room.unreadCount > 0),
   };
-  return { unreadKinds, joinedRooms };
+  return { unreadKinds, joinedRooms, isLibraryReady: enabled };
 };
