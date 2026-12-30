@@ -7,6 +7,7 @@ const ROOM: RoomExample = {
   id: '01a2c4f0-5b1e-7c3a-8d20-6f1e9a4b7c01',
   name: 'Kotlin',
   memberCount: 1,
+  onlineCount: 0,
   description: null,
 };
 

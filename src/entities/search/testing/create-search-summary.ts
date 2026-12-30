@@ -5,5 +5,12 @@ type ResultGroups = Pick<SearchSummaryResponse, 'posts' | 'organizations' | 'use
 const EMPTY_GROUP = { totalCount: 0, content: [] };
 
 export const createSearchSummary = (groups: Partial<ResultGroups> = {}): SearchSummaryResponse => {
-  return { posts: EMPTY_GROUP, organizations: EMPTY_GROUP, users: EMPTY_GROUP, ...groups };
+  return {
+    posts: EMPTY_GROUP,
+    links: EMPTY_GROUP,
+    rooms: EMPTY_GROUP,
+    organizations: EMPTY_GROUP,
+    users: EMPTY_GROUP,
+    ...groups,
+  };
 };
