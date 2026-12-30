@@ -4,7 +4,6 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 
 import { uploadAttachment } from '@/entities/attachment';
 import { getMessagesQueryKey } from '@/entities/message';
-import { getPostListQueryKey } from '@/entities/post-list';
 import { getMeQueryKey, getUserProfileImageQueryKey, getUserProfileQueryKey, updateMe } from '@/entities/user';
 import {
   type ApiResponseUserProfileResponse,
@@ -13,6 +12,7 @@ import {
   type UpdateUserRequest,
   type UserResponse,
 } from '@/shared/api/generated';
+import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
 
 export type EditableProfile = { name: string; bio: string };
 export type ProfileChanges = Pick<UpdateUserRequest, 'name' | 'bio'>;
@@ -77,7 +77,7 @@ export const useUpdateMyProfile = () => {
       if (savedUser) await cacheSavedUser(queryClient, savedUser, imageFile !== null);
 
       void queryClient.invalidateQueries({ queryKey: getMessagesQueryKey() });
-      void queryClient.invalidateQueries({ queryKey: getPostListQueryKey() });
+      void refreshCachedPostLists(queryClient);
       void queryClient.invalidateQueries({ queryKey: getUserProfileImageQueryKey(userId) });
       void queryClient.invalidateQueries({ queryKey: getMeQueryKey() });
       void queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(userId) });

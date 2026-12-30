@@ -3,8 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey, useSaveDraft } from '@/entities/post-write';
+import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
 import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
 import { buildCreatePostRequest } from '@/views/post-write/lib/build-create-post-request';
@@ -24,7 +24,7 @@ export const usePublishAction = () => {
   const isPublishing = publishMutation.isPending;
 
   const applyPublishResult = async (publishedPostId?: string) => {
-    const invalidateQueries = [queryClient.invalidateQueries({ queryKey: getPostListQueryKey() })];
+    const invalidateQueries = [refreshCachedPostLists(queryClient)];
 
     if (publishedPostId) {
       invalidateQueries.push(queryClient.invalidateQueries({ queryKey: getDraftDetailQueryKey(publishedPostId) }));
