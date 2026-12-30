@@ -16,6 +16,7 @@ import {
 import { ApiError } from '@/shared/api/api-error';
 import { Button } from '@/shared/ui/legacy-button';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
+import { UserBlockedNotice } from '@/views/user-detail/ui/user-blocked-notice';
 import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
@@ -71,29 +72,37 @@ export function UserDetailView({ userId }: Props) {
     return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchProfile} />;
   }
 
+  const isBanned = profile?.isBanned ?? false;
+
   return (
     <div className="mx-auto flex w-full max-w-350">
-      <aside className="scrollbar-hidden border-border bg-sidebar rounded-l-card top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height)-1rem)] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] lg:block">
-        <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
-      </aside>
+      {!isBanned && (
+        <aside className="scrollbar-hidden border-border bg-sidebar rounded-l-card top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height)-1rem)] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] lg:block">
+          <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
+        </aside>
+      )}
       <div className="min-w-0 flex-1">
         {profile ? <UserProfileHeader profile={profile} /> : <UserProfileHeaderSkeleton />}
-        <div className="px-4 pt-2 pb-6 md:px-6">
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={openCategorySidebar}
-            className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
-          >
-            <ListTree className="size-4" aria-hidden />
-            카테고리 보기
-          </Button>
-          <div className="border-border mb-4 flex flex-col gap-3 border-b py-3 md:flex-row md:items-center md:justify-between">
-            <PostPeriodFilter />
-            <PostSortFilter />
+        {isBanned ? (
+          <UserBlockedNotice />
+        ) : (
+          <div className="px-4 pt-2 pb-6 md:px-6">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={openCategorySidebar}
+              className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
+            >
+              <ListTree className="size-4" aria-hidden />
+              카테고리 보기
+            </Button>
+            <div className="border-border mb-4 flex flex-col gap-3 border-b py-3 md:flex-row md:items-center md:justify-between">
+              <PostPeriodFilter />
+              <PostSortFilter />
+            </div>
+            <UserPostList userId={userId} categoryId={categoryId} />
           </div>
-          <UserPostList userId={userId} categoryId={categoryId} />
-        </div>
+        )}
       </div>
     </div>
   );

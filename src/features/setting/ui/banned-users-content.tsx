@@ -6,7 +6,7 @@ import { Ban } from 'lucide-react';
 import { getCommentsQueryKey } from '@/entities/comment';
 import { refreshCachedMessages } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { useDeleteMyBannedUser, useGetMyBannedUsers } from '@/entities/user';
+import { getUserProfileQueryKey, useDeleteMyBannedUser, useGetMyBannedUsers } from '@/entities/user';
 import { BannedUserItem } from '@/features/setting/ui/banned-user-item';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { toast } from '@/shared/ui/toast';
@@ -39,6 +39,7 @@ export function BannedUsersContent() {
       refreshCachedMessages(queryClient),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(targetUserId) }),
     ]);
   };
 

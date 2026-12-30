@@ -13,7 +13,7 @@ type Props = {
 };
 
 export function UserProfileHeader({ profile }: Props) {
-  const { id, name, handle, bio, profileImageUrl, followerCount } = profile;
+  const { id, name, handle, bio, profileImageUrl, followerCount, isBanned } = profile;
   const [isFollowDialogOpen, setIsFollowDialogOpen] = useState(false);
 
   return (
@@ -22,7 +22,7 @@ export function UserProfileHeader({ profile }: Props) {
       <FollowerCountButton userName={name} followerCount={followerCount} onClick={() => setIsFollowDialogOpen(true)} />
       <UserFollowDialog userId={id} open={isFollowDialogOpen} onOpenChange={setIsFollowDialogOpen} />
       <UserOrganizationList userId={id} />
-      <UserProfileActions userId={id} userName={name} />
+      <UserProfileActions userId={id} userName={name} isBanned={isBanned} />
     </OwnerHeader>
   );
 }
