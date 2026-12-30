@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 
 import {
   getUserFollowCountsQueryKey,
@@ -43,33 +43,40 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
     onSuccess?.(nextFollowingState);
   };
 
+  const mutationKey = ['userFollow', currentUserId, userId];
   const followMutation = useFollowUserApi({
     mutation: {
+      mutationKey,
       onSuccess: () => handleSuccess(true),
       onError: () => onError?.(true),
     },
   });
   const unfollowMutation = useUnfollowUserApi({
     mutation: {
+      mutationKey,
       onSuccess: () => handleSuccess(false),
       onError: () => onError?.(false),
     },
   });
   const isOwnUser = currentUserId === userId;
   const isFollowing = Boolean(followingsQuery.data?.some((user) => user.userId === userId));
-  const isUpdating = followMutation.isPending || unfollowMutation.isPending || followingsQuery.isFetching;
+  const isUpdating = useIsMutating({ mutationKey }) > 0 || followingsQuery.isLoading;
 
   const toggleFollow = () => {
-    if (isOwnUser || isUpdating) return;
-    if (!ensureLoggedIn()) return;
+    if (isOwnUser || isUpdating || !ensureLoggedIn()) return false;
+    // 같은 사람의 다른 버튼이 다시 그려지기 전에 누른 경우도 막는다.
+    if (queryClient.isMutating({ mutationKey }) > 0) return false;
 
     const mutation = isFollowing ? unfollowMutation : followMutation;
     mutation.mutate({ targetUserId: userId });
+    return true;
   };
 
   return {
     isAuthPending,
     isFollowingPending: followingsQuery.isPending,
+    isFollowingLoadError: followingsQuery.isLoadingError,
+    refetchFollowings: followingsQuery.refetch,
     isFollowing,
     isUpdating,
     isOwnUser,

@@ -7,11 +7,13 @@ import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { Button } from '@/shared/ui/button';
 import { ItemActions } from '@/shared/ui/item';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Spinner } from '@/shared/ui/spinner';
 import { toast } from '@/shared/ui/toast';
 
 const FOLLOW_BACK = '맞팔로우';
 const FOLLOWED = '맞팔로우함';
 const LOADING = '팔로잉 목록을 불러오는 중';
+const LOAD_FAILED = '팔로잉 목록을 불러오지 못했어요.';
 const FOLLOW_FAILED = '맞팔로우하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 // 행 전체를 덮는 링크보다 위에서 테두리 안쪽 30px에 위아래 8px씩 더한다.
@@ -30,14 +32,15 @@ export function ActivityRowActions({ actor, notification }: Props) {
 
 function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
   const [shouldFocus, setShouldFocus] = useState(false);
-  const { isFollowingPending, isFollowing, isUpdating, toggleFollow } = useUserFollow({
-    userId: actor.id,
-    onSuccess: () => toast.success(`${actor.name} 님을 맞팔로우했어요`),
-    onError: () => {
-      setShouldFocus(false);
-      toast.error(FOLLOW_FAILED);
-    },
-  });
+  const { isFollowingPending, isFollowingLoadError, refetchFollowings, isFollowing, isUpdating, toggleFollow } =
+    useUserFollow({
+      userId: actor.id,
+      onSuccess: () => toast.success(`${actor.name} 님을 맞팔로우했어요`),
+      onError: () => {
+        setShouldFocus(false);
+        toast.error(FOLLOW_FAILED);
+      },
+    });
 
   if (isFollowingPending) {
     return (
@@ -47,12 +50,22 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
     );
   }
 
+  if (isFollowingLoadError) {
+    return (
+      <PlacedRowActions>
+        <span className="text-muted-foreground text-sm break-keep">{LOAD_FAILED}</span>
+        <Button variant="outline" className={ROW_ACTION_CLASS} onClick={() => void refetchFollowings()}>
+          다시 시도
+        </Button>
+      </PlacedRowActions>
+    );
+  }
+
   if (isFollowing) return <RowActionResult text={FOLLOWED} shouldFocus={shouldFocus} />;
 
   const followBack = () => {
     // 성공 콜백보다 먼저 같은 사람의 모든 행이 바뀔 수 있어 누른 행에 미리 표시한다.
-    setShouldFocus(true);
-    toggleFollow();
+    if (toggleFollow()) setShouldFocus(true);
   };
 
   return (
@@ -60,12 +73,14 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
       <Button
         variant="outline"
         aria-label={`${actor.name} 님 ${FOLLOW_BACK}`}
+        aria-busy={isUpdating}
         className={ROW_ACTION_CLASS}
         disabled={isUpdating}
         focusableWhenDisabled
         onClick={followBack}
       >
-        {FOLLOW_BACK}
+        <span className={isUpdating ? 'invisible' : undefined}>{FOLLOW_BACK}</span>
+        {isUpdating && <Spinner aria-hidden className="absolute" />}
       </Button>
     </PlacedRowActions>
   );
