@@ -6,6 +6,7 @@ import type * as React from 'react';
 
 import { createSearchOrganization } from '@/entities/search/testing/create-search-organization';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
+import { createSearchUser } from '@/entities/search/testing/create-search-user';
 import { SearchView } from '@/views/search/ui/search-view';
 
 const EMPTY_STATE_TITLE = '무엇을 찾고 있나요?';
@@ -360,7 +361,7 @@ describe('검색 화면', () => {
   });
 
   it('한 글자로도 새 검색 API로 찾고, 결과 줄 전체가 그 글로 가는 링크다', async () => {
-    await openSearch('/search?query=C');
+    await openSearch('/search?query=C&tab=posts');
 
     expect(await findResult('C 입문')).toHaveAttribute('href', `/posts/${createSearchPost().id}`);
     const { pathname, search } = new URL(String(fetchMock.mock.lastCall?.[0]), 'https://api.example.com');
@@ -370,7 +371,7 @@ describe('검색 화면', () => {
   it('발췌의 잘린 쪽에 말줄임표를 붙이고, 이름과 발췌에서 맞는 글자만 강조한다', async () => {
     const excerpt = { text: '커널이 5.1 이상이면 io_uring을 쓴다', isCutAtStart: true, isCutAtEnd: true };
     respondWithResults(createSearchPost({ title: 'IO_URING 써 보기', excerpt }));
-    await openSearch('/search?query=io_uring');
+    await openSearch('/search?query=io_uring&tab=posts');
 
     const row = await getResultRow();
     const snippet = row.getByTestId('search-result-snippet');
@@ -381,7 +382,7 @@ describe('검색 화면', () => {
   it('자르지 않은 발췌에는 말줄임표가 없고, 발췌가 없으면 설명 줄이 없다', async () => {
     const excerpt = { text: '짧은 본문', isCutAtStart: false, isCutAtEnd: false };
     respondWithResults(createSearchPost({ id: 'short', excerpt }), createSearchPost({ id: 'empty', excerpt: null }));
-    await openSearch('/search?query=커넥션');
+    await openSearch('/search?query=커넥션&tab=posts');
 
     const snippets = await screen.findAllByTestId('search-result-snippet');
     expect(snippets.map((snippet) => snippet.textContent)).toEqual(['짧은 본문']);
@@ -390,7 +391,7 @@ describe('검색 화면', () => {
 
   it('제목에 든 태그는 글자 그대로 보인다', async () => {
     respondWithResults(createSearchPost({ title: '<b>글자</b>' }));
-    await openSearch('/search?query=글자');
+    await openSearch('/search?query=글자&tab=posts');
 
     expect(await screen.findByRole('link')).toHaveTextContent('<b>글자</b>');
   });
@@ -400,7 +401,7 @@ describe('검색 화면', () => {
       createSearchPost({ id: 'personal', authorName: '김디비', readingMinutes: 3 }),
       createSearchPost({ id: 'organization', organizationName: '운영 DB 길드', readingMinutes: 9 }),
     );
-    await openSearch('/search?query=분');
+    await openSearch('/search?query=분&tab=posts');
 
     expect(await screen.findByText('김디비 블로그 · 3분 읽기')).toBeVisible();
     expect(screen.getByText('운영 DB 길드 · 9분 읽기')).toBeVisible();
@@ -459,7 +460,7 @@ describe('검색 화면', () => {
     const listEnd = watchListEnd();
     const pages = [createPage([FIRST_POST], '2'), createPage([FIRST_POST, SECOND_POST], '3')];
     fetchMock.mockImplementation(async () => pages.shift() ?? createPage([THIRD_POST]));
-    await openSearch('/search?query=글');
+    await openSearch('/search?query=글&tab=posts');
     expect(await findResult('첫 글')).toBeVisible();
     expect(getRequestedCursors()).toEqual([null]);
 
@@ -473,7 +474,7 @@ describe('검색 화면', () => {
   it('목록 끝이 보인다는 신호가 연달아 와도 다음 쪽은 한 번만 부른다', async () => {
     const listEnd = watchListEnd();
     respondWithNextPage(() => new Promise(() => {}));
-    await openSearch('/search?query=글');
+    await openSearch('/search?query=글&tab=posts');
     await findResult('첫 글');
 
     await listEnd.enter();
@@ -485,7 +486,7 @@ describe('검색 화면', () => {
   it('다음 쪽을 받지 못하면 보이던 결과를 두고, 목록 끝이 나갔다가 다시 들어올 때 한 번 다시 부른다', async () => {
     const listEnd = watchListEnd();
     respondWithNextPage(async () => createResponse({ message: '서버 오류' }, 500));
-    await openSearch('/search?query=글');
+    await openSearch('/search?query=글&tab=posts');
     await findResult('첫 글');
 
     await listEnd.enter();
@@ -521,12 +522,30 @@ describe('검색 화면', () => {
     expect(within(rows[1]).getByText('D')).toBeVisible();
   });
 
-  it('조직 탭도 다음 쪽을 이어 보이고 두 쪽에 걸쳐 온 조직은 한 번만 보인다', async () => {
+  it('사람 탭의 주소로 열면 사진, 아이디, 팔로워 수를 보이고 그 프로필로 가며, 사진을 받지 못하면 첫 글자를 보인다', async () => {
+    const user = createSearchUser({ profileImageUrl: 'https://cdn.example.com/users/profile.png' });
+    respondWithResults(user);
+    await openSearch('/search?query=김&tab=people');
+
+    const row = within(await screen.findByTestId('search-results-people')).getByRole('link');
+    expect(row).toHaveAttribute('href', `/users/${user.user.id}`);
+    expect(within(row).getByText('@dbmin · 팔로워 1,204')).toBeVisible();
+    expect(getRequestedPaths()).toEqual(['/open-api/search/users']);
+    const photo = row.querySelector('img')!;
+    expect(row).not.toHaveTextContent('김김디비');
+
+    fireEvent.error(photo);
+    expect(row).toHaveTextContent('김김디비');
+  });
+
+  it.each([
+    { tab: 'orgs', createResult: (id: string) => createSearchOrganization({ id }) },
+    { tab: 'people', createResult: (id: string) => createSearchUser({ id }) },
+  ])('$tab 탭도 다음 쪽을 이어 보이고 두 쪽에 걸쳐 온 것은 한 번만 보인다', async ({ tab, createResult }) => {
     const listEnd = watchListEnd();
-    const [first, second] = ['first', 'second'].map((id) => createSearchOrganization({ id }));
-    respondWithResults(first, second);
-    fetchMock.mockResolvedValueOnce(createPage([first], '2'));
-    await openSearch('/search?query=db&tab=orgs');
+    respondWithResults(createResult('first'), createResult('second'));
+    fetchMock.mockResolvedValueOnce(createPage([createResult('first')], '2'));
+    await openSearch(`/search?query=db&tab=${tab}`);
     await screen.findByRole('link');
 
     await listEnd.enter();
@@ -537,7 +556,7 @@ describe('검색 화면', () => {
     expect(getRequestedCursors()).toEqual([null, '2']);
   });
 
-  it.each(['people', 'links'])('모르는 탭(%s)의 주소로 열면 글 결과를 보인다', async (tab) => {
+  it.each(['rooms', 'links'])('모르는 탭(%s)의 주소로 열면 글 결과를 보인다', async (tab) => {
     await openSearch(`/search?query=db&tab=${tab}`);
 
     expect(await findResult('db 입문')).toBeVisible();

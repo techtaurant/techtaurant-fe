@@ -16,7 +16,7 @@ import {
 } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
 import { getQueryClient } from '@/shared/api/react-query-provider';
@@ -93,16 +93,20 @@ describe('글 머리에서 차단', () => {
     expect(await screen.findByText(MASKED_REPLY_TEXT)).toBeInTheDocument();
   });
 
-  it('그 사람의 글이 남지 않게 글 목록과 검색 결과를 다시 읽게 한다', async () => {
+  it('그 사람과 그 사람의 글이 남지 않게 글 목록, 글과 사람의 검색 결과를 다시 읽게 한다', async () => {
     const queryClient = getQueryClient();
-    const postListKeys = [getPostListQueryKey(), getSearchPostListQueryKey({ keyword: '인덱스', size: 20 })];
-    postListKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
+    const listKeys = [
+      getPostListQueryKey(),
+      getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getSearchUserListQueryKey({ keyword: '김', size: 20 }),
+    ];
+    listKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     await openScreen();
 
     await blockUser();
     await screen.findByText(BLOCKED_NOTICE);
 
-    expect(postListKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual([true, true]);
+    expect(listKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(listKeys);
   });
 
   it('차단하지 못하면 메시지를 다시 읽지 않고 대화도 그대로다', async () => {

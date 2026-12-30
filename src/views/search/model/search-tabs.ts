@@ -4,6 +4,7 @@ export const ALL_TAB = 'all';
 export const RESULT_TABS = [
   { id: 'posts', label: '글' },
   { id: 'orgs', label: '조직' },
+  { id: 'people', label: '사람' },
 ] as const;
 
 export type ResultTabId = (typeof RESULT_TABS)[number]['id'];

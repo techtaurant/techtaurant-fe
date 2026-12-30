@@ -12,6 +12,7 @@ import {
   useGetUserFollowings,
 } from '@/entities/user';
 import { useFollowUserApi, useUnfollowUserApi } from '@/shared/api/generated';
+import { refreshCachedSearchUserLists } from '@/shared/api/refresh-cached-lists';
 
 type Params = {
   userId: string;
@@ -31,6 +32,7 @@ export const useUserFollow = ({ userId, onError, onSuccess }: Params) => {
 
   const handleSuccess = async (nextFollowingState: boolean) => {
     if (!currentUserId) return;
+    void refreshCachedSearchUserLists(queryClient);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getUserFollowingsQueryKey(currentUserId) }),
       queryClient.invalidateQueries({ queryKey: getUserFollowersQueryKey(userId) }),

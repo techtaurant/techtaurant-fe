@@ -1,11 +1,18 @@
 import { FileText, type LucideIcon } from 'lucide-react';
 
-import type { SearchExcerptResponse, SearchOrganizationResponse, SearchPostResponse } from '@/shared/api/generated';
-import { getOrganizationPath, getPostPath } from '@/shared/config/navigation';
+import type {
+  SearchExcerptResponse,
+  SearchOrganizationResponse,
+  SearchPostResponse,
+  SearchUserResponse,
+} from '@/shared/api/generated';
+import { getOrganizationPath, getPostPath, getProfilePath } from '@/shared/config/navigation';
 import { getNameInitial } from '@/shared/lib/get-name-initial';
 import { getHueNumber, type HueNumber } from '@/shared/lib/hue';
 
-export type SearchResultMark = { icon: LucideIcon } | { imageUrl: string | null; text: string; hueNumber: HueNumber };
+export type SearchResultMark =
+  | { icon: LucideIcon }
+  | { shape: 'circle' | 'square'; imageUrl: string | null; text: string; hueNumber: HueNumber };
 
 export type SearchResultSummary = {
   id: string;
@@ -40,6 +47,24 @@ export const summarizeOrganizationResult = (organization: SearchOrganizationResp
     title: name,
     excerpt: excerpt ?? null,
     metaText: `멤버 ${formatCount(memberCount)}명 · 팔로워 ${formatCount(followerCount)}`,
-    mark: { imageUrl: logoUrl ?? null, text: getNameInitial(name), hueNumber: getHueNumber(id) },
+    mark: { shape: 'square', imageUrl: logoUrl ?? null, text: getNameInitial(name), hueNumber: getHueNumber(id) },
+  };
+};
+
+export const summarizeUserResult = ({ user, excerpt, followerCount }: SearchUserResponse): SearchResultSummary => {
+  const { id, name, handle, profileImageUrl } = user;
+
+  return {
+    id,
+    href: getProfilePath(id),
+    title: name,
+    excerpt: excerpt ?? null,
+    metaText: `@${handle} · 팔로워 ${formatCount(followerCount)}`,
+    mark: {
+      shape: 'circle',
+      imageUrl: profileImageUrl ?? null,
+      text: getNameInitial(name),
+      hueNumber: getHueNumber(id),
+    },
   };
 };

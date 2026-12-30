@@ -9,6 +9,7 @@ import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
 import { SearchForm } from '@/views/search/ui/search-form';
 import { SearchOrganizationResults } from '@/views/search/ui/search-organization-results';
 import { SearchPostResults } from '@/views/search/ui/search-post-results';
+import { SearchUserResults } from '@/views/search/ui/search-user-results';
 
 const EMPTY_KEYWORD_TITLE = '무엇을 찾고 있나요?';
 const EMPTY_KEYWORD_DESCRIPTION = '제목이나 본문에 든 낱말로 글을 찾아요.';
@@ -18,6 +19,7 @@ const TAB_RESULTS = {
   all: SearchPostResults,
   posts: SearchPostResults,
   orgs: SearchOrganizationResults,
+  people: SearchUserResults,
 };
 
 export function SearchView() {

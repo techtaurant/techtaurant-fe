@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
 import { PostManageMenu, type PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
@@ -30,6 +30,7 @@ const ADMIN_POST: Post = { ...MY_POST, author: AUTHOR, organization: ORGANIZATIO
 const AGENT_POST: Post = { ...MY_POST, author: AUTHOR };
 
 const SEARCH_QUERY_KEY = getSearchPostListQueryKey({ keyword: '인덱스', size: 20 });
+const USER_SEARCH_QUERY_KEY = getSearchUserListQueryKey({ keyword: '김', size: 20 });
 const DELETE_FAILED_MESSAGE = '글을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.';
 
 const originalFetch = global.fetch;
@@ -133,6 +134,7 @@ describe('글 관리 메뉴', () => {
     queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
     queryClient.setQueryData(getPostListQueryKey(), {});
     queryClient.setQueryData(SEARCH_QUERY_KEY, {});
+    queryClient.setQueryData(USER_SEARCH_QUERY_KEY, {});
     queryClient.setQueryData(getMessagesQueryKey(), []);
 
     await user.click(menu.getByRole('menuitem', { name: visibility.itemName }));
@@ -144,6 +146,7 @@ describe('글 관리 메뉴', () => {
     expect(queryClient.getQueryState(getPostDetailQueryKey('post-id'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(SEARCH_QUERY_KEY)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(USER_SEARCH_QUERY_KEY)?.isInvalidated).toBe(false);
     expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
   });
 
@@ -246,6 +249,7 @@ describe('글 관리 메뉴', () => {
       queryClient.setQueryData(SEARCH_QUERY_KEY, { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
       queryClient.setQueryData(getMessagesQueryKey(), [{ post: { id: 'post-id' } }]);
       queryClient.setQueryData(getUserProfileQueryKey('author-id'), {});
+      queryClient.setQueryData(USER_SEARCH_QUERY_KEY, {});
       await user.click(deleteButton);
       await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
@@ -260,6 +264,8 @@ describe('글 관리 메뉴', () => {
         expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
         expect(queryClient.getQueryState(getUserProfileQueryKey('author-id'))?.isInvalidated).toBe(true);
       });
+      // 글이 지워져도 사람 검색의 줄은 달라지지 않는다.
+      expect(queryClient.getQueryState(USER_SEARCH_QUERY_KEY)?.isInvalidated).toBe(false);
     },
   );
 

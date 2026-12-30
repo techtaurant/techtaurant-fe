@@ -9,7 +9,7 @@ import {
   setUpBlockableServer,
 } from '@/entities/message/testing/blockable-conversation';
 import { getPostListQueryKey } from '@/entities/post-list';
-import { getSearchPostListQueryKey } from '@/entities/search';
+import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { BannedUsersContent } from '@/features/setting/ui/banned-users-content';
@@ -92,18 +92,21 @@ describe('차단한 계정 목록에서 차단 해제', () => {
     expect(screen.getByText(MASKED_REPLY_TEXT)).toBeInTheDocument();
   });
 
-  it('차단을 풀면 그 사람의 글이 돌아오게 글 목록과 검색 결과를 다시 읽게 한다', async () => {
+  it('차단을 풀면 그 사람과 그 사람의 글이 돌아오게 글 목록, 글과 사람의 검색 결과를 다시 읽게 한다', async () => {
     const queryClient = getQueryClient();
-    const postListKeys = [getPostListQueryKey(), getSearchPostListQueryKey({ keyword: '인덱스', size: 20 })];
-    postListKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
+    const listKeys = [
+      getPostListQueryKey(),
+      getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
+      getSearchUserListQueryKey({ keyword: '김', size: 20 }),
+    ];
+    listKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     await openScreen();
 
     await unblockUser();
     await screen.findByText('차단한 계정이 없어요');
 
     await waitFor(() => {
-      const isRefreshed = postListKeys.map((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated);
-      expect(isRefreshed).toEqual([true, true]);
+      expect(listKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(listKeys);
     });
   });
 
