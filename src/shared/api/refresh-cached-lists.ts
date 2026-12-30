@@ -1,5 +1,8 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
 
+import { getGetMyRoomsApiQueryKey } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
+
 // 검색의 전체 탭 묶음에는 글, 사람, 조직이 함께 담긴다.
 const SEARCH_SUMMARY_URL_PATTERN = /\/open-api\/search$/;
 
@@ -50,6 +53,7 @@ export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) =
 
 // 차단하거나 차단을 풀면 부른다.
 export const refreshCachedBlockFilteredLists = (queryClient: QueryClient) => {
+  void refetchWithNewRequest(queryClient, getGetMyRoomsApiQueryKey());
   return queryClient.invalidateQueries(createUrlQueryFilters(BLOCK_FILTERED_URL_PATTERNS));
 };
 
