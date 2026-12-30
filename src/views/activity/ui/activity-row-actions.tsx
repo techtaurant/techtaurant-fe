@@ -70,7 +70,7 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
     action = (
       <>
         <span className="text-muted-foreground text-sm break-keep">{LOAD_FAILED}</span>
-        <Button ref={preserveRetryFocus} variant="outline" className={ROW_ACTION_CLASS} onClick={retry}>
+        <Button ref={preserveActionFocus} variant="outline" className={ROW_ACTION_CLASS} onClick={retry}>
           다시 시도
         </Button>
       </>
@@ -80,6 +80,7 @@ function FollowBackAction({ actor }: Pick<Props, 'actor'>) {
   } else {
     action = (
       <Button
+        ref={preserveActionFocus}
         variant="outline"
         aria-label={`${actor.name} 님 ${FOLLOW_BACK}`}
         aria-busy={follow.isFollowMutationPending || undefined}
@@ -101,8 +102,8 @@ const focusResult = (element: HTMLElement | null) => {
   if (element?.parentElement === document.activeElement) element.focus({ preventScroll: true });
 };
 
-// 탭으로 돌아오면 자동 재조회로 다시 시도 버튼이 사라질 수 있다.
-function preserveRetryFocus(button: HTMLElement | null) {
+// 맞팔로우 성공이나 자동 재조회로 버튼이 사라지기 전에 초점을 같은 행에 남긴다.
+function preserveActionFocus(button: HTMLElement | null) {
   focusResult(button);
   return () => {
     if (button && document.activeElement === button) button.parentElement?.focus({ preventScroll: true });
