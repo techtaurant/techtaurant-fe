@@ -23,8 +23,8 @@ type Props = {
   onRead: (id: string) => void;
 };
 
-export function ActivityListError({ onRetry }: { onRetry: () => void }) {
-  return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={onRetry} />;
+export function ActivityListError(props: { onRetry: () => void; retryDisabled?: boolean }) {
+  return <LoadErrorState title={LOAD_ERROR_TITLE} {...props} />;
 }
 
 export function ActivityList({ list, onRead }: Props) {
@@ -91,7 +91,7 @@ function ActivityListEnd({ list, group }: { list: Props['list']; group: RefObjec
       <div ref={slot} tabIndex={-1} className="relative empty:not-focus:hidden">
         {needsRetry && (
           <div aria-hidden={!!retry} inert={!!retry} className={retry ? 'opacity-0' : undefined}>
-            <ActivityListError onRetry={retryNextPage} />
+            <ActivityListError onRetry={retryNextPage} retryDisabled={list.isRefetching} />
           </div>
         )}
         {retry && (
