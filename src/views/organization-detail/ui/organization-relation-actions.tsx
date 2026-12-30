@@ -38,8 +38,8 @@ export function OrganizationRelationActions({ organization }: Props) {
           focused.current = event.target;
         }}
         onBlurCapture={(event) => {
-          // 창이 닫힐 때 포털에서도 blur가 오므로 행동 줄에 남아 있는 버튼에서 떠난 경우만 지운다.
-          if (event.currentTarget.contains(event.target)) focused.current = null;
+          // 탭·창을 전환하거나 포털의 대화상자가 닫힐 때도 blur가 오므로 이때는 포커스 기록을 유지한다.
+          if (document.hasFocus() && event.currentTarget.contains(event.target)) focused.current = null;
         }}
       >
         {relation === 'can-request' && <JoinRequestButton organizationId={id} organizationName={name} />}
