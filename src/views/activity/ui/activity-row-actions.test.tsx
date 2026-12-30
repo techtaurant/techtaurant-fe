@@ -225,7 +225,7 @@ describe('활동 맞팔로우', () => {
     expect(await screen.findByRole('button', followButton)).toBeVisible();
   });
 
-  it('최초 조회가 실패하면 맞팔로우를 숨기고 다시 읽은 목록에서 이미 팔로우한 사람을 확인한다', async () => {
+  it('최초 조회 실패 후 재시도 중 빈 곳을 누르면 맞팔로우함이 포커스를 가져가지 않는다', async () => {
     client.removeQueries({ queryKey: getUserFollowingsQueryKey('me') });
     const retry = Promise.withResolvers<unknown>();
     request.mockRejectedValueOnce(new Error('API Error: 500')).mockReturnValueOnce(retry.promise);
@@ -239,15 +239,117 @@ describe('활동 맞팔로우', () => {
     const retryButton = row.getByRole('button', { name: '다시 시도' });
     expect(row.getByRole('link')).not.toContainElement(retryButton);
 
-    fireEvent.click(retryButton);
+    const user = userEvent.setup();
+    await user.click(retryButton);
     expect(await row.findByRole('status', { name: '팔로잉 목록을 불러오는 중' })).toBeVisible();
     expect(row.queryByRole('button', followButton)).toBeNull();
+    await user.click(document.body);
+    expect(document.body).toHaveFocus();
     retry.resolve(followingJun);
 
     expect(await row.findByText('맞팔로우함')).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
     expect(row.queryByRole('button')).toBeNull();
     expect(row.queryByText('팔로잉 목록을 불러오지 못했어요.')).toBeNull();
     expect(request.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET']);
+  });
+
+  it.each(['맞팔로우', '맞팔로우함', '다시 시도'])(
+    '조회 재시도 후 누른 행의 "%s"에만 포커스가 돌아온다',
+    async (result) => {
+      const user = userEvent.setup();
+      client.removeQueries({ queryKey: getUserFollowingsQueryKey('me') });
+      const retry = Promise.withResolvers<unknown>();
+      request.mockRejectedValueOnce(new Error('API Error: 500')).mockReturnValueOnce(retry.promise);
+      renderRows(follow, { ...follow, id: 'again' });
+      const [first, second] = screen.getAllByRole('listitem');
+      const row = within(second);
+      const otherFocus = jest.fn();
+      first.addEventListener('focusin', otherFocus);
+
+      (await row.findByRole('button', { name: '다시 시도' })).focus();
+      await user.keyboard('{Enter}');
+      await row.findByRole('status', { name: '팔로잉 목록을 불러오는 중' });
+      if (result === '다시 시도') retry.reject(new Error('API Error: 500'));
+      else retry.resolve(result === '맞팔로우함' ? followingJun : { data: [] });
+
+      const target =
+        result === '맞팔로우함'
+          ? await row.findByText(result)
+          : await row.findByRole('button', result === '맞팔로우' ? followButton : { name: result });
+      expect(target).toHaveFocus();
+      expect(otherFocus).not.toHaveBeenCalled();
+      expect(request.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'GET']);
+    },
+  );
+
+  it('조회 재시도 중 다른 행의 링크로 옮긴 포커스를 다시 실패해도 가져오지 않는다', async () => {
+    client.removeQueries({ queryKey: getUserFollowingsQueryKey('me') });
+    const retry = Promise.withResolvers<unknown>();
+    request.mockRejectedValueOnce(new Error('API Error: 500')).mockReturnValueOnce(retry.promise);
+    renderRows(follow, otherFollow);
+    const [first, second] = screen.getAllByRole('listitem');
+    const link = within(second).getByRole('link');
+
+    await userEvent.setup().click(await within(first).findByRole('button', { name: '다시 시도' }));
+    await within(first).findByRole('status');
+    link.focus();
+    retry.reject(new Error('API Error: 500'));
+
+    await within(first).findByRole('button', { name: '다시 시도' });
+    expect(link).toHaveFocus();
+  });
+
+  it('캐시 재조회 중에는 다른 행의 포커스를 유지하고 요청 중 표시나 이전 상태로 보낸 POST가 없다', async () => {
+    const user = userEvent.setup();
+    const post = Promise.withResolvers<unknown>();
+    const refresh = Promise.withResolvers<unknown>();
+    request.mockReturnValueOnce(post.promise).mockReturnValue(refresh.promise);
+    renderRows(follow, otherFollow);
+    const junButton = screen.getByRole('button', followButton);
+    const other = screen.getByRole('button', { name: '페리스 님 맞팔로우' });
+
+    await user.click(junButton);
+    await waitFor(() => expect(junButton).toHaveAttribute('aria-busy', 'true'));
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
+    other.focus();
+    post.resolve({ data: { userId: jun.id } });
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.stringMatching(/\/open-api\/users\/me\/followings$/),
+        expect.objectContaining({ method: 'GET' }),
+      ),
+    );
+    await user.keyboard('{Enter}');
+
+    expect(request.mock.calls.map(([, options]) => options?.method)).toEqual(['POST', 'GET']);
+    expect(other).toHaveFocus();
+    expect(other).toHaveAttribute('aria-disabled', 'true');
+    expect(other).not.toHaveAttribute('aria-busy');
+    expect(other.querySelector('[data-slot="spinner"]')).toBeNull();
+    refresh.resolve(followingJun);
+    await waitFor(() => expect(other).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(other).toBeEnabled();
+    expect(followPosts()).toHaveLength(1);
+  });
+
+  it('캐시 재조회 중에 비활성화된 맞팔로우 버튼은 응답이 와도 포커스를 유지한다', async () => {
+    const refresh = Promise.withResolvers<unknown>();
+    request.mockReturnValueOnce(refresh.promise);
+    renderRows(follow);
+    const button = screen.getByRole('button', followButton);
+    button.focus();
+
+    void client.refetchQueries({ queryKey: getUserFollowingsQueryKey('me') });
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-busy');
+    expect(button.querySelector('[data-slot="spinner"]')).toBeNull();
+    refresh.resolve({ data: [] });
+
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    expect(button).toBeEnabled();
   });
 
   it('최초 조회 실패 뒤 행의 버튼을 누르면 POST 없이 내 목록만 다시 읽고 빈 목록이면 맞팔로우를 허용한다', async () => {
