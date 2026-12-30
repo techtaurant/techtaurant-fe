@@ -18,4 +18,13 @@ describe('나와 조직의 관계', () => {
 
     expect(getOrganizationRelation(organization)).toBe(expected);
   });
+
+  it.each([
+    ['멤버이면 초대가 남아도 멤버다', { viewerRole: 'MEMBER' }, 'member'],
+    ['가입 요청 대기 중에도 초대가 우선이다', { viewerJoinRequestStatus: 'PENDING' }, 'invited'],
+    ['가입 요청을 받는 조직에서도 초대가 우선이다', {}, 'invited'],
+    ['초대 전용 조직에서 받은 초대에 답할 수 있다', { isAcceptingJoinRequests: false }, 'invited'],
+  ] as const)('%s', (_, fields, expected) => {
+    expect(getOrganizationRelation(createOrganization(fields), true)).toBe(expected);
+  });
 });

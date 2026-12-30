@@ -91,6 +91,21 @@ describe('조직 관계 행동 줄', () => {
     expect(inviteOnly).toHaveAccessibleDescription('초대받은 사람만 들어올 수 있는 조직이에요.');
   });
 
+  it.each([
+    ['가입 요청을 받는 조직', open],
+    ['초대 전용 조직', createOrganization({ isAcceptingJoinRequests: false })],
+    ['가입 요청 중인 조직', pending],
+  ] as const)('%s에서 초대를 받으면 팔로우만 보인다', (_, organization) => {
+    const { client } = mockJoinRequest(organization);
+    render(
+      <QueryClientProvider client={client}>
+        <OrganizationRelationActions organization={organization} hasInvite />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getAllByRole('button')).toEqual([button('팔로우')]);
+  });
+
   it('멤버에게는 팔로우만 보인다', () => {
     renderActions(createOrganization({ viewerRole: 'MEMBER' }));
 

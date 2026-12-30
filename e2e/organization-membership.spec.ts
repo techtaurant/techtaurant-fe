@@ -1,10 +1,11 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
 import { loginAsMember } from './common/member';
-import { createOrganization } from './common/organization';
+import { createOrganization, inviteOrganizationMember } from './common/organization';
 import { createUniqueName } from './common/unique-name';
 
+const INVITE_ONLY_REASON = '초대받은 사람만 들어올 수 있는 조직이에요.';
 const BRAND_GREEN = 'rgb(30, 215, 96)';
 
 function countGreenFilledElements(page: Page) {
@@ -28,6 +29,24 @@ async function createOrganizationAsAnotherMember(browser: Browser, name: string)
   const organizationId = await createOrganization(adminContext, { name });
   await adminContext.close();
   return organizationId;
+}
+
+async function openInvitedOrganization(browser: Browser, context: BrowserContext, page: Page) {
+  const admin = await browser.newContext();
+  const inviter = createUniqueName('코틀린김');
+  const name = createUniqueName('코틀린 서울');
+  try {
+    await loginAsMember(admin, inviter);
+    await loginAsMember(context, createUniqueName('이독자'));
+    const id = await createOrganization(admin, { name, isAcceptingJoinRequests: false });
+    await inviteOrganizationMember(admin, context, id);
+    await page.goto(`/orgs/${id}`);
+    await waitForAppReady(page);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    return { name, inviter };
+  } finally {
+    await admin.close();
+  }
 }
 
 for (const viewport of viewports) {
@@ -106,6 +125,63 @@ for (const viewport of viewports) {
       await page.reload();
       await waitForAppReady(page);
       await expect(joinRequestButton).toBeVisible();
+    });
+
+    test('초대받은 조직은 머리 아래 초대 배너로 수락하고, 멤버가 된 뒤 확인을 거쳐 나가며 새로고침 뒤에도 유지된다', async ({
+      browser,
+      context,
+      page,
+    }) => {
+      const { name, inviter } = await openInvitedOrganization(browser, context, page);
+
+      const inviteBanner = page.getByRole('region', { name: '조직 초대' });
+      await expect(inviteBanner).toContainText(`${inviter}님이 이 조직에 초대했어요 · 방금 전`);
+      const headerBox = await page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).boundingBox();
+      const bannerBox = await inviteBanner.boundingBox();
+      expect(bannerBox?.y ?? 0).toBeGreaterThanOrEqual((headerBox?.y ?? 0) + (headerBox?.height ?? 0));
+      await expect(inviteBanner.getByRole('button', { name: '수락' })).toHaveCSS('background-color', BRAND_GREEN);
+      expect(await countGreenFilledElements(page)).toBe(1);
+      await expect(page.getByRole('button', { name: '초대로만 가입' })).toHaveCount(0);
+      for (const answerButton of await inviteBanner.getByRole('button').all()) {
+        const answerBox = await answerButton.boundingBox();
+        expect(answerBox?.height).toBeGreaterThanOrEqual(viewport.width < 768 ? 48 : 40);
+      }
+
+      await inviteBanner.getByRole('button', { name: '수락' }).click();
+
+      await expect(page.getByText(`${name} 멤버가 됐어요`)).toBeVisible();
+      await expect(inviteBanner).toHaveCount(0);
+      await expect(page.getByTestId('organization-viewer-role')).toHaveText('내 역할 멤버');
+
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(page.getByTestId('organization-viewer-role')).toHaveText('내 역할 멤버');
+    });
+
+    test('초대를 거절하면 초대 전용 조직이라 이유가 설명으로 붙은 비활성 버튼이 보이고, 새로고침 뒤에도 유지된다', async ({
+      browser,
+      context,
+      page,
+    }) => {
+      await openInvitedOrganization(browser, context, page);
+
+      const inviteBanner = page.getByRole('region', { name: '조직 초대' });
+      await expect(inviteBanner).toBeVisible();
+      await inviteBanner.getByRole('button', { name: '거절' }).click();
+
+      await expect(page.getByText('초대를 거절했어요')).toBeVisible();
+      await expect(inviteBanner).toHaveCount(0);
+      const inviteOnlyButton = page.getByRole('button', { name: '초대로만 가입' });
+      await expect(inviteOnlyButton).toBeDisabled();
+      await expect(inviteOnlyButton).toHaveAccessibleDescription(INVITE_ONLY_REASON);
+
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(inviteBanner).toHaveCount(0);
+      await expect(inviteOnlyButton).toBeDisabled();
+      await expect(inviteOnlyButton).toHaveAccessibleDescription(INVITE_ONLY_REASON);
+      await expect(page.getByText(INVITE_ONLY_REASON)).toBeVisible();
+      expect(await countGreenFilledElements(page)).toBe(0);
     });
   });
 }
