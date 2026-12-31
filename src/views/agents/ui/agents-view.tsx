@@ -1,5 +1,6 @@
 import { Bot } from 'lucide-react';
 
+import { CreateAgentTokenButton } from '@/features/agent-token-create';
 import { PageColumn } from '@/shared/ui/page-column';
 import { AgentTokenList } from '@/views/agents/ui/agent-token-list';
 import { AgentsViewSection } from '@/views/agents/ui/agents-view-section';
@@ -23,7 +24,7 @@ export function AgentsView() {
             <span>{AGENTS_DESCRIPTION}</span>
           </p>
         </header>
-        <AgentsViewSection id="tokens" title={TOKENS_TITLE}>
+        <AgentsViewSection id="tokens" title={TOKENS_TITLE} action={<CreateAgentTokenButton />}>
           <p className="text-muted-foreground text-sm break-keep">{TOKENS_DESCRIPTION}</p>
           <AgentTokenList />
         </AgentsViewSection>

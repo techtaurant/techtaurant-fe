@@ -12,6 +12,10 @@ const viewports = [
 ];
 
 const REVOKE_TOAST_TEXT = '토큰을 폐기했어요. 이 토큰으로 오는 요청은 이제 거절돼요';
+const BRAND_GREEN = 'rgb(30, 215, 96)';
+
+// 준비 요청의 응답에 토큰 원문이 들어 있으므로 재시도할 때도 네트워크 기록을 남기지 않는다.
+test.use({ trace: 'off' });
 
 function appContent(page: Page) {
   return page.getByTestId('app-shell-content');
@@ -36,6 +40,31 @@ async function revokeTokenThroughDialog(page: Page, tokenName: string) {
   await openRevokeDialog(page, tokenName);
   await revokeDialog(page).getByRole('button', { name: '폐기' }).click();
   await expect(revokeDialog(page)).toBeHidden();
+}
+
+function createTokenDialog(page: Page) {
+  return page.getByRole('dialog', { name: '새 토큰 만들기' });
+}
+
+function scopeOption(dialog: Locator, scopeLabel: string) {
+  return dialog.getByTestId('token-scope-option').filter({ has: dialog.page().getByText(scopeLabel, { exact: true }) });
+}
+
+async function countGreenFilledElements(container: Locator) {
+  return container.evaluate(
+    (element, green) =>
+      [element, ...element.querySelectorAll('*')].filter((node) => getComputedStyle(node).backgroundColor === green)
+        .length,
+    BRAND_GREEN,
+  );
+}
+
+async function openTokenForm(page: Page) {
+  await loginAsMember(page.context(), createUniqueName('김하나'));
+  await page.goto('/agents');
+  await waitForAppReady(page);
+  await appContent(page).getByRole('button', { name: '새 토큰 만들기' }).first().click();
+  return createTokenDialog(page);
 }
 
 async function readFontFamily(locator: Locator) {
@@ -155,6 +184,62 @@ for (const viewport of viewports) {
       await waitForAppReady(page);
       await expect(tokenItem(page, documents)).toBeVisible();
       await expect(tokenItem(page, laptop)).toHaveCount(0);
+    });
+
+    test('토큰을 모두 폐기하면 빈 상태를 보이고, 그린 채움은 제목 줄의 새 토큰 만들기 하나이며 빈 상태 버튼으로도 만들 수 있다', async ({
+      context,
+      page,
+    }) => {
+      await loginAsMember(context, createUniqueName('김하나'));
+      const accountUserId = await getMyUserId(context);
+      const names = [createUniqueName('내 노트북'), createUniqueName('요약 답글')];
+      for (const name of names) {
+        await createAgentToken(context, { name, accountUserId, scopes: ['READ'], expiryDays: 90 });
+      }
+      await page.goto('/agents');
+      await waitForAppReady(page);
+      for (const name of names) await revokeTokenThroughDialog(page, name);
+
+      await expect(appContent(page).getByText('연결된 토큰이 없어요')).toBeVisible();
+      await expect(appContent(page).getByRole('list', { name: '토큰 목록' })).toHaveCount(0);
+      expect(await countGreenFilledElements(appContent(page))).toBe(1);
+      const createButtons = appContent(page).getByRole('button', { name: '새 토큰 만들기' });
+      await expect(createButtons).toHaveCount(2);
+      await expect(createButtons.first()).toHaveCSS('background-color', BRAND_GREEN);
+
+      await createButtons.nth(1).click();
+
+      await expect(createTokenDialog(page)).toBeVisible();
+    });
+
+    test('범위를 하나도 고르지 않으면 오류를 보이고 토큰을 만들지 않는다', async ({ page }) => {
+      const dialog = await openTokenForm(page);
+      const name = createUniqueName('범위 없는 토큰');
+      await dialog.getByRole('textbox', { name: '이름' }).fill(name);
+      await scopeOption(dialog, '읽기').click();
+      await scopeOption(dialog, '초안 쓰기').click();
+
+      await dialog.getByRole('button', { name: '만들기' }).click();
+
+      await expect(dialog.getByRole('alert').filter({ hasText: '범위를 하나 이상 골라 주세요.' })).toBeVisible();
+      await expect(dialog).toBeVisible();
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(appContent(page).getByText('연결된 토큰이 없어요')).toBeVisible();
+      await expect(tokenItem(page, name)).toHaveCount(0);
+    });
+
+    test('바로 발행 카드는 경고색 테두리이고, 고르면 권장하지 않는다는 경고가 보인다', async ({ page }) => {
+      const dialog = await openTokenForm(page);
+      const publishOption = scopeOption(dialog, '바로 발행');
+      const destructiveColor = await publishOption
+        .getByText('바로 발행', { exact: true })
+        .evaluate((badge) => getComputedStyle(badge).color);
+      await expect(publishOption).toHaveCSS('border-top-color', destructiveColor);
+
+      await publishOption.click();
+
+      await expect(dialog.getByRole('alert').filter({ hasText: '바로 발행은 권장하지 않아요' })).toBeVisible();
     });
   });
 }
