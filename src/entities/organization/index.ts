@@ -1,4 +1,5 @@
 export { getOrganizationMembersQueryKey } from '@/entities/organization/api/get-organization-members-query-key';
+export { getOrganizationSeriesQueryKey } from '@/entities/organization/api/get-organization-series-query-key';
 export {
   getMyOrganizationFollowsQueryKey,
   useGetMyOrganizationFollows,
@@ -12,6 +13,7 @@ export {
   getOrganizationQueryKey,
   useGetOrganization,
 } from '@/entities/organization/api/use-get-organization';
+export { useGetOrganizationMembers } from '@/entities/organization/api/use-get-organization-members';
 export { useGetOrganizationNameAvailability } from '@/entities/organization/api/use-get-organization-name-availability';
 export {
   getUserOrganizationsQueryKey,
@@ -20,3 +22,4 @@ export {
 } from '@/entities/organization/api/use-get-user-organizations';
 export { ORGANIZATION_ROLE_LABELS } from '@/entities/organization/config/role-labels';
 export { getOrganizationRelation } from '@/entities/organization/lib/get-organization-relation';
+export { isLastOrganizationAdmin } from '@/entities/organization/lib/is-last-organization-admin';
