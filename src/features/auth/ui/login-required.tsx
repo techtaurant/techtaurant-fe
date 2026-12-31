@@ -40,12 +40,12 @@ export function LoginRequired({ children }: Props) {
   return children;
 }
 
-export function LoginPrompt() {
+export function LoginPrompt({ heading: Heading = 'h1' }: { heading?: 'h1' | 'h3' }) {
   return (
     <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          <h1>{TITLE}</h1>
+          <Heading>{TITLE}</Heading>
         </EmptyTitle>
         <EmptyDescription>{DESCRIPTION}</EmptyDescription>
       </EmptyHeader>

@@ -25,7 +25,7 @@ export function AgentTokenList() {
   const { data: me, error, isFetched, isFetching, refetch } = useGetMe();
 
   if (!isFetched) return <AgentTokenListSkeleton />;
-  if (error instanceof ApiError && error.httpStatus === 401) return <LoginPrompt />;
+  if (error instanceof ApiError && error.httpStatus === 401) return <LoginPrompt heading="h3" />;
   if (!me) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
   return <AccountTokenList viewerId={me.id} />;
@@ -34,7 +34,7 @@ export function AgentTokenList() {
 function AccountTokenList({ viewerId }: { viewerId: string }) {
   const { data: tokens, isFetched, isFetching, refetch } = useGetAgentTokenList(viewerId);
 
-  if (tokens === null) return <LoginPrompt />;
+  if (tokens === null) return <LoginPrompt heading="h3" />;
   if (!isFetched) return <AgentTokenListSkeleton />;
   if (!tokens) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
