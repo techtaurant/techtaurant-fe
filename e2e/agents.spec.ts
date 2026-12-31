@@ -416,6 +416,29 @@ for (const viewport of viewports) {
       await expect(dialog.getByRole('alert').filter({ hasText: '바로 발행은 권장하지 않아요' })).toBeVisible();
     });
 
+    test('MCP 연결 구역에서 활동 화면으로 이동하고 뒤로 가면 MCP 연결 구역이 다시 보인다', async ({ page }) => {
+      const section = await openConnectionGuide(page);
+      const content = appContent(page);
+      const sections = content.getByRole('navigation', { name: '이 화면의 구역' });
+      const menu = page.getByRole('navigation', { name: viewport.width < 768 ? '하단 메뉴' : '주 메뉴' });
+      const agentsTitle = content.getByRole('heading', { level: 1, name: '에이전트와 토큰' });
+      const activityTitle = content.getByRole('heading', { level: 1, name: '활동' });
+
+      await sections.getByRole('link', { name: 'MCP 연결' }).click();
+      await expect(page).toHaveURL(/\/agents#connect$/);
+      await menu.getByRole('link', { name: /^활동/ }).click();
+      await expect(page).toHaveURL(/\/activity$/);
+      await expect(activityTitle).toBeVisible();
+      await expect(agentsTitle).toBeHidden();
+
+      await page.goBack();
+
+      await expect(page).toHaveURL(/\/agents#connect$/);
+      await expect(agentsTitle).toBeVisible();
+      await expect(section).toBeVisible();
+      await expect(activityTitle).toBeHidden();
+    });
+
     test('MCP 연결: 엔드포인트는 실제 주소로 표시되고, 설정 JSON을 복사하면 토스트가 뜨며 클립보드에 유효한 JSON이 들어간다', async ({
       page,
       context,
