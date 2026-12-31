@@ -141,6 +141,7 @@ export const usePostWriteForm = (
     handleTagsChange,
     handleThumbnailChange,
     handleTitleChange,
+    hasUnsavedChanges,
     isDraftSaving,
     isEditMode,
     isPostEditing,

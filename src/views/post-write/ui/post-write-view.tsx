@@ -2,12 +2,21 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { getPostPath, HOME_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
 import { buttonVariants } from '@/shared/ui/button';
 import { Empty, EmptyTitle } from '@/shared/ui/empty';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
@@ -31,6 +40,41 @@ export function PostWriteView() {
   return <PostWriteEditor key={editPostId} editPostId={editPostId} />;
 }
 
+function EditLeaveLink({ postId, hasUnsavedChanges }: { postId?: string; hasUnsavedChanges: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const href = postId ? getPostPath(postId) : HOME_PATH;
+
+  return (
+    <>
+      <Link
+        href={href}
+        className={buttonVariants()}
+        onNavigate={(event) => {
+          if (!hasUnsavedChanges) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        {postId ? '글로 돌아가기' : '홈으로 가기'}
+      </Link>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>저장하지 않은 내용을 버리고 나갈까요?</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>계속 머무르기</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => router.push(href)}>
+              나가기
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 function PostWriteEditor({ editPostId }: { editPostId?: string }) {
   const source = useSavedDraft(editPostId);
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -49,6 +93,7 @@ function PostWriteEditor({ editPostId }: { editPostId?: string }) {
     handleTagsChange,
     handleThumbnailChange,
     handleTitleChange,
+    hasUnsavedChanges,
     isDraftSaving,
     isEditMode,
     isPostEditing,
@@ -83,9 +128,7 @@ function PostWriteEditor({ editPostId }: { editPostId?: string }) {
         )}
         {editBlock === 'forbidden' && <EmptyTitle>이 글을 고칠 수 없어요</EmptyTitle>}
         {editBlock === 'missing' && <EmptyTitle>고칠 글을 찾을 수 없어요</EmptyTitle>}
-        <Link href={returnPostId ? getPostPath(returnPostId) : HOME_PATH} className={buttonVariants()}>
-          {returnPostId ? '글로 돌아가기' : '홈으로 가기'}
-        </Link>
+        <EditLeaveLink key={returnPostId} postId={returnPostId} hasUnsavedChanges={hasUnsavedChanges} />
       </Empty>
     );
   }
