@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 
 import { buttonVariants } from '@/shared/ui/button';
@@ -12,7 +14,16 @@ export function AgentsSectionNav({ sections }: { sections: AgentsSection[] }) {
       <ul className="flex w-max gap-2">
         {sections.map(({ id, title }) => (
           <li key={id}>
-            <Link href={`#${id}`} className={buttonVariants({ variant: 'secondary' })}>
+            <Link
+              href={`#${id}`}
+              className={buttonVariants({ variant: 'secondary' })}
+              onNavigate={(event) => {
+                // Next.js는 같은 해시로 다시 이동할 때 구역으로 스크롤하지 않는다.
+                if (window.location.hash !== `#${id}`) return;
+                event.preventDefault();
+                document.getElementById(id)?.scrollIntoView();
+              }}
+            >
               {title}
             </Link>
           </li>
