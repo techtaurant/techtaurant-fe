@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
+import { type NextRouter, Router } from 'next/router';
 
 import { getMessageRepliesQueryKey } from '@/entities/message';
 import { getDraftDetailQueryKey } from '@/entities/post-write';
@@ -77,12 +80,14 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function openWrite(search = 'postId=a') {
+function openWrite(search = 'postId=a', router: NextRouter | null = null) {
   window.history.replaceState(null, '', `/write?${search}`);
   return render(<PostWriteView />, {
     wrapper: ({ children }) => (
       <ReactQueryProvider>
-        <ModalProvider>{children}</ModalProvider>
+        <RouterContext.Provider value={router}>
+          <ModalProvider>{children}</ModalProvider>
+        </RouterContext.Provider>
       </ReactQueryProvider>
     ),
   });
@@ -376,5 +381,197 @@ describe.each([
       content: search ? '원래 본문' : '새 본문',
     });
     expect(writes()).toEqual([{ method, url, body }]);
+  });
+});
+
+describe('원문을 확인할 수 없는 화면에서 나가기', () => {
+  const address = () => window.location.pathname + window.location.search;
+  const editPath = '/write?postId=a';
+  const linkRouter: NextRouter = {
+    route: '/write',
+    pathname: '/write',
+    asPath: editPath,
+    query: { postId: 'a' },
+    basePath: '',
+    isLocaleDomain: false,
+    isFallback: false,
+    isPreview: false,
+    isReady: true,
+    events: Router.events,
+    push: mockNavigate,
+    replace: mockReplace,
+    back: mockNavigate,
+    forward: jest.fn(),
+    reload: jest.fn(),
+    prefetch: jest.fn().mockResolvedValue(undefined),
+    beforePopState: jest.fn(),
+  };
+  const dialogName = '저장하지 않은 내용을 버리고 나갈까요?';
+  const cases = [
+    ['조회 실패', 500, '글을 불러오지 못했어요.', '홈으로 가기', '/'],
+    ['권한 상실', post({ canEdit: false }), '이 글을 고칠 수 없어요', '글로 돌아가기', '/posts/a'],
+    ['404', 404, '고칠 글을 찾을 수 없어요', '홈으로 가기', '/'],
+  ] as const;
+
+  // jsdom에서는 Next Link의 라우터 이동과 브라우저에 맡긴 링크 이동 모두 주소에 반영한다.
+  function followNativeLink(event: MouseEvent) {
+    const link = event.target instanceof Element && event.target.closest('a[href]');
+    if (!link || event.defaultPrevented) return;
+    event.preventDefault();
+    window.history.pushState(null, '', link.getAttribute('href'));
+  }
+
+  beforeEach(() => {
+    mockNavigate.mockImplementation((href: string) => window.history.pushState(null, '', href));
+    window.addEventListener('click', followNativeLink);
+  });
+
+  afterEach(() => window.removeEventListener('click', followNativeLink));
+
+  function blockNextRead(response: number | ApiResponsePostDetailResponse) {
+    if (typeof response === 'number') readPost.mockRejectedValueOnce(new ApiError({ httpStatus: response }));
+    else readPost.mockResolvedValueOnce(response);
+  }
+
+  async function refetch(response: number | ApiResponsePostDetailResponse) {
+    blockNextRead(response);
+    await act(() => client.refetchQueries({ queryKey: editKey }));
+    await advance(0);
+  }
+
+  function expectHiddenEditor() {
+    expect(screen.queryAllByRole('textbox', { hidden: true })).toHaveLength(0);
+    const text = /원래 제목|원래 본문|바꾼 제목|쓰던 본문/;
+    expect(screen.queryAllByDisplayValue(text)).toHaveLength(0);
+    expect(screen.queryAllByText(text)).toHaveLength(0);
+  }
+
+  async function askToLeave(name: string) {
+    fireEvent.click(screen.getByRole('link', { name }));
+    await advance(0);
+    expect(address()).toBe(editPath);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog', { name: dialogName });
+    expect(dialog).toBeVisible();
+    expect(dialog).toHaveAttribute('data-slot', 'alert-dialog-content');
+    return within(dialog);
+  }
+
+  it.each(cases)(
+    '%s 후에는 나가기를 취소하면 안내가 남고 확인해야 이동한다',
+    async (_, response, message, name, href) => {
+      // Given
+      openWrite('postId=a', linkRouter);
+      await editTitle();
+      change(screen.getByPlaceholderText(contentPlaceholder), '쓰던 본문');
+      await refetch(response);
+      expect(screen.getByText(message)).toBeVisible();
+      expectHiddenEditor();
+
+      // When
+      const dialog = await askToLeave(name);
+      expectHiddenEditor();
+      fireEvent.click(dialog.getByRole('button', { name: '계속 머무르기' }));
+
+      // Then
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(address()).toBe(editPath);
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(screen.getByText(message)).toBeVisible();
+      expectHiddenEditor();
+      const reopened = await askToLeave(name);
+      fireEvent.click(reopened.getByRole('button', { name: '나가기' }));
+      await waitFor(() => expect(address()).toBe(href));
+      expect(writes()).toEqual([]);
+    },
+  );
+
+  it.each(['제목', '본문'])('%s만 고쳐도 나가기를 취소하고 다시 읽으면 입력이 남는다', async (field) => {
+    // Given
+    openWrite('postId=a', linkRouter);
+    const title = await screen.findByDisplayValue('원래 제목');
+    if (field === '제목') change(title, '바꾼 제목');
+    else change(screen.getByPlaceholderText(contentPlaceholder), '쓰던 본문');
+    await refetch(500);
+
+    // When
+    const dialog = await askToLeave('홈으로 가기');
+    fireEvent.click(dialog.getByRole('button', { name: '계속 머무르기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    // Then
+    expect(await screen.findByPlaceholderText('제목을 입력해주세요')).toHaveValue(
+      field === '제목' ? '바꾼 제목' : '원래 제목',
+    );
+    expect(screen.getByPlaceholderText(contentPlaceholder)).toHaveValue(field === '본문' ? '쓰던 본문' : '원래 본문');
+    expect(address()).toBe(editPath);
+    expect(writes()).toEqual([]);
+  });
+
+  describe.each(['처음부터 막힌 경우', '열고 고치지 않은 경우'])('%s', (mode) => {
+    it.each(cases)('%s 안내에서 확인 창 없이 바로 이동한다', async (_, response, message, name, href) => {
+      // Given
+      if (mode === '처음부터 막힌 경우') blockNextRead(response);
+      openWrite('postId=a', linkRouter);
+      if (mode === '열고 고치지 않은 경우') {
+        await screen.findByDisplayValue('원래 제목');
+        await refetch(response);
+      }
+      expect(await screen.findByText(message)).toBeVisible();
+
+      // When
+      fireEvent.click(screen.getByRole('link', { name }));
+
+      // Then
+      expect(address()).toBe(href);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+  });
+});
+
+describe('원문을 처음 읽지 못한 뒤 키보드로 다시 시도하기', () => {
+  const error = new ApiError({ httpStatus: 500 });
+
+  async function startRetry() {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const retry = Promise.withResolvers<ApiResponsePostDetailResponse>();
+    readPost.mockRejectedValueOnce(error).mockReturnValueOnce(retry.promise);
+    openWrite();
+    const button = await screen.findByRole('button', { name: '다시 시도' });
+    button.focus();
+    expect(button).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await advance(0);
+    expect(readPost.mock.calls).toEqual([['a'], ['a']]);
+    expect(client.isFetching({ queryKey: editKey })).toBe(1);
+    return { button, retry };
+  }
+
+  it('다시 읽는 동안 안내와 같은 버튼이 남고 버튼은 비활성화된다', async () => {
+    // Given / When
+    const { button } = await startRetry();
+
+    // Then
+    expect(screen.getByText('글을 불러오지 못했어요.')).toBeVisible();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBe(button);
+    expect(button).toBeVisible();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('다시 읽기에 또 실패하면 다시 시도 버튼에 초점이 남고 다시 누를 수 있다', async () => {
+    // Given
+    const { retry } = await startRetry();
+
+    // When
+    retry.reject(error);
+    await waitFor(() => expect(client.isFetching({ queryKey: editKey })).toBe(0));
+    await advance(0);
+
+    // Then
+    const button = screen.getByRole('button', { name: '다시 시도' });
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
   });
 });
