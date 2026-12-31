@@ -7,6 +7,13 @@ import { createOrganization } from '@/entities/organization/testing/create-organ
 import { mockJoinRequest, reply } from '@/features/organization-join-request/testing/mock-join-request';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
+import {
+  admin,
+  lastAdmin,
+  listReply,
+  member,
+  mockOrganizationMembership,
+} from '@/views/organization-detail/testing/mock-organization-membership';
 import { OrganizationRelationActions } from '@/views/organization-detail/ui/organization-relation-actions';
 
 const originalFetch = global.fetch;
@@ -106,10 +113,45 @@ describe('조직 관계 행동 줄', () => {
     expect(screen.getAllByRole('button')).toEqual([button('팔로우')]);
   });
 
-  it('멤버에게는 팔로우만 보인다', () => {
-    renderActions(createOrganization({ viewerRole: 'MEMBER' }));
+  function renderMemberActions(organization = admin, response?: Promise<Response>) {
+    const { client, members } = mockOrganizationMembership(organization);
+    if (response) members.mockReturnValue(response);
+    render(
+      <QueryClientProvider client={client}>
+        <OrganizationPage />
+      </QueryClientProvider>,
+    );
+    return members;
+  }
 
-    expect(screen.getAllByRole('button')).toEqual([button('팔로우')]);
+  it('마지막 관리자는 나갈 수 없고 버튼 아래와 버튼 설명에서 이유를 읽는다', async () => {
+    const reason = '마지막 관리자라 조직을 나갈 수 없어요. 다른 멤버가 관리자가 된 뒤에 나갈 수 있어요.';
+    renderMemberActions(admin, Promise.resolve(listReply(lastAdmin)));
+
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(button('나가기')).toBeDisabled();
+    expect(button('나가기')).toHaveAccessibleDescription(reason);
+  });
+
+  it('일반 멤버는 목록을 읽지 않고 나가기와 팔로우를 차례로 쓸 수 있다', async () => {
+    const members = renderMemberActions(member);
+
+    expect(screen.getAllByRole('button')).toEqual([button('나가기'), button('팔로우')]);
+    expect(button('나가기')).toBeEnabled();
+    await userEvent.setup().click(button('나가기'));
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+    expect(members).not.toHaveBeenCalled();
+  });
+
+  it('관리자는 멤버를 읽는 중에는 나갈 수 없고 조회에 실패하면 나가기를 시도할 수 있다', async () => {
+    const response = Promise.withResolvers<Response>();
+    const members = renderMemberActions(admin, response.promise);
+    await waitFor(() => expect(members).toHaveBeenCalled());
+    expect(button('나가기')).toBeDisabled();
+
+    await act(async () => response.resolve(reply(500, 998)));
+
+    await waitFor(() => expect(button('나가기')).toBeEnabled());
   });
 
   it('취소 응답 전에 떠나도 돌아오면 조직을 다시 읽고 대기 상태가 해제된다', async () => {

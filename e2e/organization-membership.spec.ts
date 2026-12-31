@@ -6,6 +6,7 @@ import { createOrganization, inviteOrganizationMember } from './common/organizat
 import { createUniqueName } from './common/unique-name';
 
 const INVITE_ONLY_REASON = '초대받은 사람만 들어올 수 있는 조직이에요.';
+const LAST_ADMIN_REASON = '마지막 관리자라 조직을 나갈 수 없어요. 다른 멤버가 관리자가 된 뒤에 나갈 수 있어요.';
 const BRAND_GREEN = 'rgb(30, 215, 96)';
 
 function countGreenFilledElements(page: Page) {
@@ -156,6 +157,35 @@ for (const viewport of viewports) {
       await page.reload();
       await waitForAppReady(page);
       await expect(page.getByTestId('organization-viewer-role')).toHaveText('내 역할 멤버');
+
+      await page.getByRole('button', { name: '나가기' }).click();
+      const leaveDialog = page.getByRole('alertdialog', { name: `${name}에서 나갈까요?` });
+      await expect(leaveDialog).toBeVisible();
+      await leaveDialog.getByRole('button', { name: '나가기' }).click();
+
+      await expect(page.getByText(`${name}에서 나왔어요`)).toBeVisible();
+      await expect(leaveDialog).toHaveCount(0);
+      await expect(page.getByTestId('organization-viewer-role')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '초대로만 가입' })).toBeDisabled();
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(page.getByTestId('organization-viewer-role')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '초대로만 가입' })).toBeDisabled();
+    });
+
+    test('마지막 관리자는 나가기가 비활성이고 이유를 글자와 버튼 설명으로 보인다', async ({ context, page }) => {
+      await loginAsMember(context, createUniqueName('관리자'));
+      const id = await createOrganization(context, { name: createUniqueName('길드') });
+      await page.goto(`/orgs/${id}`);
+      await waitForAppReady(page);
+
+      const leaveButton = page.getByRole('button', { name: '나가기' });
+      await expect(leaveButton).toBeDisabled();
+      await expect(leaveButton).toHaveAccessibleDescription(LAST_ADMIN_REASON);
+      await expect(page.getByText(LAST_ADMIN_REASON)).toBeVisible();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalScroll).toBe(false);
     });
 
     test('초대를 거절하면 초대 전용 조직이라 이유가 설명으로 붙은 비활성 버튼이 보이고, 새로고침 뒤에도 유지된다', async ({
