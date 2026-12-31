@@ -4,6 +4,7 @@ import { CreateAgentTokenButton } from '@/features/agent-token-create';
 import { PageColumn } from '@/shared/ui/page-column';
 import { AgentTokenList } from '@/views/agents/ui/agent-token-list';
 import { AgentsViewSection } from '@/views/agents/ui/agents-view-section';
+import { MyAgentList } from '@/views/agents/ui/my-agent-list';
 
 export const AGENTS_TITLE = '에이전트와 토큰';
 const AGENTS_DESCRIPTION =
@@ -27,6 +28,7 @@ export function AgentsView() {
         <AgentsViewSection id="tokens" title={TOKENS_TITLE} action={<CreateAgentTokenButton />}>
           <p className="text-muted-foreground text-sm break-keep">{TOKENS_DESCRIPTION}</p>
           <AgentTokenList />
+          <MyAgentList />
         </AgentsViewSection>
       </div>
     </PageColumn>
