@@ -6,6 +6,7 @@ export {
   useGetMessageReplies,
 } from '@/entities/message/api/use-get-message-replies';
 export { getMyRepostListQueryKey } from '@/entities/message/api/use-get-my-repost-list';
+export { useRecordMessageView } from '@/entities/message/api/use-record-message-view';
 export {
   getMessageLikeMutationKey,
   useUpdateMessageLikeStatus,
@@ -28,4 +29,5 @@ export { MessageCard } from '@/entities/message/ui/message-card';
 export { MessageRoomTags } from '@/entities/message/ui/message-room-tags';
 export { MessageRow, type MessageRowProps, type RenderMessageRow } from '@/entities/message/ui/message-row';
 export { MessageText } from '@/entities/message/ui/message-text';
-export type { MessageResponse } from '@/shared/api/generated';
+export { MessageThread } from '@/entities/message/ui/message-thread';
+export type { MessageResponse, MessageThreadResponse } from '@/shared/api/generated';

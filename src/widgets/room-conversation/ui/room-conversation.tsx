@@ -1,16 +1,20 @@
 'use client';
 
+import { type QueryClient, type QueryFilters, useQueryClient } from '@tanstack/react-query';
 import { MessagesSquare } from 'lucide-react';
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import {
   ConversationSkeleton,
   DayDivider,
-  MessageCard,
+  getMessagesQueryKey,
+  MessageThread,
   PendingConversationSkeleton,
   useConversationPages,
 } from '@/entities/message';
 import { useGetRoomMessages } from '@/entities/room';
+import { useCachedMe } from '@/entities/user';
+import { ApiError } from '@/shared/api/api-error';
 import type { RoomResponse } from '@/shared/api/generated';
 import { formatAbsoluteDate } from '@/shared/lib/format-date';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/shared/ui/empty';
@@ -32,7 +36,46 @@ const NEWER_ERROR = '다음 대화를 불러오지 못했어요.';
 const EMPTY_TITLE = '아직 대화가 없어요';
 const EMPTY_DESCRIPTION = '태그가 붙은 글과 링크, 메시지가 올라오면 여기에 모여요.';
 
+// 방을 떠난 사이에 계정이 바뀐 경우에도 같은 캐시의 마지막 사용자를 확인한다.
+const readers = new WeakMap<QueryClient, string>();
+
 export function RoomConversation({ room }: { room: RoomResponse }) {
+  const client = useQueryClient();
+  const { data, error } = useCachedMe();
+  const loggedOut = error instanceof ApiError && error.httpStatus === 401;
+  const reader = loggedOut || (data && !data.data) ? 'guest' : data?.data?.id;
+  const [owner, setOwner] = useState(() => readers.get(client) ?? reader);
+  // 셸에서 내 정보를 처음 받은 때는 서버에서 미리 읽은 방을 그대로 쓴다.
+  if (owner === undefined && reader !== undefined) setOwner(reader);
+  const switching = owner !== undefined && owner !== reader;
+
+  useEffect(() => {
+    if (!switching) {
+      if (reader) readers.set(client, reader);
+      return;
+    }
+
+    const conversations: QueryFilters = {
+      queryKey: getMessagesQueryKey(),
+      predicate: ({ queryKey }) => queryKey[1] === 'room' || queryKey[1] === 'replies',
+    };
+    let current = true;
+    void client.cancelQueries(conversations).then(() => {
+      if (!current) return;
+      client.removeQueries(conversations);
+      readers.delete(client);
+      setOwner(reader);
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, reader, switching]);
+
+  if (switching) return <ConversationSkeleton />;
+  return <RoomTimeline room={room} />;
+}
+
+function RoomTimeline({ room }: { room: RoomResponse }) {
   const conversation = useGetRoomMessages({ roomId: room.id });
   const { data, isPending, isFetchingPreviousPage, isFetchingNextPage, refetch } = conversation;
   const { readOlder, readNewer, olderFailed, newerFailed } = useConversationPages(conversation);
@@ -44,7 +87,7 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
   const messages = data.pages.flatMap(
     (page) =>
       page.data?.content.flatMap((entry) =>
-        entry.thread ? [{ message: entry.thread.message, createdAt: entry.createdAt }] : [],
+        entry.thread ? [{ thread: entry.thread, createdAt: entry.createdAt }] : [],
       ) ?? [],
   );
   if (!messages.length && !first?.hasPrevious && !last?.hasNext && !newerFailed)
@@ -70,8 +113,8 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
             {olderFailed && !isFetchingPreviousPage && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
             {first?.hasPrevious && !olderFailed && <ConversationEdge key={first.previousCursor} read={readOlder} />}
             <MessageScrollerContent spacing="flush">
-              {messages.map(({ message, createdAt }, index) => {
-                const { id } = message;
+              {messages.map(({ thread, createdAt }, index) => {
+                const { id } = thread.message;
                 const divider =
                   !index || formatAbsoluteDate(messages[index - 1].createdAt) !== formatAbsoluteDate(createdAt);
                 return (
@@ -88,7 +131,7 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
                     <MessageScrollerItem messageId={id} virtualized={false}>
                       <div className="w-conversation-area">
                         <PageColumn inset="none">
-                          <MessageCard message={message} />
+                          <MessageThread thread={thread} />
                         </PageColumn>
                       </div>
                     </MessageScrollerItem>
