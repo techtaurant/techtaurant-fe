@@ -2,6 +2,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { getAgentTokenListQueryKey } from '@/entities/agent-token';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
@@ -265,6 +266,7 @@ describe('프로필 편집 창', () => {
   it('저장하면 내 이름이 보이는 조회를 모두 다시 읽게 한다', async () => {
     const { user, queryClient, nameInput, saveButton } = await openEditor();
     const queryKeysShowingMyName = [
+      getAgentTokenListQueryKey(me.id),
       getUserProfileQueryKey(me.id),
       getUserProfileImageQueryKey(me.id),
       [...getMessagesQueryKey(), 'replies'],
@@ -283,7 +285,7 @@ describe('프로필 편집 창', () => {
     const invalidatedStates = queryKeysShowingMyName.map(
       (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated,
     );
-    expect(invalidatedStates).toEqual([true, true, true, true, true, true, true]);
+    expect(invalidatedStates).toEqual([true, true, true, true, true, true, true, true]);
   });
 
   it('저장한 뒤 내 정보를 다시 읽지 못해도, 저장된 이름과 소개가 프로필과 다시 연 창에 보인다', async () => {
