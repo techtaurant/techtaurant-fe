@@ -44,6 +44,14 @@ export const formatMonthDay = (value: string) => {
   return year === getKoreaDateTime(new Date()).year ? monthDay : `${year}년 ${monthDay}`;
 };
 
+export const formatPublishedTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  const { hour, minute } = getKoreaDateTime(date);
+  return `${formatMonthDay(value)} ${hour}:${minute}`;
+};
+
 export const formatAbsoluteDate = (value: string) => {
   const date = new Date(value);
 

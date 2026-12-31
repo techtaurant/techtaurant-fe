@@ -16,8 +16,8 @@ import { PageColumn } from '@/shared/ui/page-column';
 import { useDeletedPost } from '@/views/post-detail/model/use-deleted-post';
 import { useRecordPostViewOnce } from '@/views/post-detail/model/use-record-post-view-once';
 import { useStableAttachmentUrls } from '@/views/post-detail/model/use-stable-attachment-urls';
-import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-article-header';
 import { PostDetailCover } from '@/views/post-detail/ui/post-detail-cover';
+import { PostDetailHeader } from '@/views/post-detail/ui/post-detail-header';
 import { PostDetailSkeleton } from '@/views/post-detail/ui/post-detail-skeleton';
 import { PostDetailToc } from '@/views/post-detail/ui/post-detail-toc';
 import { PostDeleted, PostNotFound } from '@/views/post-detail/ui/post-detail-unavailable';
@@ -102,18 +102,7 @@ function PostDetailContent({ postId, onDeleted }: PostDetailContentProps) {
       <PostDetailCover owner={post.organization ?? post.author} imageUrl={coverImageUrl} />
       <article aria-labelledby="post-title" className="@container/article w-full min-w-0">
         <PageColumn inset="gutter">
-          <PostDetailArticleHeader
-            authorId={authorId}
-            authorName={post.author.name}
-            category={post.category}
-            createdAt={post.createdAt}
-            postId={postId}
-            profileImageUrl={post.author.profileImageUrl}
-            status={post.status}
-            tags={post.tags}
-            title={post.title}
-            updatedAt={post.updatedAt}
-          />
+          <PostDetailHeader post={post} />
           <div className="relative flex flex-col gap-12 pb-8 md:pb-12">
             <div className="flex flex-col gap-8">
               <PostDetailActionBar post={post} onDeleted={onDeleted}>
