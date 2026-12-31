@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { useGetMessageReplies } from '@/entities/message/api/use-get-message-replies';
 import { buildReplyEntries, type ReplyEntry } from '@/entities/message/lib/build-reply-entries';
@@ -84,7 +84,7 @@ function useReplyList(props: Props) {
   // 새 묶음을 받은 직후에는 1단 조회가 시작되기 전에도 2단이 먼저 요청하지 않게 한다.
   const waiting = source.refreshing && !fetchedAfterPreview && source.errors === query.errorUpdateCount;
   const readingAll = depth === 1 && needsReplies && (waiting || isFetching || (!loaded && !isError));
-  return { depth, entries, previous, isExpanded, toggle, readingAll } as const;
+  return { depth, entries, previous, status, toggle, readingAll } as const;
 }
 
 function mergeWithPreview(props: Props, depth: 1 | 2, preview: ReplyEntry[], newer: boolean, data?: MessageResponse[]) {
@@ -106,8 +106,37 @@ function mergeWithPreview(props: Props, depth: 1 | 2, preview: ReplyEntry[], new
 
 export function MessageReplyList(props: Props) {
   const { rootMessageId, parentId, total, renderRow } = props;
-  const { depth, entries, previous, isExpanded, toggle, readingAll } = useReplyList(props);
+  const { depth, entries, previous, status, toggle, readingAll } = useReplyList(props);
+  const isExpanded = status === 'open';
   const hasMore = total > PREVIEW_COUNT;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const pressedPosition = useRef<{ viewport: Element; scrollTop: number; buttonTop: number } | null>(null);
+
+  // 답글이 버튼 위에 붙거나 빠진 뒤, 누른 위치만큼 대화 칸을 보정한다.
+  useLayoutEffect(() => {
+    if (status === 'requested') return;
+    const button = trigger.current;
+    const position = pressedPosition.current;
+    pressedPosition.current = null;
+    if (status === 'failed' || !button || !position) return;
+    const { viewport, scrollTop, buttonTop } = position;
+    const frame = requestAnimationFrame(() => {
+      if (status === 'open' && viewport.scrollTop !== scrollTop) return;
+      viewport.scrollTop += button.getBoundingClientRect().top - buttonTop;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [status]);
+
+  const toggleAtButton = (open: boolean) => {
+    if (open && status === 'requested') return;
+    const button = trigger.current;
+    const viewport = button?.closest('[data-slot="message-scroller-viewport"]');
+    if (button && viewport) {
+      const buttonTop = button.getBoundingClientRect().top;
+      pressedPosition.current = { viewport, scrollTop: viewport.scrollTop, buttonTop };
+    }
+    toggle(open);
+  };
 
   const renderEntry = ({ reply, nestedReplies }: ReplyEntry, index: number) => {
     const hasNestedReplies = depth === 1 && reply.replyCount > 0;
@@ -142,13 +171,13 @@ export function MessageReplyList(props: Props) {
   };
 
   return (
-    <Collapsible open={isExpanded} onOpenChange={toggle}>
+    <Collapsible open={isExpanded} onOpenChange={toggleAtButton}>
       {entries.slice(0, PREVIEW_COUNT).map(renderEntry)}
       {hasMore && (
         <>
           <CollapsibleContent>{entries.slice(PREVIEW_COUNT).map(renderEntry)}</CollapsibleContent>
           <ReplyIndent hasFollowingRow={false}>
-            <CollapsibleTrigger render={<Button variant="ghost" />}>
+            <CollapsibleTrigger ref={trigger} render={<Button variant="ghost" />}>
               {isExpanded ? '답글 접기' : `답글 ${total - PREVIEW_COUNT}개 더 보기`}
             </CollapsibleTrigger>
           </ReplyIndent>

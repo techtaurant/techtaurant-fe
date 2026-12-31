@@ -30,8 +30,19 @@ function Thread({ thread, renderRow = renderMessageRow, onExpandedChange }: Prop
   const previous = useRef(thread);
 
   useLayoutEffect(() => {
-    if (previous.current === thread) return;
+    const before = previous.current;
     previous.current = thread;
+    // 맨 위 글의 제목이나 추천만 바뀌면 답글 조회는 그대로 둔다.
+    if (
+      before.replies === thread.replies &&
+      before.directReplyCount === thread.directReplyCount &&
+      before.message.replyCount === thread.message.replyCount &&
+      before.message.isBanned === thread.message.isBanned &&
+      before.message.content === thread.message.content &&
+      before.message.continuedContents === thread.message.continuedContents
+    ) {
+      return;
+    }
     void refetchWithNewRequest(queryClient, getThreadRepliesQueryKey(message.id));
   }, [message.id, queryClient, thread]);
 

@@ -1,9 +1,56 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { requestApi } from './common/api';
 import { loginAsMember } from './common/member';
-import { createMessage } from './common/message';
+import { createMessage, createMessageReply } from './common/message';
 import { createRoom } from './common/room';
 import { createUniqueName } from './common/unique-name';
+const REPLY_INDENT_PX = 24;
+function getThread(page: Page, text: string) {
+  return page.getByRole('region', { name: /대화$/ }).getByRole('article').filter({ hasText: text });
+}
+
+function getReplyRow(page: Page, text: string) {
+  return page
+    .getByTestId('message-reply')
+    .filter({ has: page.locator('[data-slot="message"]', { hasText: text }) })
+    .last();
+}
+
+async function getAvatarLeft(row: ReturnType<Page['locator']>) {
+  const avatarBox = await row.locator('[data-slot="avatar"]').first().boundingBox();
+  return avatarBox?.x ?? Number.NaN;
+}
+
+async function openReplyRoom(page: Page, deep = false) {
+  const context = page.context();
+  const roomName = createUniqueName('PostgreSQL');
+  const author = createUniqueName('디비');
+  const me = () => requestApi<{ id: string; handle: string }>(context, 'GET', '/api/users/me');
+  await loginAsMember(context, author);
+  const db = await me();
+  const id = await createRoom(context, roomName);
+  const send = (content: string) => createMessage(context, { roomIds: [id], content });
+  const add = (messageId: string, content: string) => createMessageReply(context, { messageId, content });
+  const root = await send('운영 DB 일지 3편');
+  const first = await add(root, 'p99가 체크포인트 직후에 튀나요?');
+  const second = await add(first, 'log_checkpoints를 켜고 확인했어요.');
+  await add(root, '재현해 볼게요.');
+  let front = db;
+  if (deep) {
+    await loginAsMember(context, createUniqueName('준'));
+    front = await me();
+    const third = await add(second, '그래프 캡처도 공유해 주실 수 있나요?');
+    await loginAsMember(context, author);
+    await add(third, '본문 2절 아래에 붙여 둘게요.' + 'x'.repeat(200));
+    await add(first, '그 방법 좋네요. 저희 대시보드에도 넣어 볼게요.');
+    await add(root, '커널 버전 조건도 적어 주세요.');
+    if (page.viewportSize()?.width === 390) for (let i = 0; i < 12; i++) await send('뒤에 온 대화 ' + i);
+  }
+  await page.goto(`/rooms/${id}`);
+  return { roomName, db, front };
+}
+
 function conversation(page: Page, roomName: string) {
   return page.getByRole('region', { name: `#${roomName} 대화` });
 }
@@ -18,6 +65,62 @@ async function openRoom(page: Page) {
 }
 test.describe('방 타임라인 데스크톱 1440px', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+  test('시드의 답글 묶음은 단마다 24px 들여쓰고, 부모 아바타의 세로선이 답글 아바타로 이어진다', async ({ page }) => {
+    await openReplyRoom(page);
+
+    const firstPost = getThread(page, '운영 DB 일지 3편');
+    await firstPost.scrollIntoViewIfNeeded();
+    const rootAvatarLeft = await getAvatarLeft(firstPost);
+    const firstLevelRow = getReplyRow(page, 'p99가 체크포인트');
+    const secondLevelRow = getReplyRow(page, 'log_checkpoints를 켜고');
+    await expect(firstLevelRow).toHaveAttribute('data-reply-depth', '1');
+    await expect(secondLevelRow).toHaveAttribute('data-reply-depth', '2');
+    expect((await getAvatarLeft(firstLevelRow)) - rootAvatarLeft).toBe(REPLY_INDENT_PX);
+    expect((await getAvatarLeft(secondLevelRow)) - rootAvatarLeft).toBe(REPLY_INDENT_PX * 2);
+
+    const rootThreadLine = firstPost.getByTestId('message-thread-line').first();
+    const rootThreadLineBox = await rootThreadLine.boundingBox();
+    const firstLevelConnectorBox = await firstLevelRow.getByTestId('reply-connector').first().boundingBox();
+    expect(Math.abs(firstLevelConnectorBox!.x - rootThreadLineBox!.x)).toBeLessThanOrEqual(1);
+    expect(firstLevelConnectorBox!.x + firstLevelConnectorBox!.width).toBeLessThanOrEqual(
+      rootAvatarLeft + REPLY_INDENT_PX + 1,
+    );
+    await expect(firstPost.getByRole('button', { name: /^답글 \d+개 더 보기$/ })).toHaveCount(0);
+  });
+
+  test('3단 이상 답글은 2단 위치에 @부모아이디와 함께 펼치고, 2개를 넘는 답글은 더 보기로 접혔다가 펼쳐진다', async ({
+    page,
+  }) => {
+    const { db, front } = await openReplyRoom(page, true);
+
+    const firstPost = getThread(page, '운영 DB 일지 3편');
+    await firstPost.scrollIntoViewIfNeeded();
+    const rootAvatarLeft = await getAvatarLeft(firstPost);
+    const thirdLevelRow = getReplyRow(page, '그래프 캡처도');
+    await expect(thirdLevelRow).toHaveAttribute('data-reply-depth', '2');
+    expect((await getAvatarLeft(thirdLevelRow)) - rootAvatarLeft).toBe(REPLY_INDENT_PX * 2);
+    await expect(thirdLevelRow.getByRole('link', { name: '@' + db.handle })).toBeVisible();
+
+    const foldButtons = firstPost.getByRole('button', { name: /^답글 \d+개 더 보기$/ });
+    await expect(foldButtons).toHaveText(['답글 2개 더 보기', '답글 1개 더 보기']);
+    await expect(firstPost.getByText('본문 2절 아래에 붙여 둘게요.', { exact: false })).toHaveCount(0);
+
+    await foldButtons.first().click();
+
+    const fourthLevelRow = getReplyRow(page, '본문 2절 아래에');
+    await expect(fourthLevelRow).toBeVisible();
+    expect((await getAvatarLeft(fourthLevelRow)) - rootAvatarLeft).toBe(REPLY_INDENT_PX * 2);
+    await expect(fourthLevelRow.getByRole('link', { name: '@' + front.handle })).toBeVisible();
+    await expect(firstPost.getByText('그 방법 좋네요. 저희 대시보드에도 넣어 볼게요.')).toBeVisible();
+    await expect(firstPost.getByRole('button', { name: '답글 접기' })).toHaveAttribute('aria-expanded', 'true');
+
+    await firstPost.getByRole('button', { name: '답글 1개 더 보기' }).click();
+    await expect(getReplyRow(page, '커널 버전 조건도')).toHaveAttribute('data-reply-depth', '1');
+
+    await fourthLevelRow.getByRole('link', { name: '@' + front.handle }).click();
+    await expect(page).toHaveURL('/users/' + front.id);
+  });
+
   test('처음에는 맨 아래에서 시작하고, 위로 올라가면 맨 아래로 가기 버튼이 나타나 누르면 맨 아래로 돌아간다', async ({
     page,
   }) => {
@@ -96,5 +199,35 @@ test.describe('방 타임라인 로딩 1440px', () => {
 
     await expect(conversation(page, roomName)).toHaveCSS('visibility', 'visible');
     await expect(page.getByTestId('pending-conversation-skeleton')).toBeHidden();
+  });
+});
+
+test.describe('방 타임라인 모바일 390px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('맨 아래로 가기 버튼은 하단 탭 위에 있고, 들여쓴 답글에도 가로 스크롤이 없다', async ({ page }) => {
+    const { roomName } = await openReplyRoom(page, true);
+
+    const viewport = conversation(page, roomName);
+    await viewport.hover();
+    await page.mouse.wheel(0, -4000);
+    const scrollToEndButton = page.getByRole('button', { name: '맨 아래로 가기' });
+    await expect(scrollToEndButton).toHaveAttribute('data-active', 'true');
+
+    const tabBarBox = await page.getByRole('navigation', { name: '하단 메뉴' }).boundingBox();
+    // 버튼은 아래에서 올라오며 나타나므로 움직임이 끝난 자리를 잰다.
+    await expect
+      .poll(async () => {
+        const buttonBox = await scrollToEndButton.boundingBox();
+        return buttonBox!.y + buttonBox!.height;
+      })
+      .toBeLessThanOrEqual(tabBarBox!.y);
+    await expect.poll(async () => (await scrollToEndButton.boundingBox())!.width).toBe(40);
+
+    await getThread(page, '운영 DB 일지 3편').getByRole('button', { name: '답글 2개 더 보기' }).click();
+    await expect(getReplyRow(page, '본문 2절 아래에')).toBeVisible();
+    const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(hasHorizontalScroll).toBe(false);
+    expect(await viewport.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 });

@@ -13,3 +13,5 @@ export const useGetMe = (options?: CustomFetchInit) => {
     },
   });
 };
+
+export const useCachedMe = () => useGetMeApi({ query: { enabled: false } });

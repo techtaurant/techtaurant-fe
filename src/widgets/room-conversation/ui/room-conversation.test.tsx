@@ -1,10 +1,13 @@
 import { focusManager, type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
 
 import { refreshCachedMessages } from '@/entities/message';
+import { BLOCK_TARGET, MASKED_REPLY_TEXT } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { getRoomMessagesQueryKey } from '@/entities/room';
 import { createRoom } from '@/entities/room/testing/create-room';
+import { getMeQueryKey, useGetMe } from '@/entities/user';
 import type { ApiResponseRoomTimelineResponse, RoomTimelineResponse } from '@/shared/api/generated';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { RoomConversation } from '@/widgets/room-conversation/ui/room-conversation';
@@ -378,4 +381,313 @@ describe('방 대화 갱신', () => {
     expect(cache(client)?.pages.at(-1)?.data?.hasNext).toBe(false);
     expect(cache(client)?.pages).toHaveLength(2);
   });
+});
+
+// 앱 셸처럼 방이 보는 내 정보 조회를 활성화한다.
+function ShellReader() {
+  useGetMe();
+  return null;
+}
+
+describe('펼친 방 대화 갱신', () => {
+  afterEach(() => focusManager.setFocused(undefined));
+
+  const post = { id: 'post', title: '이전 제목', contentPreview: '', coauthors: [], readingMinutes: 1 };
+  const message = createMessage({ kind: 'POST', content: '', replyCount: 3, post });
+  const renderPost = async ({ masked = false, depth = 1, guest = false } = {}) => {
+    const parent = createMessage({
+      kind: 'REPLY',
+      id: 'parent',
+      content: '상위 답글',
+      replyCount: 3,
+      parentMessageId: message.id,
+      rootMessageId: message.id,
+    });
+    const server = { title: post.title, text: '이전 답글', reads: 0, masked, guest };
+    const gates: { room?: Promise<void>; replies?: Promise<void>; me?: Promise<void> } = {};
+    const roomReads: (string | null)[] = [];
+    // 마지막 화면만 보면 캐시를 잠깐 그렸다가 지우는 경우를 놓친다.
+    const frames: string[] = [];
+    const capture = () => {
+      frames.push(document.body.innerHTML);
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60000 } } });
+    const login = (id: string) => client.setQueryData(getMeQueryKey(), { data: { id } });
+    if (!guest) login('reader');
+    request.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/users/me')) {
+        await gates.me;
+        if (server.guest) return page([], {}, 401);
+        return { ...page([]), json: async () => ({ status: 200, data: { id: 'reader' } }) };
+      }
+      if (url.endsWith('/auth/refresh')) return page([], {}, 401);
+      if (url.endsWith('/view-logs')) return page([]);
+      const content = ['하나째', '둘째', server.text].map((text, index) =>
+        createMessage({
+          kind: 'REPLY',
+          id: 'reply-' + index,
+          content: server.masked ? '' : text,
+          author: server.masked ? message.author : BLOCK_TARGET,
+          isBanned: server.masked,
+          parentMessageId: depth === 1 ? message.id : parent.id,
+          rootMessageId: message.id,
+        }),
+      );
+      if (url.includes('/replies')) {
+        await gates.replies;
+        server.reads++;
+        if (!server.title) return page([], {}, 404);
+        const data = { content, size: 3, hasNext: false, nextCursor: null };
+        return { ...page([]), json: async () => ({ status: 200, data }) };
+      }
+      const cursor = new URL(url).searchParams.get('cursor');
+      roomReads.push(cursor);
+      await gates.room;
+      if (cursor === '앞') return page(['이전 쪽 대화']);
+      const root = { ...message, replyCount: depth === 1 ? 3 : 4, post: { ...post, title: server.title } };
+      const replies = content.slice(0, 2);
+      if (depth === 2) replies.unshift(parent);
+      const thread = { message: root, replies, directReplyCount: depth === 1 ? 3 : 1 };
+      const history = guest ? previous : {};
+      return server.title ? page([], { ...history, content: [{ ...row('글'), thread }], size: 1 }) : page([]);
+    });
+    const view = ({ showRoom = true, anotherReader = false } = {}) => (
+      <QueryClientProvider client={client}>
+        <ShellReader />
+        {anotherReader && <ShellReader />}
+        <Profiler id="room" onRender={capture}>
+          {showRoom && <RoomConversation room={room} />}
+        </Profiler>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(view());
+    await tick();
+    expect(screen.getByText(post.title)).toBeInTheDocument();
+    return { client, login, server, gates, frames, capture, roomReads, view, rerender };
+  };
+
+  const openPost = async (options: { masked?: boolean; depth?: number; guest?: boolean } = {}) => {
+    const rendered = await renderPost(options);
+    fireEvent.click(screen.getByRole('button', { name: '답글 1개 더 보기' }));
+    await tick();
+    if (options.masked) expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+    else expect(screen.getByText('이전 답글')).toBeInTheDocument();
+    return rendered;
+  };
+
+  const viewport = () => screen.getByRole('region', { name: '#' + room.name + ' 대화' });
+
+  it.each([
+    { scrolled: false, result: '버튼 위치를 유지한다' },
+    { scrolled: true, result: '사용자가 옮긴 스크롤 위치를 유지한다' },
+  ])('답글을 다 읽으면 $result', async ({ scrolled }) => {
+    // Given
+    const { gates } = await renderPost();
+    const pending = Promise.withResolvers<void>();
+    gates.replies = pending.promise;
+    const area = viewport();
+    area.scrollTop = 300;
+    const button = screen.getByRole('button', { name: '답글 1개 더 보기' });
+    // 답글 한 줄이 버튼 위에 붙으면 문서 안에서 버튼이 80px 아래로 밀린다.
+    jest.spyOn(button, 'getBoundingClientRect').mockImplementation(() => {
+      const extra = button.getAttribute('aria-expanded') === 'true' ? 80 : 0;
+      return new DOMRect(0, 500 + extra - area.scrollTop, 120, 32);
+    });
+    const top = button.getBoundingClientRect().top;
+    // When
+    fireEvent.click(button);
+    await tick();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    if (scrolled) {
+      area.scrollTop = 160;
+      fireEvent.scroll(area);
+      await tick();
+      expect(area.scrollTop).toBe(160);
+    }
+    await act(async () => pending.resolve());
+    await tick();
+    // 답글을 그린 뒤 다음 프레임의 위치 보정까지 기다린다.
+    await tick();
+    // Then
+    expect(screen.getByText('이전 답글')).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(area.scrollTop).toBe(scrolled ? 160 : 380);
+    if (!scrolled) expect(button.getBoundingClientRect().top).toBe(top);
+  });
+
+  it('게스트가 탭에 돌아와 내 정보를 다시 읽는 동안과 401 뒤에도 이전 쪽과 펼친 답글을 유지한다', async () => {
+    // Given
+    const { client, gates, roomReads, server } = await openPost({ guest: true });
+    await reachEdge();
+    const me = () => client.getQueryState(getMeQueryKey());
+    expect(me()).toMatchObject({ data: undefined, error: { httpStatus: 401 } });
+    const area = viewport();
+    const snapshot = () => ({
+      sameArea: screen.queryByRole('region', { name: '#' + room.name + ' 대화' }) === area,
+      older: !!screen.queryByText('이전 쪽 대화'),
+      expanded: !!screen.queryByRole('button', { name: '답글 접기', expanded: true }),
+      reply: !!screen.queryByText('이전 답글'),
+      pages: [...roomReads],
+      replyReads: server.reads,
+    });
+    const before = snapshot();
+    expect(before).toEqual({
+      sameArea: true,
+      older: true,
+      expanded: true,
+      reply: true,
+      pages: [null, '앞'],
+      replyReads: 1,
+    });
+    // When
+    const pending = Promise.withResolvers<void>();
+    gates.me = pending.promise;
+    await returnToTab();
+    expect(me()).toMatchObject({ status: 'pending', fetchStatus: 'fetching', data: undefined });
+    const waiting = snapshot();
+    await act(async () => pending.resolve());
+    await tick();
+    // Then
+    expect(me()).toMatchObject({ error: { httpStatus: 401 }, fetchStatus: 'idle' });
+    expect({ waiting, settled: snapshot() }).toEqual({ waiting: before, settled: before });
+  });
+
+  it('다른 화면에서 게스트의 내 정보를 다시 읽는 중 방에 재진입해도 이전 쪽을 다시 요청하지 않는다', async () => {
+    // Given
+    const { client, gates, roomReads, view, rerender } = await renderPost({ guest: true });
+    await reachEdge();
+    expect(screen.getByText('이전 쪽 대화')).toBeInTheDocument();
+    expect(client.getQueryState(getMeQueryKey())?.error).toMatchObject({ httpStatus: 401 });
+    const pending = Promise.withResolvers<void>();
+    gates.me = pending.promise;
+    // When
+    rerender(view({ showRoom: false, anotherReader: true }));
+    await tick();
+    expect(client.getQueryState(getMeQueryKey())?.status).toBe('pending');
+    rerender(view({ anotherReader: true }));
+    await tick();
+    const waiting = !!screen.queryByText('이전 쪽 대화');
+    await act(async () => pending.resolve());
+    await tick();
+    // Then
+    expect(client.getQueryState(getMeQueryKey())?.error).toMatchObject({ httpStatus: 401 });
+    expect({ waiting, settled: !!screen.queryByText('이전 쪽 대화'), roomReads }).toEqual({
+      waiting: true,
+      settled: true,
+      roomReads: [null, '앞'],
+    });
+  });
+
+  it.each(['삭제', '비공개 전환', '수정'])('글 %s 뒤 카드와 펼친 답글을 다시 읽는다', async (action) => {
+    // Given
+    const { client, server } = await openPost();
+    server.title = action === '수정' ? '새 제목' : '';
+    server.text = '새로 읽은 답글';
+    // When
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    // Then
+    expect(server.reads).toBe(2);
+    expect(screen.queryByText(post.title)).toBeNull();
+    expect(screen.queryByText('이전 답글')).toBeNull();
+    if (action === '수정') {
+      expect(screen.getByText('새 제목')).toBeInTheDocument();
+      expect(screen.getByText('새로 읽은 답글')).toBeInTheDocument();
+    } else expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('비공개였던 글을 다시 공개하면 방과 답글에서 공개 전 캐시를 쓰지 않는다', async () => {
+    // Given
+    const { client, server } = await openPost();
+    server.title = '';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    expect(screen.queryByRole('article')).toBeNull();
+    // When
+    server.title = '다시 공개한 글';
+    server.text = '다시 공개한 답글';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    // Then
+    expect(screen.getByText(server.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '답글 1개 더 보기' }));
+    expect(screen.queryByText('이전 답글')).toBeNull();
+    await tick();
+    expect(screen.getByText(server.text)).toBeInTheDocument();
+  });
+
+  it('차단과 해제 뒤 미리보기와 펼친 답글에 같은 가림 상태를 적용한다', async () => {
+    // Given
+    const { client, server } = await openPost();
+    // When
+    server.masked = true;
+    await act(() => refreshCachedMessages(client, BLOCK_TARGET.id));
+    await tick();
+    // Then
+    expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+    for (const trace of [BLOCK_TARGET.id, BLOCK_TARGET.name, BLOCK_TARGET.handle, '하나째', '둘째', '이전 답글']) {
+      expect(document.body.innerHTML).not.toContain(trace);
+    }
+    server.masked = false;
+    server.text = '해제 후 답글';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    expect(screen.queryByText(MASKED_REPLY_TEXT)).toBeNull();
+    expect(screen.getByText('하나째')).toBeInTheDocument();
+    expect(screen.getByText(server.text)).toBeInTheDocument();
+  });
+
+  const states = ['둘 다 차단 안 함', '다음 사람만 차단', '앞 사람만 차단', '로그아웃', '게스트 로그인'];
+  const switches = states.flatMap((state) => [1, 2].map((depth) => ({ state, depth })));
+  it.each(switches)(
+    '같은 방에서 계정 전환 후 앞 사람의 $depth단 답글이나 차단 표시가 잠깐도 남지 않는다 ($state)',
+    async ({ state, depth }) => {
+      // Given
+      const wasMasked = state === '앞 사람만 차단';
+      const guest = state === '게스트 로그인';
+      const options = { masked: wasMasked, depth, guest };
+      const { client, login, server, gates, frames, capture } = await openPost(options);
+      if (guest) expect(client.getQueryState(getMeQueryKey())?.error).toMatchObject({ httpStatus: 401 });
+      const timeline = Promise.withResolvers<void>();
+      const replies = Promise.withResolvers<void>();
+      gates.room = timeline.promise;
+      gates.replies = replies.promise;
+      server.masked = state === '다음 사람만 차단';
+      server.text = '새 계정의 답글';
+      // When
+      frames.length = 0;
+      if (guest || state === '로그아웃') {
+        server.guest = !guest;
+        server.title = '전환 후 제목';
+        await act(() => client.refetchQueries({ queryKey: getMeQueryKey() }));
+        const me = client.getQueryState(getMeQueryKey());
+        if (guest) expect(me?.data).toMatchObject({ data: { id: 'reader' } });
+        else expect(me?.error).toMatchObject({ httpStatus: 401 });
+      } else act(() => void login('other'));
+      await tick();
+      capture();
+      await act(async () => timeline.resolve());
+      await tick();
+      const button = screen.queryByRole('button', { name: '답글 1개 더 보기' });
+      if (button) fireEvent.click(button);
+      await tick();
+      capture();
+      await act(async () => replies.resolve());
+      await tick();
+      // Then
+      const old = wasMasked ? [MASKED_REPLY_TEXT] : ['이전 답글'];
+      if (guest || state === '로그아웃') {
+        old.push(post.title);
+        expect(screen.getByText(server.title)).toBeInTheDocument();
+      }
+      if (server.masked) old.push('하나째', '둘째', BLOCK_TARGET.id, BLOCK_TARGET.name, BLOCK_TARGET.handle);
+      expect(old.filter((trace) => frames.some((frame) => frame.includes(trace)))).toEqual([]);
+      if (server.masked) expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+      else {
+        expect(screen.getByText('하나째')).toBeInTheDocument();
+        expect(screen.getByText('새 계정의 답글')).toBeInTheDocument();
+      }
+    },
+  );
 });

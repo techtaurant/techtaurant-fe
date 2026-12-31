@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
+import { refreshCachedMessages } from '@/entities/message';
 import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey, useUpdatePost } from '@/entities/post-detail';
 import { getDraftDetailQueryKey } from '@/entities/post-write';
@@ -36,6 +37,7 @@ export const usePostEditAction = () => {
       { postId, data: buildCreatePostRequest(draft, visibility) },
       {
         onSuccess: async () => {
+          await refreshCachedMessages(queryClient);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: getPostDetailQueryKey(postId) }),
             refreshCachedPostLists(queryClient),
