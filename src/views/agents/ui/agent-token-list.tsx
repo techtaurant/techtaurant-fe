@@ -1,12 +1,14 @@
 'use client';
 
 import { KeyRound } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 
 import { useGetAgentTokenList } from '@/entities/agent-token';
 import { useGetMe } from '@/entities/user';
+import { CreateAgentTokenButton } from '@/features/agent-token-create';
 import { LoginPrompt } from '@/features/auth';
 import { ApiError } from '@/shared/api/api-error';
+import type { AgentTokenResponse } from '@/shared/api/generated';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/shared/ui/empty';
 import { ItemGroup, ItemSeparator } from '@/shared/ui/item';
@@ -38,7 +40,14 @@ function AccountTokenList({ viewerId }: { viewerId: string }) {
   if (!isFetched) return <AgentTokenListSkeleton />;
   if (!tokens) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
-  if (tokens.length === 0) {
+  return <LoadedTokenList key={viewerId} tokens={tokens} />;
+}
+
+function LoadedTokenList({ tokens }: { tokens: AgentTokenResponse[] }) {
+  const [isCreating, setIsCreating] = useState(false);
+
+  // 첫 토큰이 목록에 나타나도 원문을 확인하는 동안은 창을 유지한다.
+  if (tokens.length === 0 || isCreating) {
     return (
       <Card>
         <Empty>
@@ -51,6 +60,7 @@ function AccountTokenList({ viewerId }: { viewerId: string }) {
               <span className="break-keep">{EMPTY_DESCRIPTION}</span>
             </EmptyDescription>
           </EmptyHeader>
+          <CreateAgentTokenButton variant="outline" onOpenChange={setIsCreating} />
         </Empty>
       </Card>
     );
