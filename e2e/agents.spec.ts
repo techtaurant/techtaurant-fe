@@ -46,6 +46,19 @@ function createTokenDialog(page: Page) {
   return page.getByRole('dialog', { name: '새 토큰 만들기' });
 }
 
+function createdSecretDialog(page: Page) {
+  return page.getByRole('dialog', { name: '토큰을 만들었어요' });
+}
+
+async function countGreenFilledButtons(container: Locator) {
+  return container.evaluate(
+    (element, green) =>
+      [...element.querySelectorAll('button')].filter((button) => getComputedStyle(button).backgroundColor === green)
+        .length,
+    BRAND_GREEN,
+  );
+}
+
 function scopeOption(dialog: Locator, scopeLabel: string) {
   return dialog.getByTestId('token-scope-option').filter({ has: dialog.page().getByText(scopeLabel, { exact: true }) });
 }
@@ -243,10 +256,109 @@ for (const viewport of viewports) {
       await expect(createTokenDialog(page)).toBeVisible();
     });
 
+    test('새 토큰을 만들면 원문을 한 번 보이고 복사되며, 목록 맨 앞에 접두만 남아 새로고침 뒤에도 유지된다', async ({
+      page,
+      context,
+    }) => {
+      await loginAsMember(context, createUniqueName('김하나'));
+      const previousName = createUniqueName('내 노트북');
+      const tokenName = createUniqueName('Codex (회사 노트북)');
+      const roomName = createUniqueName('MCP');
+      const roomId = await createRoom(context, roomName);
+      await createAgentToken(context, {
+        name: previousName,
+        accountUserId: await getMyUserId(context),
+        scopes: ['READ'],
+        expiryDays: 90,
+      });
+      await page.goto('/agents');
+      await waitForAppReady(page);
+      await expect(tokenItem(page, previousName)).toBeVisible();
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      expect(await countGreenFilledElements(appContent(page))).toBe(1);
+      await appContent(page).getByRole('button', { name: '새 토큰 만들기' }).click();
+      const dialog = createTokenDialog(page);
+      await expect(dialog).toBeVisible();
+      await expect(scopeOption(dialog, '읽기').getByRole('checkbox')).toBeChecked();
+      await expect(scopeOption(dialog, '초안 쓰기').getByRole('checkbox')).toBeChecked();
+      expect(await countGreenFilledButtons(dialog)).toBe(1);
+
+      await dialog.getByRole('textbox', { name: '이름', exact: true }).fill(tokenName);
+      await scopeOption(dialog, '메시지·답글').click();
+      await expect(scopeOption(dialog, '메시지·답글').getByRole('checkbox')).toBeChecked();
+      await dialog.getByLabel('방 이름으로 찾기').fill(roomName);
+      await dialog.getByRole('button', { name: `#${roomName}`, exact: true }).click();
+      await dialog.getByRole('combobox', { name: '만료' }).click();
+      await page.getByRole('option', { name: '30일' }).click();
+      await expect(dialog.getByRole('combobox', { name: '만료' })).toContainText('30일');
+      await dialog.getByRole('button', { name: '만들기' }).click();
+
+      const secretDialog = createdSecretDialog(page);
+      const secretText = secretDialog.getByTestId('agent-token-secret');
+      await expect(secretText).toBeVisible();
+      const secret = await secretText.innerText();
+      expect(/^bz_live_[0-9a-f]{32}$/.test(secret)).toBe(true);
+      expect(await readFontFamily(secretText)).toContain('JetBrains Mono');
+      await expect(secretDialog.getByText('이 값은 지금 한 번만 보여요')).toBeVisible();
+      await secretDialog.getByRole('button', { name: '토큰 원문 복사' }).click();
+      await expect(page.getByText('토큰을 복사했어요')).toBeVisible();
+      expect(await page.evaluate(async (value) => (await navigator.clipboard.readText()) === value, secret)).toBe(true);
+
+      await secretDialog.getByRole('button', { name: '닫기' }).click();
+      await expect(secretDialog).toBeHidden();
+      const tokenList = appContent(page).getByRole('list', { name: '토큰 목록' });
+      await expect(tokenItem(page, previousName)).toHaveCount(1);
+      await expect(tokenItem(page, tokenName)).toHaveCount(1);
+      const createdToken = tokenList.getByRole('listitem').first();
+      await expect(createdToken).toHaveAccessibleName(tokenName);
+      await expect(createdToken.getByTestId('agent-token-prefix')).toHaveText(new RegExp(`^${secret.slice(0, 12)}•+`));
+      await expect(createdToken.locator('[data-slot="badge"]')).toHaveText(['읽기', '초안 쓰기', '메시지·답글']);
+      await expect(createdToken.getByRole('link', { name: `#${roomName}` })).toHaveAttribute(
+        'href',
+        `/rooms/${roomId}`,
+      );
+      expect(
+        await page.evaluate((value) => JSON.stringify([localStorage, sessionStorage]).includes(value), secret),
+      ).toBe(false);
+
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(tokenItem(page, tokenName)).toBeVisible();
+      await expect(tokenList.getByRole('listitem').first()).toHaveAccessibleName(tokenName);
+
+      await appContent(page).getByRole('button', { name: '새 토큰 만들기' }).click();
+      await expect(createTokenDialog(page).getByRole('textbox', { name: '이름', exact: true })).toHaveValue('');
+      expect(await page.evaluate((value) => document.body.textContent.includes(value), secret)).toBe(false);
+    });
+
+    test('다이얼로그는 화면 안에 들어오고, 내용을 내려도 만들기 버튼이 화면 안에 남는다', async ({ page }) => {
+      const dialog = await openTokenForm(page);
+      await expect(dialog).toBeVisible();
+
+      await expect
+        .poll(async () => {
+          const dialogBox = await dialog.boundingBox();
+          return (
+            dialogBox!.x >= 0 &&
+            dialogBox!.x + dialogBox!.width <= viewport.width &&
+            dialogBox!.y >= 0 &&
+            dialogBox!.y + dialogBox!.height <= viewport.height
+          );
+        })
+        .toBe(true);
+      await dialog.getByRole('combobox', { name: '만료' }).scrollIntoViewIfNeeded();
+      await expect(dialog.getByRole('button', { name: '만들기' })).toBeInViewport({ ratio: 1 });
+      const pageWidths = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(pageWidths.scrollWidth).toBeLessThanOrEqual(pageWidths.clientWidth);
+    });
+
     test('범위를 하나도 고르지 않으면 오류를 보이고 토큰을 만들지 않는다', async ({ page }) => {
       const dialog = await openTokenForm(page);
       const name = createUniqueName('범위 없는 토큰');
-      await dialog.getByRole('textbox', { name: '이름' }).fill(name);
+      await dialog.getByRole('textbox', { name: '이름', exact: true }).fill(name);
       await scopeOption(dialog, '읽기').click();
       await scopeOption(dialog, '초안 쓰기').click();
 

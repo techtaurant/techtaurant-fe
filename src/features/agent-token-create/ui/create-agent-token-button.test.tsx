@@ -4,11 +4,17 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import userEvent from '@testing-library/user-event';
 
 import { useGetAgentTokenList } from '@/entities/agent-token';
+import { createRoom } from '@/entities/room/testing/create-room';
 import { getMeQueryKey } from '@/entities/user';
 import { CreateAgentTokenButton } from '@/features/agent-token-create/ui/create-agent-token-button';
 import { ApiError } from '@/shared/api/api-error';
 import { customFetch } from '@/shared/api/custom-fetch';
-import type { ApiResponseCreateAgentTokenResponse, CreateAgentTokenRequest } from '@/shared/api/generated';
+import type {
+  AgentResponse,
+  ApiResponseCreateAgentTokenResponse,
+  CreateAgentTokenRequest,
+  CursorPageResponseRoomResponse,
+} from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
@@ -16,13 +22,25 @@ import { toast, Toaster } from '@/shared/ui/toast';
 jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
 
 const client = getQueryClient();
-const me = { id: 'me' };
+const me = { id: 'me', name: '하나' };
+const agents = jest.fn<Promise<AgentResponse[]>, []>();
+const mysql = createRoom({ id: 'mysql', name: 'MySQL' });
+const kotlin = createRoom({ name: 'Kotlin' });
+const react = createRoom({ id: 'react', name: 'React' });
 const name = '회사 노트북';
 const secret = `bz_live_${'0123456789abcdef'.repeat(2)}`;
 const created = { status: 201, message: '', data: { id: 'new', token: secret } };
 const create = jest.fn<Promise<ApiResponseCreateAgentTokenResponse>, [CreateAgentTokenRequest]>();
 const load = jest.fn();
 const logs = jest.fn();
+
+function roomPage(params: URLSearchParams): CursorPageResponseRoomResponse {
+  const keyword = params.get('keyword');
+  if (keyword === '실패') throw new ApiError({ httpStatus: 500 });
+  if (keyword === 'my') return { content: [mysql], hasNext: false, size: 1 };
+  if (params.get('cursor') === 'next') return { content: [react], hasNext: false, size: 1 };
+  return { content: [kotlin], nextCursor: 'next', hasNext: true, size: 1 };
+}
 
 beforeAll(() => {
   // jsdom에는 Base UI 체크박스가 쓰는 PointerEvent와 Sonner 토스트가 쓰는 setPointerCapture가 없다.
@@ -33,6 +51,10 @@ beforeAll(() => {
 beforeEach(() => {
   stubViewportWidth(390);
   client.setQueryData(getMeQueryKey(), { data: me });
+  agents.mockReset().mockResolvedValue([
+    { id: 'doc', name: 'doc-agent', createdAt: '2026-12-23T00:00:00Z' },
+    { id: 'news', name: 'news-agent', createdAt: '2026-12-24T00:00:00Z' },
+  ]);
   create.mockReset().mockResolvedValue(created);
   load.mockReset().mockReturnValue({ data: [] });
   logs.mockClear();
@@ -40,7 +62,10 @@ beforeEach(() => {
     jest.spyOn(console, method).mockImplementation(logs);
   }
   jest.mocked(customFetch).mockImplementation(async (url, init) => {
-    if (new URL(url).pathname === '/api/agent-tokens') {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/agents') return { data: await agents() };
+    if (pathname === '/open-api/rooms') return { data: roomPage(searchParams) };
+    if (pathname === '/api/agent-tokens') {
       if (init?.method === 'GET') return load();
       if (init?.method === 'POST') return create(JSON.parse(String(init.body)));
     }
@@ -49,6 +74,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   jest.mocked(customFetch).mockReset();
   client.clear();
@@ -60,20 +86,29 @@ const button = (name: string) => screen.getByRole('button', { name });
 const trigger = () => button('새 토큰 만들기');
 const submit = () => button('만들기');
 const input = () => screen.getByRole('textbox', { name: '이름' });
+const account = () => screen.getByRole('combobox', { name: '이 토큰을 쓸 계정' });
+const expiry = () => screen.getByRole('combobox', { name: '만료' });
+const search = () => screen.getByLabelText('방 이름으로 찾기');
+const docLabel = 'doc-agent (내 에이전트 계정)';
+const missingRoomError = '고른 방 가운데 없어진 방이 있어요. 방을 다시 골라 주세요.';
 const scopes = () => screen.getAllByRole('checkbox');
 const mount = () => render(<CreateAgentTokenButton />, { wrapper: ReactQueryProvider });
 
-async function open() {
-  const user = userEvent.setup();
+async function open(user = userEvent.setup()) {
   const { unmount } = mount();
   await user.click(trigger());
   const dialog = await screen.findByRole('dialog', { name: '새 토큰 만들기' });
   return { user, dialog, unmount };
 }
 
-async function send() {
-  const form = await open();
+async function openNamed(user?: ReturnType<typeof userEvent.setup>) {
+  const form = await open(user);
   await form.user.type(input(), name);
+  return form;
+}
+
+async function send() {
+  const form = await openNamed();
   await form.user.click(submit());
   await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
   return form;
@@ -140,6 +175,151 @@ it('내 계정에 기본 범위로 90일 토큰을 만들면 복사에 초점이
   expect(await screen.findByText(secret)).toBeVisible();
   expect(button('토큰 원문 복사')).toHaveFocus();
   await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+});
+
+it('계정은 나로 시작하고 생성 순서대로 표시된 에이전트 중 고른 계정으로 토큰을 만든다', async () => {
+  const { user } = await openNamed();
+  expect(account()).toHaveTextContent('하나 (나)');
+
+  await user.click(account());
+  const doc = await screen.findByRole('option', { name: docLabel });
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    '하나 (나)',
+    docLabel,
+    'news-agent (내 에이전트 계정)',
+  ]);
+  await user.click(doc);
+  await user.click(submit());
+
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ accountUserId: 'doc' })));
+});
+
+it('에이전트를 불러오지 못하면 다시 시도를 안내하고 내 계정으로만 토큰을 만들 수 있다', async () => {
+  agents.mockRejectedValue(new ApiError({ httpStatus: 500 }));
+  const { user } = await openNamed();
+  expect(await screen.findByText('에이전트 계정을 불러오지 못했어요.')).toBeVisible();
+  expect(button('다시 시도')).toBeEnabled();
+
+  await user.click(account());
+  const mine = await screen.findByRole('option', { name: '하나 (나)' });
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+  await user.click(mine);
+  await user.click(submit());
+
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ accountUserId: me.id })));
+});
+
+it('만료를 90일에서 30일로 바꾸면 안내 날짜와 토큰의 유효 기간이 함께 바뀐다', async () => {
+  jest.useFakeTimers({ now: new Date('2026-12-25T12:00:00+09:00') });
+  const { user } = await openNamed(userEvent.setup({ advanceTimers: jest.advanceTimersByTime }));
+  expect(expiry()).toHaveTextContent('90일');
+  expect(screen.getByText('2027년 3월 25일에 만료돼요.')).toBeVisible();
+
+  await user.click(expiry());
+  expect(await screen.findByRole('option', { name: '365일' })).toBeVisible();
+  await user.click(screen.getByRole('option', { name: '30일' }));
+  expect(screen.getByText('2027년 1월 24일에 만료돼요.')).toBeVisible();
+  await user.click(submit());
+
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ expiryDays: 30 })));
+});
+
+it('검색을 비워도 고른 방을 맨 앞에 두고 만들기에 실패해도 선택과 버튼 초점을 유지한다', async () => {
+  const pending = Promise.withResolvers<typeof created>();
+  create.mockReturnValueOnce(pending.promise);
+  const { user } = await openNamed();
+  expect(search()).toHaveAttribute('placeholder', '방 이름으로 찾기');
+  const rooms = within(await screen.findByRole('group', { name: '쓸 수 있는 방' }));
+  await rooms.findByRole('button', { name: '#Kotlin' });
+
+  await user.type(search(), 'my');
+  await user.click(await rooms.findByRole('button', { name: '#MySQL' }));
+  expect(rooms.queryByRole('button', { name: '#Kotlin' })).toBeNull();
+  await user.clear(search());
+  await rooms.findByRole('button', { name: '#Kotlin' });
+  expect(rooms.getAllByRole('button')[0]).toHaveAccessibleName('#MySQL');
+  expect(button('#MySQL')).toHaveAttribute('aria-pressed', 'true');
+  await user.click(submit());
+
+  await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ roomIds: [mysql.id] })));
+  expect(submit()).toHaveFocus();
+
+  await act(async () => pending.reject(new ApiError({ httpStatus: 404, customStatusCode: 12001 })));
+  expect(await screen.findByText(missingRoomError)).toBeVisible();
+  expect(button('#MySQL')).toHaveAttribute('aria-pressed', 'true');
+  expect(submit()).toHaveFocus();
+});
+
+it('방 더 보기를 누르면 먼저 보이던 방에 다음 쪽의 방이 추가된다', async () => {
+  const { user } = await open();
+  const rooms = within(await screen.findByRole('group', { name: '쓸 수 있는 방' }));
+  expect(await rooms.findByRole('button', { name: '#Kotlin' })).toBeVisible();
+  expect(rooms.queryByRole('button', { name: '#React' })).toBeNull();
+
+  await user.click(button('방 더 보기'));
+
+  expect(await rooms.findByRole('button', { name: '#React' })).toBeVisible();
+  expect(rooms.getByRole('button', { name: '#Kotlin' })).toBeVisible();
+});
+
+it('이름을 쓴 뒤 방 검색 칸에서 Enter를 눌러도 토큰을 만들지 않고 창을 유지한다', async () => {
+  const { user, dialog } = await openNamed();
+
+  await user.type(search(), 'my{Enter}');
+
+  expect(create).not.toHaveBeenCalled();
+  expect(dialog).toBeVisible();
+  expect(input()).toHaveValue(name);
+});
+
+it('방 검색에 실패하면 다시 시도를 안내하고 고른 방과 모든 방에 대한 설명을 유지한다', async () => {
+  const { user } = await open();
+  await user.click(await screen.findByRole('button', { name: '#Kotlin' }));
+
+  await user.type(search(), '실패');
+
+  expect(await screen.findByText('방을 불러오지 못했어요.')).toBeVisible();
+  expect(button('다시 시도')).toBeEnabled();
+  expect(button('#Kotlin')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('고르지 않으면 모든 방에 쓸 수 있어요.')).toBeVisible();
+});
+
+it('고른 방이 사라지면 방을 다시 고르도록 안내하고 이름과 변경한 범위를 유지한다', async () => {
+  create.mockRejectedValueOnce(new ApiError({ httpStatus: 404, customStatusCode: 12001 }));
+  const { user, dialog } = await openNamed();
+  await user.click(scopes()[2]);
+
+  await user.click(submit());
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(missingRoomError);
+  expect(input()).toHaveValue(name);
+  expect(scopes()[2]).toBeChecked();
+});
+
+it('로그인 계정이 바뀌면 이전에 고른 에이전트, 방, 만료 기간이 초기화된다', async () => {
+  const { user } = await open();
+  await user.click(account());
+  await user.click(await screen.findByRole('option', { name: docLabel }));
+  await user.click(await screen.findByRole('button', { name: '#Kotlin' }));
+  await user.click(expiry());
+  await user.click(await screen.findByRole('option', { name: '30일' }));
+  expect(account()).toHaveTextContent(docLabel);
+  expect(button('#Kotlin')).toHaveAttribute('aria-pressed', 'true');
+  expect(expiry()).toHaveTextContent('30일');
+
+  agents.mockResolvedValue([]);
+  client.setQueryData(getMeQueryKey(), { data: { id: 'other', name: '둘' } });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await user.click(trigger());
+
+  expect(account()).toHaveTextContent('둘 (나)');
+  expect(await screen.findByRole('button', { name: '#Kotlin' })).toHaveAttribute('aria-pressed', 'false');
+  expect(expiry()).toHaveTextContent('90일');
+  await user.type(input(), name);
+  await user.click(submit());
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith({ name, accountUserId: 'other', scopes: ['READ', 'DRAFT'], expiryDays: 90 }),
+  );
 });
 
 it('원문을 닫으면 캐시에서도 사라지고 다시 열면 빈 입력 칸이 보인다', async () => {
