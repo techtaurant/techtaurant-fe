@@ -350,7 +350,9 @@ test.describe('앱 셸 모바일 390px', () => {
 
     // 화면마다 늦게 오는 내용이 보인 뒤에 폭을 잰다.
     const screens = [
-      { path: '/posts', loadedText: title },
+      // 병렬로 발행한 글에 밀려도 홈과 긴 글이 있는 목록의 폭을 각각 확인한다.
+      { path: '/posts', loadedText: /방금 전|분 전/ },
+      { path: `/posts?authorId=${myUserId}`, loadedText: title },
       { path: `/posts/${postId}`, loadedText: longUrl },
       { path: `/users/${myUserId}`, loadedText: title },
       { path: `/search?query=${encodeURIComponent(title)}`, loadedText: title },
