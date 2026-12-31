@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { getAgentTokenListQueryKey } from '@/entities/agent-token';
 import { getMeQueryKey } from '@/entities/user';
@@ -128,6 +129,38 @@ it('첫 조회에 실패하면 빈 상태 대신 실패를 알리고 다시 시�
   expect(await row(mine.name)).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
   expect(screen.queryByText(failure)).toBeNull();
+});
+
+it.each([
+  ['내 정보', '/api/users/me'],
+  ['토큰 목록', '/api/agent-tokens'],
+])('%s 조회를 키보드로 다시 시도하면 중복 요청을 막고 또 실패해도 버튼에 초점이 남는다', async (target, endpoint) => {
+  const user = userEvent.setup();
+  const error = new ApiError({ httpStatus: 500 });
+  const pending = Promise.withResolvers<unknown>();
+  const request = jest.mocked(customFetch).mockRejectedValueOnce(error).mockReturnValueOnce(pending.promise);
+  if (target === '내 정보') client.removeQueries({ queryKey: getMeQueryKey() });
+  render(<AgentTokenList />, { wrapper: ReactQueryProvider });
+  const button = await screen.findByRole('button', { name: '다시 시도' });
+  await user.tab();
+  expect(button).toHaveFocus();
+
+  await user.keyboard('{Enter}');
+
+  await waitFor(() => {
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+  expect(button).toBeVisible();
+  await user.keyboard('{Enter}');
+  expect(request.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([endpoint, endpoint]);
+
+  pending.reject(error);
+  await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+  expect(screen.getByText(failure)).toBeVisible();
+  expect(button).toBeEnabled();
+  expect(button).toHaveFocus();
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('토큰을 다시 읽다가 서버 오류가 나면 보이던 목록을 유지한다', async () => {
