@@ -159,6 +159,42 @@ for (const viewport of viewports) {
   });
 }
 
+test('폐기에 실패하면 폐기 버튼에 초점이 남고 Enter로 다시 시도해 폐기한다', async ({ context, page }) => {
+  await loginAsMember(context, createUniqueName('김하나'));
+  const name = createUniqueName('내 노트북');
+  const { id } = await createAgentToken(context, {
+    name,
+    accountUserId: await getMyUserId(context),
+    scopes: ['READ'],
+    expiryDays: 365,
+  });
+  await page.goto('/agents');
+  await waitForAppReady(page);
+  await openRevokeDialog(page, name);
+  const confirm = revokeDialog(page).getByRole('button', { name: '폐기' });
+  const firstDelete = Promise.withResolvers<void>();
+  await page.route(
+    `**/api/agent-tokens/${id}`,
+    async (route) => {
+      if (route.request().method() !== 'DELETE') return route.continue();
+      await firstDelete.promise;
+      await route.fulfill({ status: 500 });
+    },
+    { times: 1 },
+  );
+
+  await confirm.press('Enter');
+  await expect(confirm).toBeDisabled();
+  firstDelete.resolve();
+  await expect(page.getByText('토큰을 폐기하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByText(REVOKE_TOAST_TEXT)).toBeVisible();
+  await expect(revokeDialog(page)).toBeHidden();
+  await expect(tokenItem(page, name)).toHaveCount(0);
+});
+
 test('390px에서 40자 이름과 방 10개가 있어도 문서와 토큰 행이 가로로 넘치지 않는다', async ({ context, page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAsMember(context, createUniqueName('김하나'));
