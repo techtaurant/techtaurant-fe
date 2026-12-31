@@ -1,22 +1,20 @@
 'use client';
 
 import { extractAttachmentIds, useGetTmpPreviewUrls } from '@/entities/post-write';
-import { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
+import type { PostDetailResponse } from '@/shared/api/generated';
 
 type Params = {
   content: string;
+  savedAttachmentUrls?: PostDetailResponse['attachmentPresignedUrls'];
   thumbnailAttachmentId: string;
 };
 
-export const usePostAttachmentPreviews = ({ content, thumbnailAttachmentId }: Params) => {
-  const { savedDraft } = useSavedDraft();
-
+export const usePostAttachmentPreviews = ({ content, thumbnailAttachmentId, savedAttachmentUrls = [] }: Params) => {
   const contentAttachmentIds = extractAttachmentIds(content);
   const requestedAttachmentIds = thumbnailAttachmentId
     ? [...new Set([thumbnailAttachmentId, ...contentAttachmentIds])]
     : contentAttachmentIds;
 
-  const savedAttachmentUrls = savedDraft?.attachmentPresignedUrls ?? [];
   const savedAttachmentIds = new Set(savedAttachmentUrls.map(({ attachmentId }) => attachmentId));
   const tmpAttachmentIds = requestedAttachmentIds.filter((attachmentId) => !savedAttachmentIds.has(attachmentId));
 

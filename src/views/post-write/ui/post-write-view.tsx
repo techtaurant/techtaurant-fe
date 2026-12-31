@@ -1,16 +1,22 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 
-import { HOME_PATH } from '@/shared/config/navigation';
+import { getPostPath, HOME_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
+import { buttonVariants } from '@/shared/ui/button';
+import { Empty, EmptyTitle } from '@/shared/ui/empty';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PostContent } from '@/shared/ui/post-content';
+import { Spinner } from '@/shared/ui/spinner';
 import { usePostAttachmentPreviews } from '@/views/post-write/model/use-post-attachment-previews';
 import { usePostImageUpload } from '@/views/post-write/model/use-post-image-upload';
 import { usePostWriteForm } from '@/views/post-write/model/use-post-write-form';
+import { useEditPostId, useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { PostWriteCategoryField } from '@/views/post-write/ui/post-write-category-field';
 import { PostWriteCreateActions } from '@/views/post-write/ui/post-write-create-actions';
 import { PostWriteEditActions } from '@/views/post-write/ui/post-write-edit-actions';
@@ -21,6 +27,12 @@ import { PostWriteThumbnailField } from '@/views/post-write/ui/post-write-thumbn
 const TITLE_MAX_LENGTH = 200;
 
 export function PostWriteView() {
+  const editPostId = useEditPostId();
+  return <PostWriteEditor key={editPostId} editPostId={editPostId} />;
+}
+
+function PostWriteEditor({ editPostId }: { editPostId?: string }) {
+  const source = useSavedDraft(editPostId);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
@@ -45,14 +57,38 @@ export function PostWriteView() {
     tags,
     thumbnailAttachmentId,
     title,
-  } = usePostWriteForm({ categoryRef, contentRef, titleRef });
+  } = usePostWriteForm({ categoryRef, contentRef, titleRef }, source);
 
-  const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({ content, thumbnailAttachmentId });
+  const { editBlock, refetch, isFetching } = source;
+  const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({
+    content: editBlock ? '' : content,
+    thumbnailAttachmentId: editBlock ? '' : thumbnailAttachmentId,
+    savedAttachmentUrls: source.savedDraft?.attachmentPresignedUrls,
+  });
   const { handleImageSelect, isUploading } = usePostImageUpload({
     content,
     contentRef,
     onContentChange: handleContentChange,
   });
+
+  if (editBlock) {
+    const returnPostId = editBlock === 'forbidden' ? editPostId : undefined;
+    return (
+      <Empty>
+        {editBlock === 'loading' && <Spinner aria-label="글을 불러오는 중" />}
+        {editBlock === 'failed' && (
+          <div>
+            <LoadErrorState title="글을 불러오지 못했어요." onRetry={refetch} retryDisabled={isFetching} />
+          </div>
+        )}
+        {editBlock === 'forbidden' && <EmptyTitle>이 글을 고칠 수 없어요</EmptyTitle>}
+        {editBlock === 'missing' && <EmptyTitle>고칠 글을 찾을 수 없어요</EmptyTitle>}
+        <Link href={returnPostId ? getPostPath(returnPostId) : HOME_PATH} className={buttonVariants()}>
+          {returnPostId ? '글로 돌아가기' : '홈으로 가기'}
+        </Link>
+      </Empty>
+    );
+  }
 
   const handleExitClick = () => {
     if (isEditMode) {
