@@ -22,21 +22,21 @@ const EMPTY_TITLE = '연결된 토큰이 없어요';
 const EMPTY_DESCRIPTION = '토큰을 만들어 MCP 클라이언트에 넣으면 에이전트가 글을 쓸 수 있어요.';
 
 export function AgentTokenList() {
-  const { data: me, error, isPending, refetch } = useGetMe();
+  const { data: me, error, isFetched, isFetching, refetch } = useGetMe();
 
-  if (isPending) return <AgentTokenListSkeleton />;
+  if (!isFetched) return <AgentTokenListSkeleton />;
   if (error instanceof ApiError && error.httpStatus === 401) return <LoginPrompt />;
-  if (!me) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} />;
+  if (!me) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
   return <AccountTokenList viewerId={me.id} />;
 }
 
 function AccountTokenList({ viewerId }: { viewerId: string }) {
-  const { data: tokens, error, isPending, refetch } = useGetAgentTokenList(viewerId);
+  const { data: tokens, error, isFetched, isFetching, refetch } = useGetAgentTokenList(viewerId);
 
   if (error?.httpStatus === 401) return <LoginPrompt />;
-  if (isPending) return <AgentTokenListSkeleton />;
-  if (!tokens) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} />;
+  if (!isFetched) return <AgentTokenListSkeleton />;
+  if (!tokens) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
   if (tokens.length === 0) {
     return (
