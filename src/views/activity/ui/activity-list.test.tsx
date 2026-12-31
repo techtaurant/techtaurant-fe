@@ -234,6 +234,40 @@ it('활동을 보는 중 새 알림이 오면 한 번 더 읽고 먼저 본 알�
   expectUnreadCount(0);
 });
 
+it('읽음 저장을 기다리는 동안 온 알림이 서버에 안 읽은 채 남으면 한 번만 더 저장한다', async () => {
+  jest.useFakeTimers();
+  FakeEventSource.install();
+  render(<RealtimeConnection />, { wrapper: ReactQueryProvider });
+  const pending = Promise.withResolvers<MarkAllNotificationsReadResponse>();
+  const incoming = { ...rows[0], createdAt: '2026-12-25T01:52:01Z' };
+  const later = '2026-12-25T01:53:00Z';
+  loadCount.mockResolvedValue(1);
+  load.mockResolvedValueOnce(page([reply])).mockResolvedValue(page([incoming, reply]));
+  markAll.mockReturnValueOnce(pending.promise).mockImplementation(async () => {
+    loadCount.mockResolvedValue(0);
+    load.mockResolvedValue(page([asRead(incoming, later), asRead(reply)]));
+    return { readAt: later };
+  });
+  openActivity();
+  await waitFor(() => expect(markAll).toHaveBeenCalledTimes(1));
+  expectUnreadCount(1);
+
+  act(() => FakeEventSource.active[0].receive('notification-unread-count-changed', { unreadCount: 2 }));
+  await screen.findByText(incoming.actionText);
+  expectUnreadCount(2);
+  expect(dots()).toHaveLength(2);
+  expect(markAll).toHaveBeenCalledTimes(1);
+
+  load.mockResolvedValue(page([incoming, asRead(reply)]));
+  pending.resolve({ readAt });
+  await waitFor(() => expect(markAll).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  await act(() => jest.advanceTimersByTimeAsync(0));
+
+  expectUnreadCount(0);
+  expect(markAll).toHaveBeenCalledTimes(2);
+});
+
 it('읽음 저장에 실패해도 다시 요청하거나 알리지 않고 목록과 점을 유지한다', async () => {
   jest.useFakeTimers();
   loadCount.mockResolvedValue(2);
@@ -252,6 +286,86 @@ it('읽음 저장에 실패해도 다시 요청하거나 알리지 않고 목록
   expect(screen.queryByText(failure)).toBeNull();
   expect(toast.getToasts()).toHaveLength(0);
   expectUnreadCount(2);
+});
+
+describe('활동에서 읽음 저장을 다시 시도하는 조건', () => {
+  const countKey = getMyUnreadNotificationCountQueryKey();
+  const flushUpdates = () => act(() => jest.advanceTimersByTimeAsync(0));
+  const refetch = async (queryKey: readonly unknown[]) => {
+    await client.refetchQueries({ queryKey });
+    await flushUpdates();
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    load.mockResolvedValue(page([reply]));
+    loadCount.mockResolvedValue(1);
+    markAll.mockRejectedValue(serverError);
+  });
+
+  it.each(['실패한 뒤', '응답을 기다리는 중'])('%s 탭을 바꿨다 돌아와도 다시 요청하지 않는다', async (when) => {
+    const pending = when === '응답을 기다리는 중' ? Promise.withResolvers<MarkAllNotificationsReadResponse>() : null;
+    if (pending) markAll.mockReturnValueOnce(pending.promise);
+    const changeTab = openTab('');
+    await waitFor(() => expect(markAll).toHaveBeenCalledTimes(1));
+    expect(client.isMutating()).toBe(pending ? 1 : 0);
+
+    changeTab('reply');
+    await flushUpdates();
+    changeTab('');
+    await flushUpdates();
+    pending?.reject(serverError);
+    await flushUpdates();
+
+    expect(requestedCategories()).toEqual([null, 'REPLY', null]);
+    expect(markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('저장 실패 뒤 목록을 다시 읽거나 조회가 실패했다가 성공해도 다시 요청하지 않는다', async () => {
+    await openAndRead();
+    await refetch(listKey);
+    expect(markAll).toHaveBeenCalledTimes(1);
+
+    load.mockRejectedValueOnce(serverError);
+    await refetch(listKey);
+    expect(client.getQueryState(listKey)?.status).toBe('error');
+    await refetch(listKey);
+
+    expect(client.getQueryState(listKey)?.status).toBe('success');
+    expect(markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('저장에 실패하고 활동을 떠났다가 다시 열면 한 번 더 요청한다', async () => {
+    await openAndRead();
+    expect(markAll).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    openActivity();
+    await flushUpdates();
+
+    expect(markAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('저장 실패 뒤 안 읽은 수를 못 받거나 0이 될 때는 기다리고 실제 0에서 늘 때만 한 번 더 요청한다', async () => {
+    await openAndRead();
+    expect(markAll).toHaveBeenCalledTimes(1);
+    loadCount.mockRejectedValueOnce(serverError);
+    await client.resetQueries({ queryKey: countKey });
+    await flushUpdates();
+    expect(client.getQueryData(countKey)).toBeUndefined();
+    await refetch(countKey);
+    expectUnreadCount(1);
+    expect(markAll).toHaveBeenCalledTimes(1);
+
+    loadCount.mockResolvedValueOnce(0);
+    await refetch(countKey);
+    expectUnreadCount(0);
+    expect(markAll).toHaveBeenCalledTimes(1);
+    await refetch(countKey);
+    expectUnreadCount(1);
+    await act(() => jest.runOnlyPendingTimersAsync());
+    expect(markAll).toHaveBeenCalledTimes(2);
+  });
 });
 
 it('사람을 차단한 뒤와 차단을 푼 뒤 각각 안 읽은 수를 다시 조회한다', async () => {
