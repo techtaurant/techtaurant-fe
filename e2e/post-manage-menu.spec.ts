@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
-import { loginAsMember } from './common/member';
+import { getMyUserId, loginAsMember } from './common/member';
 import { publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
 
@@ -49,7 +49,8 @@ test.describe('글 관리 메뉴', () => {
     const postId = await publishPost(context, post);
     const postInList = page.getByRole('link', { name: post.title });
     const deletedPostHeading = page.getByRole('heading', { level: 1, name: '삭제된 글이에요' });
-    await page.goto('/posts');
+    const authorPostsUrl = `/posts?authorId=${await getMyUserId(context)}`;
+    await page.goto(authorPostsUrl);
     await waitForAppReady(page);
     await postInList.first().click();
     await expect(getPostArticle(page).getByText(post.content)).toBeVisible();
@@ -66,7 +67,7 @@ test.describe('글 관리 메뉴', () => {
     expect(new URL(page.url()).pathname).toBe(`/posts/${postId}`);
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/posts$/);
+    await expect(page).toHaveURL(authorPostsUrl);
     await expect(page.getByRole('link', { name: otherPost.title }).first()).toBeVisible();
     await expect(postInList).toHaveCount(0);
     await page.goForward();

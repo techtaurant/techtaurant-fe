@@ -48,6 +48,51 @@ async function preparePostNotifications(browser: Browser, page: Page, count: num
   return name;
 }
 
+function getChip(page: Page, name: string) {
+  return page.getByRole('group', { name: '알림 종류' }).getByRole('button', { name, exact: true });
+}
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`활동 화면 (${width}px)`, () => {
+    test.use({ viewport: { width, height } });
+
+    test('칩을 누르면 ?tab=이 바뀌고 그 종류의 알림만 보이며, 행은 대상 화면 링크다', async ({ browser, page }) => {
+      const { row, id, name } = await openActivity(browser, page);
+
+      await getChip(page, '답글').click();
+      await expect(page).toHaveURL(/\/activity\?tab=reply$/);
+      await expect(page.getByText('답글 알림이 아직 없어요', { exact: true })).toBeVisible();
+      await expect(row).toHaveCount(0);
+
+      await getChip(page, '팔로우').click();
+      await expect(page).toHaveURL(/\/activity\?tab=follow$/);
+      await expect(getChip(page, '팔로우')).toHaveAttribute('aria-pressed', 'true');
+      await expect(row).toBeVisible();
+      await expect(row.getByRole('link')).toHaveAttribute('href', `/users/${id}`);
+
+      await getChip(page, '전체').click();
+      await expect(page).toHaveURL(/\/activity$/);
+      await expect(page.getByRole('list', { name: '전체 알림' })).toContainText(name);
+      await expect(row).toBeVisible();
+    });
+
+    test('칩 줄만 가로로 스크롤되고, 주소로 연 탭의 칩이 화면 안에 보인다', async ({ page }) => {
+      await loginAsMember(page.context(), createUniqueName('김하나'));
+      await page.goto('/activity?tab=agent');
+      await waitForAppReady(page);
+      const agent = getChip(page, '에이전트');
+      await expect(agent).toHaveAttribute('aria-pressed', 'true');
+
+      const pageScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(pageScrollWidth).toBeLessThanOrEqual(width);
+      await expect(agent).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
 for (const width of [1440, 390]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 844 } });

@@ -4,7 +4,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import type { NotificationListItemResponse } from '@/shared/api/generated';
 import { ActivityView } from '@/views/activity/ui/activity-view';
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const mockPush = jest.fn();
+let mockSearch = '';
+jest.mock('next/navigation', () => ({
+  usePathname: () => '/activity',
+  useRouter: () => ({ push: mockPush }),
+  useSearchParams: () => new URLSearchParams(mockSearch),
+}));
 
 const FOLLOWER_ID = 'c7e2b4d8-1f69-4e03-8d5a-2b9c6a7f3e41';
 const POST_ID = '0b9f5c1e-3d2a-4c77-9a41-6f0e2d8b7c15';
@@ -41,7 +48,8 @@ const createJsonResponse = (data: unknown) =>
     json: async () => ({ status: 200, message: '', data }),
   }) as unknown as Response;
 
-const renderActivityView = () => {
+const renderActivityView = (search = '') => {
+  mockSearch = search;
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ActivityView />
@@ -74,6 +82,7 @@ describe('활동 화면', () => {
 
   const preventNavigation = (event: MouseEvent) => event.preventDefault();
   beforeEach(() => {
+    mockPush.mockReset();
     document.addEventListener('click', preventNavigation);
     fetchMock.mockReset();
     global.fetch = async (url, options) => {
@@ -84,8 +93,70 @@ describe('활동 화면', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     document.removeEventListener('click', preventNavigation);
     global.fetch = originalFetch;
+  });
+
+  const getListCategories = () =>
+    fetchMock.mock.calls
+      .map(([url]) => new URL(String(url)))
+      .filter(({ pathname }) => pathname === '/api/notifications')
+      .map(({ searchParams }) => searchParams.get('category'));
+
+  it('답글 주소를 열면 답글을 조회하고 추천을 누르면 스크롤을 유지한 채 추천 주소로 간다', async () => {
+    respondWithNotifications([unreadComment]);
+    renderActivityView('tab=reply');
+    await screen.findByText(unreadComment.actionText);
+    expect(screen.getByRole('button', { name: '답글', pressed: true })).toBeVisible();
+    expect(getListCategories()).toEqual(['REPLY']);
+
+    fireEvent.click(screen.getByRole('button', { name: '추천' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/activity?tab=upvote', { scroll: false });
+  });
+
+  it('고른 답글을 다시 누르면 그대로 있고 전체를 누르면 탭 없는 활동 주소로 간다', async () => {
+    respondWithNotifications([unreadComment]);
+    renderActivityView('tab=reply');
+    await screen.findByText(unreadComment.actionText);
+
+    fireEvent.click(screen.getByRole('button', { name: '답글', pressed: true }));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '답글', pressed: true })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '전체' }));
+    expect(mockPush).toHaveBeenCalledWith('/activity', { scroll: false });
+  });
+
+  it('모르는 탭 주소를 열면 전체가 선택되고 분류 없이 조회한다', async () => {
+    respondWithNotifications([unreadComment]);
+    renderActivityView('tab=unknown');
+
+    await screen.findByRole('list', { name: '전체 알림' });
+    expect(screen.getByRole('button', { name: '전체', pressed: true })).toBeVisible();
+    expect(getListCategories()).toEqual([null]);
+  });
+
+  it('에이전트 주소를 열면 칩 여덟 개 중 마지막 에이전트가 보이도록 줄을 민다', async () => {
+    const scroll = jest.spyOn(Element.prototype, 'scrollIntoView');
+    respondWithNotifications([]);
+    renderActivityView('tab=agent');
+
+    await screen.findByRole('heading', { name: '활동' });
+    const group = within(screen.getByRole('group', { name: '알림 종류' }));
+    expect(group.getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+      '전체',
+      '답글',
+      '멘션',
+      '추천',
+      '리포스트',
+      '팔로우',
+      '조직',
+      '에이전트',
+    ]);
+    expect(scroll.mock.contexts).toContain(group.getByRole('button', { name: '에이전트', pressed: true }));
+    await waitFor(() => expect(getListCategories()).toEqual(['AGENT']));
   });
 
   it('행동한 계정이 사라진 알림만 빼고 안 읽은 행에만 점과 새 알림 안내를 둔다', async () => {
