@@ -59,17 +59,12 @@ afterEach(() => {
 });
 
 function renderList() {
-  return render(
-    <>
-      <AgentTokenList />
-      <Toaster />
-    </>,
-    { wrapper: ReactQueryProvider },
-  );
+  return render(<AgentTokenList />, { wrapper: ReactQueryProvider });
 }
 
 async function openList() {
   const user = userEvent.setup();
+  render(<Toaster />);
   const { unmount } = renderList();
   const row = await screen.findByRole('listitem', { name: target.name });
   const trigger = within(row).getByRole('button', { name: `${target.name} 토큰 폐기` });
@@ -138,8 +133,11 @@ it('폐기 응답 전에는 두 버튼이 비활성이고 다시 누르거나 Es
 
   fireEvent.click(confirm);
   fireEvent.click(confirm);
-  await waitFor(() => expect(confirm).toBeDisabled());
+  await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'true'));
+  expect(confirm).not.toHaveAttribute('disabled');
   expect(cancel).toBeDisabled();
+  confirm.focus();
+  await user.keyboard('{Enter}');
   await user.keyboard('{Escape}');
 
   expect(dialog).toBeVisible();
@@ -152,6 +150,66 @@ it('폐기 응답 전에는 두 버튼이 비활성이고 다시 누르거나 Es
   await expectClosed();
   await expectUpdatedList();
   expect(revoke).toHaveBeenCalledTimes(1);
+});
+
+const outcomes = [
+  ['성공', success, undefined],
+  ['이미 폐기', alreadyRevoked, new ApiError({ httpStatus: 404, customStatusCode: 13010 })],
+  ['실패', failure, new ApiError({ httpStatus: 500 })],
+] as const;
+
+async function startRevoke() {
+  const pending = Promise.withResolvers<void>();
+  revoke.mockReturnValueOnce(pending.promise);
+  const { user, confirm, unmount } = await openDialog();
+  await user.click(confirm);
+  await waitFor(() => expect(revoke).toHaveBeenCalledTimes(1));
+  return { pending, unmount };
+}
+
+it.each(outcomes)('폐기 요청 중 화면을 떠나도 결과를 한 번 알린다 (%s)', async (_, message, error) => {
+  const { pending, unmount } = await startRevoke();
+
+  unmount();
+  await act(async () => (error ? pending.reject(error) : pending.resolve()));
+
+  const notices = await screen.findAllByText(message);
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toBeVisible();
+});
+
+it.each(outcomes)('폐기 응답 전에 계정이 바뀌면 이전 계정의 결과를 알리지 않는다 (%s)', async (_, _message, error) => {
+  const { pending } = await startRevoke();
+  load.mockResolvedValue([]);
+
+  await act(async () => {
+    getQueryClient().setQueryData(getMeQueryKey(), { data: { ...me, id: 'other' } });
+    if (error) pending.reject(error);
+    else pending.resolve();
+  });
+
+  await waitFor(() => expect(getQueryClient().isMutating()).toBe(0));
+  expect(await screen.findByText('연결된 토큰이 없어요')).toBeVisible();
+  expect(screen.queryByText(success)).toBeNull();
+  expect(screen.queryByText(alreadyRevoked)).toBeNull();
+  expect(screen.queryByText(failure)).toBeNull();
+});
+
+it('폐기에 실패하면 폐기 버튼에 초점이 남고 Enter로 다시 시도할 수 있다', async () => {
+  revoke.mockRejectedValueOnce(new ApiError({ httpStatus: 500 }));
+  const { user, confirm } = await openDialog();
+  load.mockResolvedValue([kept]);
+
+  confirm.focus();
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText(failure)).toBeVisible();
+  expect(confirm).toHaveFocus();
+  await user.keyboard('{Enter}');
+
+  expect(await screen.findByText(success)).toBeVisible();
+  expect(revoke).toHaveBeenCalledTimes(2);
+  await expectClosed();
+  await expectUpdatedList();
 });
 
 it.each([
