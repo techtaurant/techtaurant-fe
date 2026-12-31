@@ -9,7 +9,11 @@ describe('getScreenTitle', () => {
     expect(getScreenTitle(pathname, 'my-id')).toBe(title);
   });
 
-  it.each(['/posts/1', '/users/other-id', '/nope'])('하단 탭에 없는 화면(%s)은 제목이 없다', (pathname) => {
+  it('하단 탭에 없는 /agents의 앱바 제목은 "에이전트와 토큰"이다', () => {
+    expect(getScreenTitle('/agents')).toBe('에이전트와 토큰');
+  });
+
+  it.each(['/posts/1', '/users/other-id', '/nope'])('메뉴에 없는 화면(%s)은 제목이 없다', (pathname) => {
     expect(getScreenTitle(pathname, 'my-id')).toBeUndefined();
   });
 

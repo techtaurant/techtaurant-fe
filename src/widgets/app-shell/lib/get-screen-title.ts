@@ -1,6 +1,6 @@
-import { getMobileTabItems } from '@/widgets/app-shell/config/navigation';
+import { AGENTS_ITEM, getMobileTabItems } from '@/widgets/app-shell/config/navigation';
 import { isNavPathActive } from '@/widgets/app-shell/lib/is-nav-path-active';
 
-// 하단 탭에 없는 화면(글, 다른 사람의 프로필, 없는 주소)은 undefined다.
+// 에이전트와 토큰은 내 메뉴에서 열고 하단 탭에는 두지 않는다.
 export const getScreenTitle = (pathname: string, myUserId?: string): string | undefined =>
-  getMobileTabItems(myUserId).find(({ href }) => isNavPathActive(href, pathname))?.label;
+  [...getMobileTabItems(myUserId), AGENTS_ITEM].find(({ href }) => isNavPathActive(href, pathname))?.label;

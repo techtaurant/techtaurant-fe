@@ -51,7 +51,7 @@ async function hasVisibleFocusRing(locator: Locator) {
   });
 }
 
-// Tab을 눌러 가며 targets가 모두 포커스를 받는지, 받을 때 포커스 링이 보이는지 확인한다.
+// Tab을 눌러 가며 targets가 순서대로 포커스를 받는지, 받을 때 포커스 링이 보이는지 확인한다.
 async function expectTabReachesWithFocusRing(page: Page, targets: Locator[], maxTabPresses: number) {
   const reachedTargets = new Set<number>();
   for (let pressCount = 0; pressCount < maxTabPresses && reachedTargets.size < targets.length; pressCount += 1) {
@@ -61,6 +61,7 @@ async function expectTabReachesWithFocusRing(page: Page, targets: Locator[], max
         !reachedTargets.has(targetIndex) &&
         (await target.evaluate((element) => element === document.activeElement))
       ) {
+        expect(targetIndex).toBe(reachedTargets.size);
         // 링의 색이 서서히 바뀌는 버튼도 있어 다 나타날 때까지 기다린다.
         await expect
           .poll(() => hasVisibleFocusRing(target), { message: `${await target.textContent()} 포커스 링` })
@@ -151,7 +152,7 @@ test.describe('앱 셸 데스크톱 1440px', () => {
     const room = sidebarPanel(page).getByRole('link', { name: roomName });
     const organization = sidebarPanel(page).getByRole('link', { name: organizationName });
     await page.goto('/search');
-    // 로그인 확인이 끝나야 "활동", "글쓰기", 내 프로필이 나타난다.
+    // 로그인 확인이 끝나야 "활동", "에이전트와 토큰", "글쓰기", 내 프로필이 나타난다.
     await waitForAppReady(page);
     const mainNavigation = page.getByRole('navigation', { name: '주 메뉴' });
 
@@ -162,7 +163,9 @@ test.describe('앱 셸 데스크톱 1440px', () => {
       [
         page.getByRole('link', { name: 'Buzzet 홈' }),
         page.getByRole('button', { name: '사이드바 접기' }),
-        ...['홈', '검색', '방', /^활동/, '글쓰기'].map((name) => mainNavigation.getByRole('link', { name })),
+        ...['홈', '검색', '방', /^활동/, '에이전트와 토큰', '글쓰기'].map((name) =>
+          mainNavigation.getByRole('link', { name }),
+        ),
         room,
         organization,
         page.getByRole('button', { name: new RegExp(`${myName}\\s*내 프로필`) }),
@@ -209,6 +212,18 @@ test.describe('앱 셸 태블릿 1024px', () => {
 
     await expect(page.getByText('참여한 방')).toBeVisible();
     await expect(room).toBeVisible();
+  });
+
+  test('레일 메뉴로 화면을 옮긴다', async ({ context, page }) => {
+    await loginAsMember(context, createUniqueName('김디비'));
+    await page.goto('/');
+    await waitForAppReady(page);
+    await expect.poll(() => widthOf(sidebarRail(page))).toBe(72);
+
+    await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '에이전트와 토큰' }).click();
+
+    await expect(page).toHaveURL('/agents');
+    await expect(page.getByRole('heading', { level: 1, name: '에이전트와 토큰' })).toBeVisible();
   });
 });
 

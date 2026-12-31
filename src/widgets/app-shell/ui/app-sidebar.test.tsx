@@ -94,7 +94,7 @@ describe('사이드바', () => {
     jest.useRealTimers();
   });
 
-  it('로그인한 사람의 검색 화면에서는 홈, 검색, 방, 활동, 글쓰기 순서로 있고 "검색"만 현재 메뉴다', async () => {
+  it('로그인하면 활동 다음에 에이전트와 토큰이 있고 검색 화면에서는 "검색"만 현재 메뉴다', async () => {
     const { sidebar } = renderSidebar();
     await sidebar.findByRole('link', { name: '글쓰기' });
 
@@ -105,6 +105,7 @@ describe('사이드바', () => {
       ['검색', '/search'],
       ['방', '/rooms'],
       ['활동', '/activity'],
+      ['에이전트와 토큰', '/agents'],
       ['글쓰기', '/write'],
     ]);
     expect(menu.getAllByRole('link', { current: 'page' }).map((link) => link.textContent)).toEqual(['검색']);
@@ -179,6 +180,7 @@ describe('사이드바', () => {
     const menu = within(sidebar.getByRole('navigation', { name: '주 메뉴' }));
 
     expect(menu.getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '검색', '방']);
+    expect(sidebar.queryByRole('link', { name: '에이전트와 토큰' })).not.toBeInTheDocument();
     expect(sidebar.getAllByRole('button').at(-1)).toBe(loginButton);
     expect(countUnreadCountRequests()).toBe(0);
     expect(fetchMock.mock.calls.some(([url]) => new URL(String(url)).pathname === ROOMS_PATH)).toBe(false);
