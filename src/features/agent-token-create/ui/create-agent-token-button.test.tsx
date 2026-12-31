@@ -24,6 +24,7 @@ jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
 const client = getQueryClient();
 const me = { id: 'me', name: '하나' };
 const agents = jest.fn<Promise<AgentResponse[]>, []>();
+const readRooms = jest.fn<Promise<CursorPageResponseRoomResponse>, [URLSearchParams]>();
 const mysql = createRoom({ id: 'mysql', name: 'MySQL' });
 const kotlin = createRoom({ name: 'Kotlin' });
 const react = createRoom({ id: 'react', name: 'React' });
@@ -51,6 +52,7 @@ beforeAll(() => {
 beforeEach(() => {
   stubViewportWidth(390);
   client.setQueryData(getMeQueryKey(), { data: me });
+  readRooms.mockReset().mockImplementation(async (params) => roomPage(params));
   agents.mockReset().mockResolvedValue([
     { id: 'doc', name: 'doc-agent', createdAt: '2026-12-23T00:00:00Z' },
     { id: 'news', name: 'news-agent', createdAt: '2026-12-24T00:00:00Z' },
@@ -64,7 +66,7 @@ beforeEach(() => {
   jest.mocked(customFetch).mockImplementation(async (url, init) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname === '/api/agents') return { data: await agents() };
-    if (pathname === '/open-api/rooms') return { data: roomPage(searchParams) };
+    if (pathname === '/open-api/rooms') return { data: await readRooms(searchParams) };
     if (pathname === '/api/agent-tokens') {
       if (init?.method === 'GET') return load();
       if (init?.method === 'POST') return create(JSON.parse(String(init.body)));
@@ -282,6 +284,49 @@ it('방 검색에 실패하면 다시 시도를 안내하고 고른 방과 모�
   expect(button('다시 시도')).toBeEnabled();
   expect(button('#Kotlin')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('고르지 않으면 모든 방에 쓸 수 있어요.')).toBeVisible();
+});
+
+it.each([
+  ['에이전트', 500, agents],
+  ['에이전트', 401, agents],
+  ['방', 500, readRooms],
+  ['방 검색', 500, readRooms],
+] as const)('%s %i 오류 뒤 Enter로 한 번씩 재시도하고 초점을 유지한다', async (target, httpStatus, request) => {
+  const error = new ApiError({ httpStatus });
+  if (target !== '방 검색') request.mockRejectedValueOnce(error);
+  const { user } = await open();
+  if (target === '방 검색') {
+    await user.click(await screen.findByRole('button', { name: '#Kotlin' }));
+    await user.type(search(), '실패');
+  }
+  const retry = await screen.findByRole('button', { name: '다시 시도' });
+  const pending = Promise.withResolvers<never>();
+  request.mockClear().mockReturnValueOnce(pending.promise);
+
+  retry.focus();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(button('다시 시도')).toHaveAttribute('aria-disabled', 'true'));
+  expect(retry).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(request).toHaveBeenCalledTimes(1);
+
+  pending.reject(error);
+  await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'));
+  expect(retry).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('다음 쪽 조회에 실패하면 앞의 방을 유지하고 다시 시도로 다음 방을 불러온다', async () => {
+  const { user } = await open();
+  const more = await screen.findByRole('button', { name: '방 더 보기' });
+  readRooms.mockRejectedValueOnce(new ApiError({ httpStatus: 500 }));
+  await user.click(more);
+
+  const retry = await screen.findByRole('button', { name: '다시 시도' });
+  expect(button('#Kotlin')).toBeVisible();
+  await user.click(retry);
+  expect(await screen.findByRole('button', { name: '#React' })).toBeVisible();
 });
 
 it('고른 방이 사라지면 방을 다시 고르도록 안내하고 이름과 변경한 범위를 유지한다', async () => {
