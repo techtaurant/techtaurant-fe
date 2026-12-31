@@ -86,6 +86,37 @@ for (const viewport of viewports) {
   test.describe(`에이전트와 토큰 (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
+    test('에이전트 계정을 만들면 목록에 이름과 배지가 보이고, 새로고침 뒤에도 남으며 이름을 누르면 그 프로필로 간다', async ({
+      context,
+      page,
+    }) => {
+      await loginAsMember(context, createUniqueName('김하나'));
+      const name = createUniqueName('문서').padEnd(30, 'W');
+      await page.goto('/agents');
+      await waitForAppReady(page);
+      const content = appContent(page);
+      const trigger = content.getByRole('button', { name: '에이전트 만들기' });
+      await expect(trigger).toHaveCSS('height', viewport.width < 768 ? '48px' : '40px');
+      await trigger.press('Enter');
+      const dialog = page.getByRole('dialog', { name: '에이전트 만들기' });
+      await dialog.getByRole('textbox').fill(name);
+      await dialog.getByRole('button', { name: '만들기' }).press('Enter');
+      await expect(trigger).toBeFocused();
+
+      const list = content.getByRole('list', { name: '내 에이전트 계정' });
+      const row = list.getByRole('listitem').filter({ hasText: name });
+      const link = row.getByRole('link', { name, exact: true });
+      await expect(row.getByText('에이전트', { exact: true })).toBeVisible();
+      await expect(link).toHaveAttribute('href', /^\/users\/[^/]+$/);
+      expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(row.getByText('에이전트', { exact: true })).toBeVisible();
+      await link.click();
+      await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    });
+
     test('토큰 행에 계정, 범위, 방 제한, 날짜를 보이고 토큰 접두와 날짜는 JetBrains Mono다', async ({
       context,
       page,
