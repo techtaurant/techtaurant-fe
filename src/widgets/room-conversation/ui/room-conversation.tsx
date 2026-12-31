@@ -112,7 +112,8 @@ function RoomTimeline({ room }: { room: RoomResponse }) {
           <MessageScrollerViewport aria-label={`#${room.name} 대화`} className="overflow-x-hidden">
             {olderFailed && !isFetchingPreviousPage && <LoadErrorState title={OLDER_ERROR} onRetry={readOlder} />}
             {first?.hasPrevious && !olderFailed && <ConversationEdge key={first.previousCursor} read={readOlder} />}
-            <MessageScrollerContent spacing="flush">
+            {/* 100cqi에는 세로 스크롤 막대 너비도 포함되므로 대화 칸을 넘어간 부분을 자른다. */}
+            <MessageScrollerContent spacing="flush" className="overflow-x-clip">
               {messages.map(({ thread, createdAt }, index) => {
                 const { id } = thread.message;
                 const divider =
