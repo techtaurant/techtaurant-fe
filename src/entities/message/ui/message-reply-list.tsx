@@ -110,25 +110,31 @@ export function MessageReplyList(props: Props) {
   const isExpanded = status === 'open';
   const hasMore = total > PREVIEW_COUNT;
   const trigger = useRef<HTMLButtonElement>(null);
-  const pressedTop = useRef<number | undefined>(undefined);
+  const pressedPosition = useRef<{ viewport: Element; scrollTop: number; buttonTop: number } | null>(null);
 
   // 답글이 버튼 위에 붙거나 빠진 뒤, 누른 위치만큼 대화 칸을 보정한다.
   useLayoutEffect(() => {
     if (status === 'requested') return;
     const button = trigger.current;
-    const top = pressedTop.current;
-    pressedTop.current = undefined;
-    if (status === 'failed' || !button || top === undefined) return;
-    const viewport = button.closest('[data-slot="message-scroller-viewport"]');
-    if (!viewport) return;
+    const position = pressedPosition.current;
+    pressedPosition.current = null;
+    if (status === 'failed' || !button || !position) return;
+    const { viewport, scrollTop, buttonTop } = position;
     const frame = requestAnimationFrame(() => {
-      viewport.scrollTop += button.getBoundingClientRect().top - top;
+      if (status === 'open' && viewport.scrollTop !== scrollTop) return;
+      viewport.scrollTop += button.getBoundingClientRect().top - buttonTop;
     });
     return () => cancelAnimationFrame(frame);
   }, [status]);
 
   const toggleAtButton = (open: boolean) => {
-    pressedTop.current = trigger.current?.getBoundingClientRect().top;
+    if (open && status === 'requested') return;
+    const button = trigger.current;
+    const viewport = button?.closest('[data-slot="message-scroller-viewport"]');
+    if (button && viewport) {
+      const buttonTop = button.getBoundingClientRect().top;
+      pressedPosition.current = { viewport, scrollTop: viewport.scrollTop, buttonTop };
+    }
     toggle(open);
   };
 

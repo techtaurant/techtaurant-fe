@@ -47,7 +47,7 @@ export function RoomConversation({ room }: { room: RoomResponse }) {
   const [owner, setOwner] = useState(() => readers.get(client) ?? reader);
   // 셸에서 내 정보를 처음 받은 때는 서버에서 미리 읽은 방을 그대로 쓴다.
   if (owner === undefined && reader !== undefined) setOwner(reader);
-  const switching = owner !== undefined && owner !== reader;
+  const switching = owner !== undefined && reader !== undefined && owner !== reader;
 
   useEffect(() => {
     if (!switching) {
