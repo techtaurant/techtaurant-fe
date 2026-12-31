@@ -10,6 +10,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Observer } from '@/shared/ui/intersection-observer';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import type { ActivityTab } from '@/views/activity/config/activity-tabs';
+import { useReadNotificationsOnOpen } from '@/views/activity/model/use-read-notifications-on-open';
 import { ActivityListSkeleton } from '@/views/activity/ui/activity-list-skeleton';
 import { ActivityRow } from '@/views/activity/ui/activity-row';
 
@@ -21,16 +22,19 @@ const ROOM_LIST_LINK_LABEL = '방 둘러보기';
 type Props = {
   tab: ActivityTab;
   list: ReturnType<typeof useGetNotificationList>;
-  onRead: (id: string) => void;
 };
 
 export function ActivityListError(props: { onRetry: () => void; retryDisabled?: boolean }) {
   return <LoadErrorState title={LOAD_ERROR_TITLE} {...props} />;
 }
 
-export function ActivityList({ tab, list, onRead }: Props) {
+export function ActivityList({ tab, list }: Props) {
   const group = useRef<HTMLDivElement>(null);
   const { data: notifications = [], hasNextPage, isPlaceholderData } = list;
+  const { isNewNotification } = useReadNotificationsOnOpen({
+    hasUnreadRow: notifications.some(({ readAt }) => !readAt),
+    isListFresh: list.isFetchedAfterMount && list.isSuccess,
+  });
   if (list.isPending) return <ActivityListSkeleton />;
   if (list.isLoadingError) {
     return <ActivityListError onRetry={() => list.refetch()} />;
@@ -50,7 +54,7 @@ export function ActivityList({ tab, list, onRead }: Props) {
         className={cn('flex w-full flex-col gap-4 transition-opacity', isPlaceholderData && 'opacity-60')}
       >
         {notifications.map((notification) => (
-          <ActivityRow key={notification.id} notification={notification} onRead={onRead} />
+          <ActivityRow key={notification.id} notification={notification} isNew={isNewNotification(notification)} />
         ))}
       </div>
       {!isPlaceholderData && <ActivityListEnd key={tab.value} list={list} group={group} />}

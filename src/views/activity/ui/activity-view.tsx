@@ -2,15 +2,10 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-import {
-  useGetMyUnreadNotificationCount,
-  useGetNotificationList,
-  useMarkNotificationsRead,
-} from '@/entities/notification';
+import { useGetNotificationList } from '@/entities/notification';
 import { useGetMe } from '@/entities/user';
 import { LoginPrompt } from '@/features/auth';
 import { ApiError } from '@/shared/api/api-error';
-import { Button } from '@/shared/ui/button';
 import { PageColumn } from '@/shared/ui/page-column';
 import { ACTIVITY_TAB_SEARCH_PARAM, type ActivityTab, parseActivityTab } from '@/views/activity/config/activity-tabs';
 import { ActivityList, ActivityListError } from '@/views/activity/ui/activity-list';
@@ -34,8 +29,6 @@ function AccountActivity({ viewerId }: { viewerId: string }) {
   const searchParams = useSearchParams();
   const selectedTab = parseActivityTab(searchParams.get(ACTIVITY_TAB_SEARCH_PARAM));
   const list = useGetNotificationList(viewerId, selectedTab.category);
-  const { data: unreadCount = 0 } = useGetMyUnreadNotificationCount();
-  const { isPending: isMarkingRead, mutate: markNotificationsRead } = useMarkNotificationsRead();
 
   const moveToTab = (tab: ActivityTab) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -45,33 +38,15 @@ function AccountActivity({ viewerId }: { viewerId: string }) {
     router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
-  const markRead = (id: string) => markNotificationsRead({ data: { notificationIds: [id] } });
-
-  const handleMarkAllAsRead = () => {
-    const notificationIds = (list.data ?? [])
-      .filter((notification) => !notification.isRead)
-      .map((notification) => notification.id);
-
-    if (notificationIds.length === 0) return;
-
-    markNotificationsRead({ data: { notificationIds } });
-  };
-
   if (list.error?.httpStatus === 401) return <LoginPrompt />;
-  const isMarkAllDisabled = unreadCount === 0 || isMarkingRead || !list.data || list.isPlaceholderData;
 
   return (
     <PageColumn>
       <div className="flex flex-col gap-6 pb-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl">활동</h1>
-          <Button variant="ghost" disabled={isMarkAllDisabled} onClick={handleMarkAllAsRead}>
-            모두 읽음
-          </Button>
-        </div>
+        <h1 className="text-3xl">활동</h1>
         <div className="flex flex-col gap-4">
           <ActivityTabChips selectedTab={selectedTab} onSelectTab={moveToTab} />
-          <ActivityList tab={selectedTab} list={list} onRead={markRead} />
+          <ActivityList tab={selectedTab} list={list} />
         </div>
       </div>
     </PageColumn>
