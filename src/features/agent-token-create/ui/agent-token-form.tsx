@@ -85,7 +85,7 @@ export function AgentTokenForm({ accountUserId, onCreate, isPending, error }: Pr
         <DialogClose disabled={isPending} render={<Button type="button" variant="outline" />}>
           {CANCEL_LABEL}
         </DialogClose>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending} focusableWhenDisabled>
           {CREATE_LABEL}
         </Button>
       </DialogFooter>
