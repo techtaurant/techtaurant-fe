@@ -15,23 +15,11 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
-import { toast } from '@/shared/ui/toast';
 
 export function RevokeAgentTokenButton({ token }: { token: AgentTokenResponse }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const { revoke, isRevoking } = useRevokeAgentToken(token.id);
-
-  const confirm = () => {
-    revoke({
-      onSuccess: (result) => {
-        setOpen(false);
-        if (result === 'alreadyRevoked') toast.info('이미 폐기한 토큰이에요.');
-        else toast.success('토큰을 폐기했어요. 이 토큰으로 오는 요청은 이제 거절돼요');
-      },
-      onError: () => toast.error('토큰을 폐기하지 못했어요. 잠시 후 다시 시도해 주세요.'),
-    });
-  };
+  const { revoke, isRevoking } = useRevokeAgentToken(token.id, () => setOpen(false));
 
   return (
     <>
@@ -56,7 +44,13 @@ export function RevokeAgentTokenButton({ token }: { token: AgentTokenResponse })
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isRevoking}>취소</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={isRevoking} onClick={confirm}>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isRevoking}
+              focusableWhenDisabled
+              dimWhenDisabled
+              onClick={revoke}
+            >
               폐기
             </AlertDialogAction>
           </AlertDialogFooter>
