@@ -65,6 +65,31 @@ async function openConnectionGuide(page: Page) {
   return connectSection(page);
 }
 
+async function scrollBackToConnectLink(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 500 });
+  const section = await openConnectionGuide(page);
+  const content = appContent(page);
+  const nav = content.getByRole('navigation', { name: '이 화면의 구역' });
+  const link = nav.getByRole('link', { name: 'MCP 연결' });
+  const title = section.getByRole('heading', { level: 2, name: 'MCP 연결' });
+  const titleTop = () => title.evaluate((element) => element.getBoundingClientRect().top);
+
+  // 위쪽 목록과 글꼴이 바뀌면 스크롤하지 않아도 제목의 위치가 달라진다.
+  await expect(content.getByText('연결된 토큰이 없어요')).toBeVisible();
+  await expect(content.getByText('아직 만든 에이전트가 없어요.')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await link.click();
+  await expect(page).toHaveURL(/\/agents#connect$/);
+  await expect(title).toBeInViewport({ ratio: 1 });
+  const firstTop = await titleTop();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect(await titleTop()).toBeGreaterThan(firstTop + 1);
+  await expect(page).toHaveURL(/\/agents#connect$/);
+  return { link, titleTop, firstTop };
+}
+
 function createTokenDialog(page: Page) {
   return page.getByRole('dialog', { name: '새 토큰 만들기' });
 }
@@ -414,6 +439,28 @@ for (const viewport of viewports) {
       await publishOption.click();
 
       await expect(dialog.getByRole('alert').filter({ hasText: '바로 발행은 권장하지 않아요' })).toBeVisible();
+    });
+
+    test('위로 스크롤한 뒤 MCP 연결 링크를 다시 누르면 구역 제목이 처음 이동한 위치로 돌아온다', async ({ page }) => {
+      const { link, titleTop, firstTop } = await scrollBackToConnectLink(page, viewport.width);
+
+      await link.click();
+
+      await expect.poll(async () => Math.abs((await titleTop()) - firstTop)).toBeLessThanOrEqual(1);
+    });
+
+    test('같은 MCP 연결 링크를 Ctrl 또는 Cmd로 새 탭에 열면 원래 탭의 스크롤 위치가 유지된다', async ({ page }) => {
+      const { link } = await scrollBackToConnectLink(page, viewport.width);
+      const before = await page.evaluate(() => window.scrollY);
+
+      const [newTab] = await Promise.all([
+        page.context().waitForEvent('page'),
+        link.click({ modifiers: ['ControlOrMeta'] }),
+      ]);
+
+      await expect(newTab).toHaveURL(/\/agents#connect$/);
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+      await newTab.close();
     });
 
     test('MCP 연결 구역에서 활동 화면으로 이동하고 뒤로 가면 MCP 연결 구역이 다시 보인다', async ({ page }) => {
