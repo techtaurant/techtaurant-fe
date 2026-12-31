@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { createAgent, createAgentToken } from './common/agent';
+import { readRequiredEnvironmentVariable } from './common/api';
 import { waitForAppReady } from './common/app-ready';
 import { getMyUserId, loginAsMember } from './common/member';
 import { createRoom } from './common/room';
@@ -13,6 +14,17 @@ const viewports = [
 
 const REVOKE_TOAST_TEXT = '토큰을 폐기했어요. 이 토큰으로 오는 요청은 이제 거절돼요';
 const BRAND_GREEN = 'rgb(30, 215, 96)';
+const COPY_CONFIG_TOAST_TEXT = '설정 JSON을 복사했어요';
+const MCP_TOOL_NAMES = [
+  'find_link',
+  'list_rooms',
+  'read_post',
+  'create_draft',
+  'post_message',
+  'reply',
+  'publish_post',
+];
+const MCP_TOOL_SCOPE_LABELS = ['읽기', '읽기', '읽기', '초안 쓰기', '메시지·답글', '메시지·답글', '바로 발행'];
 
 // 준비 요청의 응답에 토큰 원문이 들어 있으므로 재시도할 때도 네트워크 기록을 남기지 않는다.
 test.use({ trace: 'off' });
@@ -40,6 +52,17 @@ async function revokeTokenThroughDialog(page: Page, tokenName: string) {
   await openRevokeDialog(page, tokenName);
   await revokeDialog(page).getByRole('button', { name: '폐기' }).click();
   await expect(revokeDialog(page)).toBeHidden();
+}
+
+function connectSection(page: Page) {
+  return appContent(page).getByRole('region', { name: 'MCP 연결' });
+}
+
+async function openConnectionGuide(page: Page) {
+  await loginAsMember(page.context(), createUniqueName('김하나'));
+  await page.goto('/agents');
+  await waitForAppReady(page);
+  return connectSection(page);
 }
 
 function createTokenDialog(page: Page) {
@@ -298,6 +321,8 @@ for (const viewport of viewports) {
       await expect(secretText).toBeVisible();
       const secret = await secretText.innerText();
       expect(/^bz_live_[0-9a-f]{32}$/.test(secret)).toBe(true);
+      const clientConfig = appContent(page).getByTestId('mcp-client-config');
+      expect(await clientConfig.evaluate((block, value) => block.textContent.includes(value), secret)).toBe(false);
       expect(await readFontFamily(secretText)).toContain('JetBrains Mono');
       await expect(secretDialog.getByText('이 값은 지금 한 번만 보여요')).toBeVisible();
       await secretDialog.getByRole('button', { name: '토큰 원문 복사' }).click();
@@ -306,6 +331,12 @@ for (const viewport of viewports) {
 
       await secretDialog.getByRole('button', { name: '닫기' }).click();
       await expect(secretDialog).toBeHidden();
+      const config = await clientConfig.innerText();
+      expect(config.includes(secret)).toBe(false);
+      expect(config.includes('Bearer ${BUZZET_TOKEN}')).toBe(true);
+      await connectSection(page).getByRole('button', { name: '클라이언트 설정 JSON 복사' }).click();
+      await expect(page.getByText(COPY_CONFIG_TOAST_TEXT)).toBeVisible();
+      expect(await page.evaluate(async (text) => (await navigator.clipboard.readText()) === text, config)).toBe(true);
       const tokenList = appContent(page).getByRole('list', { name: '토큰 목록' });
       await expect(tokenItem(page, previousName)).toHaveCount(1);
       await expect(tokenItem(page, tokenName)).toHaveCount(1);
@@ -383,6 +414,54 @@ for (const viewport of viewports) {
       await publishOption.click();
 
       await expect(dialog.getByRole('alert').filter({ hasText: '바로 발행은 권장하지 않아요' })).toBeVisible();
+    });
+
+    test('MCP 연결: 엔드포인트는 실제 주소로 표시되고, 설정 JSON을 복사하면 토스트가 뜨며 클립보드에 유효한 JSON이 들어간다', async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const section = await openConnectionGuide(page);
+      await section.scrollIntoViewIfNeeded();
+      const endpoint = `${readRequiredEnvironmentVariable('API_URL')}/mcp`;
+      await expect(section.getByTestId('mcp-endpoint')).toHaveText(endpoint);
+      await expect(section.getByText('가정한 예시 주소')).toHaveCount(0);
+      const clientConfig = section.getByTestId('mcp-client-config');
+      expect(await readFontFamily(clientConfig)).toContain('JetBrains Mono');
+
+      await section.getByRole('button', { name: '클라이언트 설정 JSON 복사' }).click();
+
+      await expect(page.getByText(COPY_CONFIG_TOAST_TEXT)).toBeVisible();
+      const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copiedText).toBe(await clientConfig.textContent());
+      expect(JSON.parse(copiedText).mcpServers.buzzet).toEqual({
+        type: 'http',
+        url: endpoint,
+        headers: { Authorization: 'Bearer ${BUZZET_TOKEN}' },
+      });
+      expect(copiedText).not.toContain('bz_live_');
+    });
+
+    test('도구 7개가 이름(모노), 설명, 범위 칩 한 줄로 보이고, MCP 구역에는 그린 채움이 없다', async ({ page }) => {
+      const section = await openConnectionGuide(page);
+      const toolRows = section.getByRole('list', { name: 'MCP 도구 목록' }).getByRole('listitem');
+      await expect(toolRows.getByTestId('mcp-tool-name')).toHaveText(MCP_TOOL_NAMES);
+      await expect(toolRows.locator('[data-slot="badge"]')).toHaveText(MCP_TOOL_SCOPE_LABELS);
+      expect(await readFontFamily(toolRows.first().getByTestId('mcp-tool-name'))).toContain('JetBrains Mono');
+      expect(await countGreenFilledElements(section)).toBe(0);
+
+      const replyRow = section.getByRole('listitem', { name: 'reply' });
+      await replyRow.scrollIntoViewIfNeeded();
+      const nameBox = (await replyRow.getByTestId('mcp-tool-name').boundingBox())!;
+      const badgeBox = (await replyRow.locator('[data-slot="badge"]').boundingBox())!;
+      const descriptionBox = (await replyRow.getByText('메시지나 글의 특정 줄에 답글을 달아요.').boundingBox())!;
+      // 이름과 칩은 어느 너비에서나 같은 줄이다. 데스크톱은 설명도 같은 줄이고, 모바일은 설명이 그 아래 줄로 내려간다.
+      expect(badgeBox.y).toBeLessThan(nameBox.y + nameBox.height);
+      if (viewport.width < 640) {
+        expect(descriptionBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+      } else {
+        expect(descriptionBox.y).toBeLessThan(nameBox.y + nameBox.height);
+      }
     });
   });
 }
@@ -462,4 +541,33 @@ test('토큰 조회 중 로그인이 만료되면 로그인을 안내하고 1단
   await expect(appContent(page).getByText('로그인이 필요해요')).toBeVisible();
   await expect(appContent(page).getByRole('button', { name: '로그인', exact: true })).toBeEnabled();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+});
+
+test.describe('MCP 연결 (모바일 390px 배치)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('설정 JSON의 긴 줄은 페이지가 아니라 코드 블록 안에서만 가로로 스크롤된다', async ({ page }) => {
+    await loginAsMember(page.context(), createUniqueName('김하나'));
+    await page.goto('/agents#connect');
+    await waitForAppReady(page);
+    const clientConfig = appContent(page).getByTestId('mcp-client-config');
+    await expect(clientConfig).toBeVisible();
+
+    const configWidths = await clientConfig.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(configWidths.scrollWidth).toBeGreaterThan(configWidths.clientWidth);
+    const configBox = (await clientConfig.boundingBox())!;
+    expect(configBox.x + configBox.width).toBeLessThanOrEqual(390);
+    const pageWidths = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(pageWidths.scrollWidth).toBeLessThanOrEqual(pageWidths.clientWidth);
+
+    await clientConfig.evaluate((element) => element.scrollBy({ left: 200 }));
+    await expect.poll(() => clientConfig.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
 });
