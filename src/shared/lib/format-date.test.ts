@@ -3,6 +3,7 @@ import {
   formatAbsoluteTime,
   formatConversationDate,
   formatMessageTime,
+  formatMonthDay,
 } from '@/shared/lib/format-date';
 
 const NOW_IN_KOREA = new Date('2026-12-25T14:00:00+09:00');
@@ -20,6 +21,13 @@ describe('한국 시각으로 보여 주는 날짜와 시각', () => {
     const writtenAt = '2026-12-24T16:00:00Z';
 
     expect(formatAbsoluteDate(writtenAt)).toBe('2026-12-25');
+  });
+
+  it.each([
+    ['2026-11-19T15:00:00Z', '11월 20일'],
+    ['2027-05-19T15:00:00Z', '2027년 5월 20일'],
+  ])('한국 시각으로 올해에만 연도를 생략해 %s를 "%s"로 보인다', (value, expected) => {
+    expect(formatMonthDay(value)).toBe(expected);
   });
 
   it('오늘 오전 9시 30분의 일은 날짜 없이 시각만 보인다', () => {

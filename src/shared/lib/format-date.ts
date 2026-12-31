@@ -33,6 +33,17 @@ export const formatDisplayTime = (value: string) => {
   return formatDateToYmd(date);
 };
 
+export const formatMonthDay = (value: string) => {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  const { year, month, day } = getKoreaDateTime(date);
+  const monthDay = `${Number(month)}월 ${Number(day)}일`;
+
+  return year === getKoreaDateTime(new Date()).year ? monthDay : `${year}년 ${monthDay}`;
+};
+
 export const formatAbsoluteDate = (value: string) => {
   const date = new Date(value);
 
