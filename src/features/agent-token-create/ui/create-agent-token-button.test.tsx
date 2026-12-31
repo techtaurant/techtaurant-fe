@@ -24,6 +24,12 @@ const create = jest.fn<Promise<ApiResponseCreateAgentTokenResponse>, [CreateAgen
 const load = jest.fn();
 const logs = jest.fn();
 
+beforeAll(() => {
+  // jsdom에는 Base UI 체크박스가 쓰는 PointerEvent와 Sonner 토스트가 쓰는 setPointerCapture가 없다.
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent });
+  Object.defineProperty(Element.prototype, 'setPointerCapture', { configurable: true, value: () => {} });
+});
+
 beforeEach(() => {
   stubViewportWidth(390);
   client.setQueryData(getMeQueryKey(), { data: me });
