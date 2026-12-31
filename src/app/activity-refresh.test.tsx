@@ -27,7 +27,7 @@ const useActions = () => {
     삭제: deletePost,
     공개: toggleVisibility,
     비공개: makePrivate,
-    수정: () => editPost({ draft: { ...EMPTY_DRAFT, title: '새 제목' }, isPrivate: false, postId: post.postId }),
+    수정: () => editPost({ draft: { ...EMPTY_DRAFT, title: '새 제목' }, postId: post.postId }),
   };
 };
 
