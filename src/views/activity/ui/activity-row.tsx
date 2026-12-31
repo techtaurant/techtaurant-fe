@@ -20,10 +20,10 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
 };
 const UNREAD_LABEL = ', 새 알림';
 
-type Props = { notification: NotificationListItemResponse; onRead: (id: string) => void };
+type Props = { notification: NotificationListItemResponse; isNew: boolean };
 
-export function ActivityRow({ notification, onRead }: Props) {
-  const { actor, category, actionText, contentPreview, placeText, createdAt, isRead } = notification;
+export function ActivityRow({ notification, isNew }: Props) {
+  const { actor, category, actionText, contentPreview, placeText, createdAt } = notification;
   if (!actor) return null;
 
   const Icon = Object.hasOwn(CATEGORY_ICONS, category) ? CATEGORY_ICONS[category] : Bell;
@@ -33,8 +33,8 @@ export function ActivityRow({ notification, onRead }: Props) {
       <Item className="relative isolate">
         <span
           aria-hidden
-          data-testid={isRead ? undefined : 'activity-unread-dot'}
-          className={cn('size-2 shrink-0 self-center rounded-full', !isRead && 'bg-primary')}
+          data-testid={isNew ? 'activity-unread-dot' : undefined}
+          className={cn('size-2 shrink-0 self-center rounded-full', isNew && 'bg-primary')}
         />
         <ItemMedia aria-hidden>
           <span className="relative">
@@ -56,12 +56,11 @@ export function ActivityRow({ notification, onRead }: Props) {
         <ItemContent className="min-w-0">
           <Link
             href={getActivityTargetPath(notification, actor.id)}
-            onClick={isRead ? undefined : () => onRead(notification.id)}
             className="hover:before:bg-muted focus-visible:after:ring-ring/50 flex flex-col gap-1 outline-none before:absolute before:inset-0 before:-z-10 before:rounded-lg before:transition-colors after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3"
           >
             <p className="text-message">
               <span className="font-bold">{actor.name}</span> <span>{actionText}</span>
-              {!isRead && <span className="sr-only">{UNREAD_LABEL}</span>}
+              {isNew && <span className="sr-only">{UNREAD_LABEL}</span>}
             </p>
             {contentPreview && <ItemDescription>{contentPreview}</ItemDescription>}
             <p className="text-meta text-muted-foreground">

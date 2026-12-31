@@ -52,12 +52,79 @@ function getChip(page: Page, name: string) {
   return page.getByRole('group', { name: '알림 종류' }).getByRole('button', { name, exact: true });
 }
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
+const BRAND_GREEN = 'rgb(30, 215, 96)';
+
+async function countGreenFills(page: Page) {
+  return page.getByTestId('app-shell-content').evaluate((content, green) => {
+    return [...content.querySelectorAll('*')].filter((element) => getComputedStyle(element).backgroundColor === green)
+      .length;
+  }, BRAND_GREEN);
+}
+
+for (const { width, height, navigationName } of [
+  { width: 1440, height: 900, navigationName: '주 메뉴' },
+  { width: 390, height: 844, navigationName: '하단 메뉴' },
 ]) {
   test.describe(`활동 화면 (${width}px)`, () => {
     test.use({ viewport: { width, height } });
+
+    test('열면 안 읽은 알림에 그린 점을 두고 읽음으로 저장하며, 다시 열면 점이 없다', async ({ browser, page }) => {
+      const otherName = createUniqueName('페리스');
+      const { name } = await openActivity(browser, page, otherName);
+      const rows = getActivityRows(page).filter({ hasText: new RegExp(`${name}|${otherName}`) });
+      const dots = rows.getByTestId('activity-unread-dot');
+
+      await expect(rows).toHaveCount(2);
+      await expect(dots).toHaveCount(2);
+      expect(await countGreenFills(page)).toBe(2);
+      const requests = await page.requests();
+      await requests
+        .find((request) => request.method() === 'PATCH' && request.url().endsWith('/api/notifications/read-all'))
+        ?.response();
+
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(rows).toHaveCount(2);
+      await expect(dots).toHaveCount(0);
+    });
+
+    test('활동 화면을 열면 내비게이션의 활동 점 배지가 꺼지고, 새로고침과 다른 화면 이동 뒤에도 꺼져 있다', async ({
+      browser,
+      page,
+    }) => {
+      await loginAsMember(page.context(), createUniqueName('김하나'));
+      const name = createUniqueName('프론트준');
+      await createFollower(browser, await getMyUserId(page.context()), name);
+      await page.goto('/');
+      const navigation = page.getByRole('navigation', { name: navigationName });
+      const activityDot = navigation.getByTestId('unread-dot-activity');
+      const row = getActivityRows(page).filter({ hasText: name });
+      await expect(activityDot).toBeVisible();
+
+      await navigation.getByRole('link', { name: /^활동/ }).click();
+      await expect(page).toHaveURL(/\/activity$/);
+      await expect(row).toBeVisible();
+      await expect(activityDot).toHaveCount(0);
+      await expect(navigation.getByRole('link', { name: '활동', exact: true })).toBeVisible();
+
+      const waitForUnreadCount = () =>
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            response.url().endsWith('/api/notifications/unread-count') &&
+            response.ok(),
+        );
+      await Promise.all([waitForUnreadCount(), page.reload()]);
+      await expect(row).toBeVisible();
+      await expect(activityDot).toHaveCount(0);
+
+      await navigation.getByRole('link', { name: /^검색/ }).click();
+      await expect(page).toHaveURL(/\/search$/);
+      await Promise.all([waitForUnreadCount(), page.goto('/')]);
+      await waitForAppReady(page);
+      await expect(navigation.getByRole('link', { name: '활동', exact: true })).toBeVisible();
+      await expect(activityDot).toHaveCount(0);
+    });
 
     test('칩을 누르면 ?tab=이 바뀌고 그 종류의 알림만 보이며, 행은 대상 화면 링크다', async ({ browser, page }) => {
       const { row, id, name } = await openActivity(browser, page);

@@ -1,7 +1,11 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { getNotificationListQueryKey } from '@/entities/notification';
+import {
+  getMyUnreadNotificationCountQueryKey,
+  getNotificationListQueryKey,
+  useGetMyUnreadNotificationCount,
+} from '@/entities/notification';
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import { getMeQueryKey, getUserFollowingsQueryKey } from '@/entities/user';
 import { LoginRequired } from '@/features/auth';
@@ -10,8 +14,10 @@ import { useUserBlock, useUserUnblock } from '@/features/user-block';
 import { ApiError } from '@/shared/api/api-error';
 import { customFetch } from '@/shared/api/custom-fetch';
 import { FakeEventSource } from '@/shared/api/fake-event-source';
+import type { MarkAllNotificationsReadResponse } from '@/shared/api/generated';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
+import { toast } from '@/shared/ui/toast';
 import { ActivityView } from '@/views/activity/ui/activity-view';
 
 jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
@@ -27,6 +33,10 @@ const client = getQueryClient();
 const originalEventSource = globalThis.EventSource;
 const request = jest.mocked(customFetch);
 const load = jest.fn<Promise<unknown>, [cursor: string | null, size: string | null]>();
+const loadCount = jest.fn<Promise<number>, []>();
+const markAll = jest.fn<Promise<MarkAllNotificationsReadResponse>, []>();
+const readAt = '2026-12-25T01:52:00.123456Z';
+const earlier = '2026-12-25T01:52:00Z';
 const rows = Array.from({ length: 25 }, (_, index) =>
   createNotification({ id: String(index), type: 'FOLLOWER_POST', actionText: `새 글 ${index + 1}` }),
 );
@@ -55,10 +65,12 @@ beforeEach(() => {
   mockTab = '';
   client.setQueryData(getMeQueryKey(), { data: { id: 'me' } });
   load.mockReset();
+  loadCount.mockReset().mockImplementation(async () => (markAll.mock.calls.length ? 0 : 25));
+  markAll.mockReset().mockResolvedValue({ readAt });
   request.mockReset().mockImplementation(async (url) => {
     const { pathname, searchParams } = new URL(url);
-    if (pathname === '/api/notifications/unread-count') return { data: { unreadCount: 25 } };
-    if (pathname === '/api/notifications/read') return { data: { notifications: [] } };
+    if (pathname === '/api/notifications/unread-count') return { data: { unreadCount: await loadCount() } };
+    if (pathname === '/api/notifications/read-all') return { data: await markAll() };
     if (pathname === '/api/users/author/ban') return {};
     if (pathname === '/api/users/me') return { data: { id: 'me' } };
     if (pathname === '/api/notifications') return load(searchParams.get('cursor'), searchParams.get('size'));
@@ -68,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.EventSource = originalEventSource;
+  toast.dismiss();
   jest.restoreAllMocks();
   jest.useRealTimers();
   client.clear();
@@ -99,6 +112,165 @@ const requestedCategories = () =>
     .map(([url]) => new URL(url))
     .filter(({ pathname }) => pathname === '/api/notifications')
     .map(({ searchParams }) => searchParams.get('category'));
+
+const listKey = getNotificationListQueryKey({ size: 20, viewerId: 'me' });
+const expectUnreadCount = (unreadCount: number) =>
+  expect(client.getQueryData(getMyUnreadNotificationCountQueryKey())).toMatchObject({ data: { unreadCount } });
+const dotId = 'activity-unread-dot';
+const dots = () => screen.queryAllByTestId(dotId);
+const asRead = (row: typeof reply, at = readAt) => ({ ...row, isRead: true, readAt: at });
+const cachedPage = (content: typeof rows) => ({ pages: [page(content)], pageParams: [undefined] });
+const cachedReadTimes = (key: typeof listKey) =>
+  client.getQueryData<ReturnType<typeof cachedPage>>(key)?.pages[0].data.content.map((row) => row.readAt);
+
+async function openAndRead(row = reply) {
+  const reachEnd = openActivity();
+  expect(await screen.findByText(row.actionText)).toBeVisible();
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  return reachEnd;
+}
+
+it('활동을 열면 한 번에 읽고, 안 읽은 수가 0이 되어도 새 알림 두 개에만 점이 남는다', async () => {
+  const pending = Promise.withResolvers<MarkAllNotificationsReadResponse>();
+  markAll.mockReturnValueOnce(pending.promise);
+  const recount = Promise.withResolvers<number>();
+  loadCount.mockResolvedValueOnce(2).mockReturnValue(recount.promise);
+  const old = asRead(rows[2], earlier);
+  const replyKey = getNotificationListQueryKey({ size: 20, viewerId: 'me', category: 'REPLY' });
+  client.setQueryData(replyKey, cachedPage([reply]));
+  load.mockResolvedValue(page([rows[0], reply, old]));
+
+  openActivity();
+  await screen.findByText(old.actionText);
+  expect(dots()).toHaveLength(2);
+  await waitFor(() => expect(markAll).toHaveBeenCalledTimes(1));
+  const options = request.mock.calls.find(([url]) => url.endsWith('/notifications/read-all'))?.[1];
+  expect(options?.method).toBe('PATCH');
+  expect(options?.body).toBeUndefined();
+
+  pending.resolve({ readAt });
+  await waitFor(() => expect(loadCount).toHaveBeenCalledTimes(2));
+  expectUnreadCount(0);
+  expect(cachedReadTimes(listKey)).toEqual([readAt, readAt, earlier]);
+  expect(cachedReadTimes(replyKey)).toEqual([readAt]);
+  recount.resolve(0);
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(dots()).toHaveLength(2);
+  expect(screen.getByRole('link', { name: /새 글 3/ })).not.toHaveAccessibleName(/새 알림/);
+  expect(markAll).toHaveBeenCalledTimes(1);
+});
+
+it('이어서 받은 스무 개 중 이번에 읽은 알림에만 점이 있고 같은 초에 먼저 읽은 알림에는 없다', async () => {
+  const next = first.data.content.map((row, index) =>
+    asRead({ ...row, id: `next-${row.id}`, actionText: `다음 ${row.actionText}` }, index === 0 ? readAt : earlier),
+  );
+  load.mockResolvedValueOnce(first).mockResolvedValueOnce(page(next));
+  const reachEnd = await openAndRead(rows[19]);
+
+  reachEnd();
+  await screen.findByText(next[19].actionText);
+
+  const appended = screen.getAllByRole('listitem').slice(20);
+  expect(appended).toHaveLength(20);
+  expect(within(appended[0]).getByTestId(dotId)).toBeVisible();
+  for (const item of appended.slice(1)) expect(within(item).queryByTestId(dotId)).toBeNull();
+  expect(dots()).toHaveLength(21);
+  expect(markAll).toHaveBeenCalledTimes(1);
+});
+
+it('활동을 떠났다가 다시 열면 지난 알림에 점이 없고 읽음 요청도 더 보내지 않는다', async () => {
+  load.mockImplementation(async () => page([markAll.mock.calls.length ? asRead(reply) : reply]));
+  await openAndRead();
+  expect(dots()).toHaveLength(1);
+
+  cleanup();
+  jest.useFakeTimers();
+  openActivity();
+  await act(() => jest.advanceTimersByTimeAsync(0));
+
+  expect(screen.getByText(reply.actionText)).toBeVisible();
+  expect(dots()).toHaveLength(0);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(markAll).toHaveBeenCalledTimes(1);
+});
+
+it('지난 목록을 먼저 보여 주되 새 목록을 기다리는 중이나 조회에 실패한 뒤에는 읽음을 요청하지 않는다', async () => {
+  jest.useFakeTimers();
+  const pending = Promise.withResolvers<unknown>();
+  client.setQueryData(listKey, cachedPage([reply]));
+  load.mockReturnValue(pending.promise);
+
+  openActivity();
+  expect(screen.getByText(reply.actionText)).toBeVisible();
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  expect(markAll).not.toHaveBeenCalled();
+  pending.reject(serverError);
+  await act(() => jest.advanceTimersByTimeAsync(0));
+
+  expect(client.getQueryState(listKey)?.status).toBe('error');
+  expect(screen.getByText(reply.actionText)).toBeVisible();
+  expect(markAll).not.toHaveBeenCalled();
+});
+
+it('활동을 보는 중 새 알림이 오면 한 번 더 읽고 먼저 본 알림과 새 알림에 모두 점이 남는다', async () => {
+  FakeEventSource.install();
+  render(<RealtimeConnection />, { wrapper: ReactQueryProvider });
+  loadCount.mockResolvedValue(0);
+  const later = '2026-12-25T01:53:00Z';
+  markAll.mockResolvedValueOnce({ readAt }).mockResolvedValue({ readAt: later });
+  load.mockResolvedValueOnce(page([reply])).mockResolvedValue(page([rows[0], asRead(reply)]));
+  await openAndRead();
+  const initialRequests = markAll.mock.calls.length;
+
+  act(() => FakeEventSource.active[0].receive('notification-unread-count-changed', { unreadCount: 1 }));
+
+  await screen.findByText(rows[0].actionText);
+  await waitFor(() => expect(markAll).toHaveBeenCalledTimes(2));
+  expect(initialRequests).toBe(1);
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(dots()).toHaveLength(2);
+  expect(screen.getAllByRole('link', { name: /새 알림/ })).toHaveLength(2);
+  expect(cachedReadTimes(listKey)).toEqual([later, readAt]);
+  expectUnreadCount(0);
+});
+
+it('읽음 저장에 실패해도 다시 요청하거나 알리지 않고 목록과 점을 유지한다', async () => {
+  jest.useFakeTimers();
+  loadCount.mockResolvedValue(2);
+  markAll.mockRejectedValue(serverError);
+  load.mockResolvedValue(page([reply, rows[0]]));
+
+  await openAndRead();
+  expect(markAll).toHaveBeenCalledTimes(1);
+  await act(() => jest.runOnlyPendingTimersAsync());
+
+  expect(markAll).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(reply.actionText)).toBeVisible();
+  expect(screen.getByText(rows[0].actionText)).toBeVisible();
+  expect(dots()).toHaveLength(2);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(failure)).toBeNull();
+  expect(toast.getToasts()).toHaveLength(0);
+  expectUnreadCount(2);
+});
+
+it('사람을 차단한 뒤와 차단을 푼 뒤 각각 안 읽은 수를 다시 조회한다', async () => {
+  loadCount.mockResolvedValueOnce(1).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+  const params = { userId: 'author', onSuccess: jest.fn(), onError: jest.fn() };
+  const useActions = () => ({ ...useUserBlock(params), ...useUserUnblock(params) });
+  const { result } = renderHook(useActions, { wrapper: ReactQueryProvider });
+  const { result: count } = renderHook(useGetMyUnreadNotificationCount, { wrapper: ReactQueryProvider });
+  await waitFor(() => expect(count.current.data).toBe(1));
+
+  await act(() => result.current.blockUser());
+  await waitFor(() => expect(count.current.data).toBe(0));
+  expect(loadCount).toHaveBeenCalledTimes(2);
+
+  await act(() => result.current.unblockUser());
+  await waitFor(() => expect(count.current.data).toBe(1));
+  expect(loadCount).toHaveBeenCalledTimes(3);
+  expect(params.onError).not.toHaveBeenCalled();
+});
 
 it('멘션이 없으면 멘션 알림이 아직 없다고 안내한다', async () => {
   load.mockResolvedValue(page([]));
@@ -176,7 +348,7 @@ it('답글에서 멘션으로 옮기다 로그인이 만료되면 답글을 숨�
   expect(screen.queryByRole('button', retry)).toBeNull();
 });
 
-it.each(['읽음 처리', '새 알림 수신', '차단', '차단 해제'])(
+it.each(['새 알림 수신', '차단', '차단 해제'])(
   '%s 뒤에는 보고 있는 답글과 다시 연 추천·전체 목록을 모두 새로 조회한다',
   async (action) => {
     const like = createNotification({
@@ -201,13 +373,7 @@ it.each(['읽음 처리', '새 알림 수신', '차단', '차단 해제'])(
     request.mockClear();
     load.mockResolvedValue(page([]));
 
-    if (action === '읽음 처리') {
-      fireEvent.click(screen.getByRole('button', { name: '모두 읽음' }));
-      await waitFor(() => {
-        const body = request.mock.calls.find(([url]) => url.endsWith('/notifications/read'))?.[1]?.body;
-        expect(body && JSON.parse(String(body)).notificationIds).toEqual([reply.id]);
-      });
-    } else if (action === '새 알림 수신') {
+    if (action === '새 알림 수신') {
       FakeEventSource.install();
       render(<RealtimeConnection />, { wrapper: ReactQueryProvider });
       act(() => FakeEventSource.active[0].receive('notification-unread-count-changed', { unreadCount: 26 }));
@@ -313,26 +479,22 @@ it('처음 읽는 동안 네 행의 뼈대와 불러오는 중 안내가 있다'
 });
 
 it.each([true, false])(
-  '모두 읽으면 두 쪽을 다시 읽고 둘째 쪽이 실패해도 기존 목록만 유지한다 (성공 %s)',
+  '두 쪽을 다시 읽을 때 둘째 쪽이 실패하면 기존 목록과 점을 유지한다 (성공 %s)',
   async (success) => {
     load.mockResolvedValueOnce(first).mockResolvedValueOnce(last);
     const reachEnd = openActivity();
     await screen.findByText('새 글 20');
     reachEnd();
     await screen.findByText('새 글 25');
-    const read = rows.map((row) => ({ ...row, isRead: true }));
+    const read = rows.map((row) => asRead(row, earlier));
     load.mockResolvedValueOnce(page(read.slice(0, 20), 'refreshed'));
     if (success) load.mockResolvedValueOnce(page(read.slice(20)));
     else load.mockRejectedValueOnce(new Error());
 
-    const button = screen.getByRole('button', { name: '모두 읽음' });
-    fireEvent.click(button);
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(4));
-    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await client.refetchQueries({ queryKey: getNotificationListQueryKey() });
+    expect(load).toHaveBeenCalledTimes(4);
     expect(load.mock.calls[3][0]).toBe('refreshed');
 
-    const body = request.mock.calls.find(([url]) => url.endsWith('/notifications/read'))?.[1]?.body;
-    expect(JSON.parse(String(body)).notificationIds).toEqual(rows.map((row) => row.id));
     expectAllRows();
     await waitFor(() => expect(screen.queryAllByTestId('activity-unread-dot')).toHaveLength(success ? 0 : 25));
     expect(screen.queryByText(/알림을 불러오지 못/)).toBeNull();

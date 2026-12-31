@@ -28,7 +28,7 @@ function renderRows(...notifications: ReturnType<typeof createNotification>[]) {
   return render(
     <ReactQueryProvider>
       {notifications.map((notification) => (
-        <ActivityRow key={notification.id} notification={notification} onRead={jest.fn()} />
+        <ActivityRow key={notification.id} notification={notification} isNew={!notification.readAt} />
       ))}
       <Toaster />
     </ReactQueryProvider>,

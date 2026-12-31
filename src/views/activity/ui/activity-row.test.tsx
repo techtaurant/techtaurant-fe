@@ -11,7 +11,7 @@ const renderRow = (notification: ReturnType<typeof createNotification>) => {
   client.setQueryData(getUserFollowingsQueryKey('me'), { data: [] });
   return render(
     <QueryClientProvider client={client}>
-      <ActivityRow notification={notification} onRead={jest.fn()} />
+      <ActivityRow notification={notification} isNew={!notification.readAt} />
     </QueryClientProvider>,
   );
 };
@@ -41,7 +41,7 @@ describe('활동 행', () => {
   });
 
   it('장소와 본문이 없는 팔로우는 첫 줄과 시각만 보인다', () => {
-    const notification = createNotification({ isRead: true });
+    const notification = createNotification({ isRead: true, readAt: '2026-12-25T01:52:00Z' });
     renderRow(Object.assign(notification, { placeText: null, contentPreview: null }));
     const link = screen.getByRole('link');
     expect(link).toHaveTextContent('하나 나를 팔로우해요');

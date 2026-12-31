@@ -20,6 +20,7 @@ export const useGetNotificationList = (viewerId?: string, category?: Category) =
   return useGetMyNotificationsApiInfinite<NotificationListItemResponse[], ApiError>(params, {
     query: {
       queryKey: getNotificationListQueryKey({ ...params, viewerId }),
+      staleTime: 0,
       placeholderData: keepPreviousData,
       getNextPageParam: (lastPage) => lastPage.data?.nextCursor ?? undefined,
       initialPageParam: undefined as string | undefined,
