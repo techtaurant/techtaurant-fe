@@ -1,10 +1,13 @@
 import { focusManager, type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
 
 import { refreshCachedMessages } from '@/entities/message';
+import { BLOCK_TARGET, MASKED_REPLY_TEXT } from '@/entities/message/testing/blockable-conversation';
 import { createMessage } from '@/entities/message/testing/create-message';
 import { getRoomMessagesQueryKey } from '@/entities/room';
 import { createRoom } from '@/entities/room/testing/create-room';
+import { getMeQueryKey } from '@/entities/user';
 import type { ApiResponseRoomTimelineResponse, RoomTimelineResponse } from '@/shared/api/generated';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { RoomConversation } from '@/widgets/room-conversation/ui/room-conversation';
@@ -378,4 +381,170 @@ describe('방 대화 갱신', () => {
     expect(cache(client)?.pages.at(-1)?.data?.hasNext).toBe(false);
     expect(cache(client)?.pages).toHaveLength(2);
   });
+});
+
+describe('펼친 방 대화 갱신', () => {
+  const post = { id: 'post', title: '이전 제목', contentPreview: '', coauthors: [], readingMinutes: 1 };
+  const message = createMessage({ kind: 'POST', content: '', replyCount: 3, post });
+  const openPost = async (masked = false, depth = 1) => {
+    const parent = createMessage({
+      kind: 'REPLY',
+      id: 'parent',
+      content: '상위 답글',
+      replyCount: 3,
+      parentMessageId: message.id,
+      rootMessageId: message.id,
+    });
+    const server = { title: post.title, text: '이전 답글', reads: 0, masked };
+    const gates: { room?: Promise<void>; replies?: Promise<void> } = {};
+    // 마지막 화면만 보면 캐시를 잠깐 그렸다가 지우는 경우를 놓친다.
+    const frames: string[] = [];
+    const capture = () => {
+      frames.push(document.body.innerHTML);
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60000 } } });
+    const login = (id: string) => client.setQueryData(getMeQueryKey(), { data: { id } });
+    login('reader');
+    request.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/view-logs')) return page([]);
+      const content = ['하나째', '둘째', server.text].map((text, index) =>
+        createMessage({
+          kind: 'REPLY',
+          id: 'reply-' + index,
+          content: server.masked ? '' : text,
+          author: server.masked ? message.author : BLOCK_TARGET,
+          isBanned: server.masked,
+          parentMessageId: depth === 1 ? message.id : parent.id,
+          rootMessageId: message.id,
+        }),
+      );
+      if (url.includes('/replies')) {
+        await gates.replies;
+        server.reads++;
+        if (!server.title) return page([], {}, 404);
+        const data = { content, size: 3, hasNext: false, nextCursor: null };
+        return { ...page([]), json: async () => ({ status: 200, data }) };
+      }
+      await gates.room;
+      const root = { ...message, replyCount: depth === 1 ? 3 : 4, post: { ...post, title: server.title } };
+      const replies = content.slice(0, 2);
+      if (depth === 2) replies.unshift(parent);
+      const thread = { message: root, replies, directReplyCount: depth === 1 ? 3 : 1 };
+      return server.title ? page([], { content: [{ ...row('글'), thread }], size: 1 }) : page([]);
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <Profiler id="room" onRender={capture}>
+          <RoomConversation room={room} />
+        </Profiler>
+      </QueryClientProvider>,
+    );
+    await tick();
+    expect(screen.getByText(post.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '답글 1개 더 보기' }));
+    await tick();
+    if (masked) expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+    else expect(screen.getByText('이전 답글')).toBeInTheDocument();
+    return { client, login, server, gates, frames, capture };
+  };
+
+  it.each(['삭제', '비공개 전환', '수정'])('글 %s 뒤 카드와 펼친 답글을 다시 읽는다', async (action) => {
+    // Given
+    const { client, server } = await openPost();
+    server.title = action === '수정' ? '새 제목' : '';
+    server.text = '새로 읽은 답글';
+    // When
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    // Then
+    expect(server.reads).toBe(2);
+    expect(screen.queryByText(post.title)).toBeNull();
+    expect(screen.queryByText('이전 답글')).toBeNull();
+    if (action === '수정') {
+      expect(screen.getByText('새 제목')).toBeInTheDocument();
+      expect(screen.getByText('새로 읽은 답글')).toBeInTheDocument();
+    } else expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('비공개였던 글을 다시 공개하면 방과 답글에서 공개 전 캐시를 쓰지 않는다', async () => {
+    // Given
+    const { client, server } = await openPost();
+    server.title = '';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    expect(screen.queryByRole('article')).toBeNull();
+    // When
+    server.title = '다시 공개한 글';
+    server.text = '다시 공개한 답글';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    // Then
+    expect(screen.getByText(server.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '답글 1개 더 보기' }));
+    expect(screen.queryByText('이전 답글')).toBeNull();
+    await tick();
+    expect(screen.getByText(server.text)).toBeInTheDocument();
+  });
+
+  it('차단과 해제 뒤 미리보기와 펼친 답글에 같은 가림 상태를 적용한다', async () => {
+    // Given
+    const { client, server } = await openPost();
+    // When
+    server.masked = true;
+    await act(() => refreshCachedMessages(client, BLOCK_TARGET.id));
+    await tick();
+    // Then
+    expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+    for (const trace of [...Object.values(BLOCK_TARGET), '하나째', '둘째', '이전 답글']) {
+      expect(document.body.innerHTML).not.toContain(trace);
+    }
+    server.masked = false;
+    server.text = '해제 후 답글';
+    await act(() => refreshCachedMessages(client));
+    await tick();
+    expect(screen.queryByText(MASKED_REPLY_TEXT)).toBeNull();
+    expect(screen.getByText('하나째')).toBeInTheDocument();
+    expect(screen.getByText(server.text)).toBeInTheDocument();
+  });
+
+  const switches = ['둘 다 차단 안 함', '다음 사람만 차단', '앞 사람만 차단'].flatMap((state) =>
+    [1, 2].map((depth) => ({ state, depth })),
+  );
+  it.each(switches)(
+    '같은 방에서 계정 전환 후 앞 사람의 $depth단 답글이나 차단 표시가 잠깐도 남지 않는다 ($state)',
+    async ({ state, depth }) => {
+      // Given
+      const wasMasked = state === '앞 사람만 차단';
+      const { login, server, gates, frames, capture } = await openPost(wasMasked, depth);
+      const timeline = Promise.withResolvers<void>();
+      const replies = Promise.withResolvers<void>();
+      gates.room = timeline.promise;
+      gates.replies = replies.promise;
+      server.masked = state === '다음 사람만 차단';
+      server.text = '새 계정의 답글';
+      // When
+      frames.length = 0;
+      act(() => void login('other'));
+      await tick();
+      capture();
+      await act(async () => timeline.resolve());
+      await tick();
+      const button = screen.queryByRole('button', { name: '답글 1개 더 보기' });
+      if (button) fireEvent.click(button);
+      await tick();
+      capture();
+      await act(async () => replies.resolve());
+      await tick();
+      // Then
+      const old = wasMasked ? [MASKED_REPLY_TEXT] : ['이전 답글'];
+      if (server.masked) old.push('하나째', '둘째', ...Object.values(BLOCK_TARGET));
+      expect(old.filter((trace) => frames.some((frame) => frame.includes(trace)))).toEqual([]);
+      if (server.masked) expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
+      else {
+        expect(screen.getByText('하나째')).toBeInTheDocument();
+        expect(screen.getByText('새 계정의 답글')).toBeInTheDocument();
+      }
+    },
+  );
 });

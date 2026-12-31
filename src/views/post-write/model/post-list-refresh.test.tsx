@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { getMessageRepliesQueryKey } from '@/entities/message';
 import { getPostListQueryKey } from '@/entities/post-list';
+import { getRoomMessagesQueryKey } from '@/entities/room';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { EMPTY_DRAFT } from '@/views/post-write/model/post-draft';
 import { usePostEditAction } from '@/views/post-write/model/use-post-edit-action';
@@ -67,5 +69,27 @@ describe('글을 쓴 뒤의 목록', () => {
     await waitFor(() => expect(mockLeaveTo).toHaveBeenCalledWith('/posts/post-id'));
     expect(postListKeys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated)).toEqual(postListKeys);
     expect(queryClient.getQueryState(userSearchKey)?.isInvalidated).toBe(false);
+  });
+
+  it('글을 수정한 뒤 같은 방과 답글을 다시 열면 수정 전에 읽어 둔 내용이 남지 않는다', async () => {
+    // Given
+    const client = new QueryClient();
+    const keys = [
+      getRoomMessagesQueryKey('room'),
+      getMessageRepliesQueryKey('root', 'root'),
+      getMessageRepliesQueryKey('root', 'parent'),
+    ];
+    keys.forEach((queryKey) => client.setQueryData(queryKey, '수정 전'));
+    const { result } = renderHook(usePostWriteActions, {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    // When
+    act(() => result.current.editPost());
+    await waitFor(() => expect(mockLeaveTo).toHaveBeenCalledWith('/posts/post-id'));
+    // Then
+    const reopened = await Promise.all(
+      keys.map((queryKey) => client.fetchQuery({ queryKey, staleTime: Infinity, queryFn: async () => '수정 후' })),
+    );
+    expect(reopened).toEqual(['수정 후', '수정 후', '수정 후']);
   });
 });
