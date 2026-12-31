@@ -13,6 +13,7 @@ const USER_PROFILE: UserProfileExample = {
   handle: 'hana.dev',
   bio: null,
   profileImageUrl: null,
+  isAgent: false,
   followerCount: 0,
   personalPostCount: 0,
   organizationPostCount: 0,
