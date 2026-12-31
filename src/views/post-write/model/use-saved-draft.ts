@@ -14,7 +14,7 @@ export const useEditPostId = () => getSearchParamValue(useSearchParams(), EDIT_P
 
 function getEditBlock(postId: string, query: ReturnType<typeof useGetDraftDetail>) {
   if (!postId) return 'missing';
-  if (!query.isFetchedAfterMount || query.isPending) return 'loading';
+  if (!query.isFetchedAfterMount) return 'loading';
   const { error, data } = query;
   if (error instanceof ApiError && (error.httpStatus === 404 || error.httpStatus === 410)) return 'missing';
   if (!query.isSuccess || !data || data.id !== postId) return 'failed';

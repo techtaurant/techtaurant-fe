@@ -96,3 +96,45 @@ test('남의 글 수정 주소를 열면 새 글로 바뀌지 않고 안내와 �
   await expectBlocked(page, post.editPath);
   await expect(page.getByRole('link', { name: '글로 돌아가기' })).toHaveAttribute('href', `/posts/${post.id}`);
 });
+
+test('수정 중 권한을 잃으면 나가기를 취소해도 내용이 가려지고 확인해야 글 화면으로 이동한다', async ({ page }) => {
+  // Given
+  const post = await publishOriginal(page.context());
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  await page.goto(post.editPath);
+  const title = page.getByPlaceholder('제목을 입력해주세요');
+  await expect(title).toHaveValue(post.title);
+  const editedTitle = createUniqueName('저장 전');
+  await title.fill(editedTitle);
+  await page.route(`**/api/posts/drafts/${post.id}`, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.canEdit = false;
+    await route.fulfill({ response, json });
+  });
+
+  // When
+  // React Query의 1분 캐시가 만료된 뒤 창으로 돌아와 원문을 다시 읽는다.
+  await page.clock.setFixedTime(now + 61_000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  const notice = page.getByText('이 글을 고칠 수 없어요', { exact: true });
+  const leave = page.getByRole('link', { name: '글로 돌아가기' });
+  const dialog = page.getByRole('alertdialog', { name: '저장하지 않은 내용을 버리고 나갈까요?' });
+  await expect(notice).toBeVisible();
+  await leave.click();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(post.editPath);
+  await dialog.getByRole('button', { name: '계속 머무르기' }).click();
+
+  // Then
+  await expect(dialog).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await expectBlocked(page, post.editPath);
+  for (const text of [post.title, editedTitle, post.content]) {
+    await expect(page.getByText(text, { exact: true })).toHaveCount(0);
+  }
+  await leave.click();
+  await dialog.getByRole('button', { name: '나가기', exact: true }).click();
+  await expect(page).toHaveURL(`/posts/${post.id}`);
+});
