@@ -36,6 +36,8 @@ export function AgentTokenRoomField({ selected, onChange }: Props) {
   const resultIds = new Set(results.map((room) => room.id));
   const rooms = [...selected.filter((room) => !resultIds.has(room.id)), ...results];
   const isUpdating = query.isPlaceholderData || trimmed !== keyword;
+  // 실패한 검색을 다시 시도하면 이전 검색 결과가 임시로 보일 수 있다.
+  const showLoadError = query.isError || (query.isFetched && (!query.data || query.isPlaceholderData));
 
   function loadMore() {
     if (!query.isFetching && !isUpdating) query.fetchNextPage({ cancelRefetch: false });
@@ -73,7 +75,7 @@ export function AgentTokenRoomField({ selected, onChange }: Props) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {query.hasNextPage && !query.isError && (
+        {query.hasNextPage && !showLoadError && (
           <Button
             type="button"
             variant="ghost"
@@ -85,14 +87,14 @@ export function AgentTokenRoomField({ selected, onChange }: Props) {
             {MORE_LABEL}
           </Button>
         )}
-        {query.isError && (
+        {showLoadError && (
           <LoadErrorState
             title={LOAD_ERROR}
             onRetry={query.isFetchNextPageError ? loadMore : () => query.refetch()}
             retryDisabled={query.isFetching}
           />
         )}
-        {query.isPending && <Skeleton role="status" aria-label={LOADING} className="h-11" />}
+        {query.isPending && !showLoadError && <Skeleton role="status" aria-label={LOADING} className="h-11" />}
         {query.isSuccess && !isUpdating && !results.length && <FieldDescription>{EMPTY}</FieldDescription>}
       </div>
     </FieldSet>

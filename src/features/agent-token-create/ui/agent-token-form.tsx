@@ -118,8 +118,8 @@ export function AgentTokenForm({ accountUserId: viewerId, onCreate, isPending, e
             value={accountUserId}
             onValueChange={setAccountUserId}
           >
-            {agents.isPending && <Skeleton role="status" aria-label={AGENTS_LOADING} className="h-5 w-48" />}
-            {(agents.isError || agents.data === null) && (
+            {!agents.isFetched && <Skeleton role="status" aria-label={AGENTS_LOADING} className="h-5 w-48" />}
+            {(agents.isError || (agents.isFetched && !agents.data)) && (
               <LoadErrorState title={AGENTS_ERROR} onRetry={() => agents.refetch()} retryDisabled={agents.isFetching} />
             )}
           </AgentTokenSelectField>
