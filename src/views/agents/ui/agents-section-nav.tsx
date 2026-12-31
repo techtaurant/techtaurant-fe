@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { buttonVariants } from '@/shared/ui/button';
 
 const NAV_LABEL = '이 화면의 구역';
@@ -10,9 +12,9 @@ export function AgentsSectionNav({ sections }: { sections: AgentsSection[] }) {
       <ul className="flex w-max gap-2">
         {sections.map(({ id, title }) => (
           <li key={id}>
-            <a href={`#${id}`} className={buttonVariants({ variant: 'secondary' })}>
+            <Link href={`#${id}`} className={buttonVariants({ variant: 'secondary' })}>
               {title}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
