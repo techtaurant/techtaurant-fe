@@ -17,7 +17,7 @@ const POST: PostManageMenuProps['post'] = {
   id: 'post-id',
   title: '비동기 I/O 켜기',
   status: 'PUBLISHED',
-  author: { id: 'author-id', name: '김디비', profileImageUrl: '' },
+  author: { id: 'author-id', name: '김디비', profileImageUrl: '', isAgent: false },
   canEdit: true,
   canDelete: true,
 };

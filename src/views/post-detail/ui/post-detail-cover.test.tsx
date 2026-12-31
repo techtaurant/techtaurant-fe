@@ -17,7 +17,7 @@ jest.mock('@/views/post-detail/ui/post-detail-article-header', () => ({ PostDeta
 jest.mock('@/views/post-detail/ui/post-detail-toc', () => ({ PostDetailToc: () => null }));
 
 // id의 색 번호는 작성자가 3, 조직이 8이다.
-const author = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c70', name: '하나', profileImageUrl: '' };
+const author = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c70', name: '하나', profileImageUrl: '', isAgent: false };
 const organization = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c75', name: '디비길드' };
 const bodyImage = {
   attachmentId: '0199d3c4-0000-7000-8000-000000000001',

@@ -18,7 +18,7 @@ const createPost = (overrides: Partial<PostDetailResponse> = {}): PostDetailResp
   title: '공개 글 제목',
   content: '# 제목\n\n첫 문장입니다. 두 번째 문장입니다.',
   readingMinutes: 1,
-  author: { id: 'author-id', name: '작성자', profileImageUrl: '' },
+  author: { id: 'author-id', name: '작성자', profileImageUrl: '', isAgent: false },
   tags: [],
   viewCount: 0,
   likeCount: 0,
