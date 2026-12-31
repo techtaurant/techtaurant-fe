@@ -626,7 +626,7 @@ describe('펼친 방 대화 갱신', () => {
     await tick();
     // Then
     expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
-    for (const trace of [...Object.values(BLOCK_TARGET), '하나째', '둘째', '이전 답글']) {
+    for (const trace of [BLOCK_TARGET.id, BLOCK_TARGET.name, BLOCK_TARGET.handle, '하나째', '둘째', '이전 답글']) {
       expect(document.body.innerHTML).not.toContain(trace);
     }
     server.masked = false;
@@ -681,7 +681,7 @@ describe('펼친 방 대화 갱신', () => {
         old.push(post.title);
         expect(screen.getByText(server.title)).toBeInTheDocument();
       }
-      if (server.masked) old.push('하나째', '둘째', ...Object.values(BLOCK_TARGET));
+      if (server.masked) old.push('하나째', '둘째', BLOCK_TARGET.id, BLOCK_TARGET.name, BLOCK_TARGET.handle);
       expect(old.filter((trace) => frames.some((frame) => frame.includes(trace)))).toEqual([]);
       if (server.masked) expect(screen.getAllByText(MASKED_REPLY_TEXT)).toHaveLength(3);
       else {
