@@ -95,3 +95,44 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test('390px에서 40자 이름과 방 10개가 있어도 문서와 토큰 행이 가로로 넘치지 않는다', async ({ context, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAsMember(context, createUniqueName('김하나'));
+  const agentId = await createAgent(context, createUniqueName('문서 도우미'));
+  const tokenName = createUniqueName('요약').padEnd(40, 'W');
+  const roomIds: string[] = [];
+  for (let index = 0; index < 10; index++) {
+    roomIds.push(await createRoom(context, createUniqueName('PostgreSQL')));
+  }
+  await createAgentToken(context, {
+    name: tokenName,
+    accountUserId: agentId,
+    scopes: ['READ', 'REPLY', 'DRAFT'],
+    expiryDays: 365,
+    roomIds,
+  });
+
+  await page.goto('/agents');
+  await waitForAppReady(page);
+  const row = tokenItem(page, tokenName);
+  await expect(row.getByText(tokenName, { exact: true })).toBeVisible();
+  await expect(row.getByRole('link', { name: /^#/ })).toHaveCount(10);
+  await page.evaluate(() => document.fonts.ready);
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+test('토큰 조회 중 로그인이 만료되면 로그인을 안내하고 1단계 제목은 하나만 보인다', async ({ context, page }) => {
+  await loginAsMember(context, createUniqueName('김하나'));
+  await page.route('**/api/agent-tokens', (route) => route.fulfill({ status: 401 }));
+  const list = page.waitForResponse('**/api/agent-tokens');
+
+  await page.goto('/agents');
+  await waitForAppReady(page);
+  expect((await list).status()).toBe(401);
+  await expect(appContent(page).getByText('로그인이 필요해요')).toBeVisible();
+  await expect(appContent(page).getByRole('button', { name: '로그인', exact: true })).toBeEnabled();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+});
