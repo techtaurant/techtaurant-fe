@@ -2,6 +2,7 @@
 
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { getAgentTokenListQueryKey } from '@/entities/agent-token';
 import { uploadAttachment } from '@/entities/attachment';
 import { getMessagesQueryKey } from '@/entities/message';
 import { getMeQueryKey, getUserProfileImageQueryKey, getUserProfileQueryKey, updateMe } from '@/entities/user';
@@ -13,6 +14,7 @@ import {
   type UpdateUserRequest,
   type UserResponse,
 } from '@/shared/api/generated';
+import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 import {
   refreshCachedFollowLists,
   refreshCachedPostLists,
@@ -98,6 +100,7 @@ export const useUpdateMyProfile = () => {
     onSuccess: async (savedUser, { userId, imageFile }) => {
       if (savedUser) await cacheSavedUser(queryClient, savedUser, imageFile !== null);
 
+      void refetchWithNewRequest(queryClient, getAgentTokenListQueryKey(userId));
       void queryClient.invalidateQueries({ queryKey: getMessagesQueryKey() });
       void refreshCachedPostLists(queryClient);
       void refreshCachedSearchUserLists(queryClient);
