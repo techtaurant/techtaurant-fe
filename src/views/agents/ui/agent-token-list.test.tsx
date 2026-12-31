@@ -122,6 +122,26 @@ it('토큰이 하나도 없으면 연결된 토큰이 없다고 안내한다', a
   expect(screen.queryByText(failure)).toBeNull();
 });
 
+it('빈 카드에서 첫 토큰을 만들면 목록을 다시 읽은 뒤에도 창을 닫을 때까지 원문이 보인다', async () => {
+  const user = userEvent.setup();
+  const secret = 'bz_live_fake_first_token';
+  openList([]);
+  await user.click(await screen.findByRole('button', { name: '새 토큰 만들기' }));
+  await user.type(screen.getByRole('textbox', { name: '이름' }), mine.name);
+  jest.mocked(customFetch).mockResolvedValueOnce({ data: { id: mine.id, token: secret } });
+  load.mockResolvedValue([mine]);
+  await user.click(screen.getByRole('button', { name: '만들기' }));
+
+  await waitFor(() => expect(client.getQueryData(getAgentTokenListQueryKey(me.id))).toEqual([mine]));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  expect(screen.getByText(secret)).toBeVisible();
+  expect(screen.getByRole('button', { name: '토큰 원문 복사' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: '닫기' }));
+  expect(await row(mine.name)).toBeVisible();
+  expect(screen.queryByText(secret)).toBeNull();
+});
+
 it('첫 조회에 실패하면 빈 상태 대신 실패를 알리고 다시 시도를 누르면 토큰을 다시 읽는다', async () => {
   load.mockRejectedValueOnce(new ApiError({ httpStatus: 500 }));
   openList();

@@ -182,6 +182,31 @@ it('응답 전에 Esc와 만들기를 다시 눌러도 창이 열려 있고 요�
   expect(create).toHaveBeenCalledTimes(1);
 });
 
+it('만들기 응답을 기다리는 동안 중복 요청을 막고 실패해도 초점이 남아 Enter로 다시 시도할 수 있다', async () => {
+  const pending = Promise.withResolvers<typeof created>();
+  create.mockReturnValueOnce(pending.promise);
+  const { user } = await open();
+  await user.type(input(), name);
+  const confirm = submit();
+  button('취소').focus();
+  await user.tab();
+  expect(confirm).toHaveFocus();
+
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'true'));
+  expect(confirm).not.toHaveAttribute('disabled');
+  expect(confirm).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(create).toHaveBeenCalledTimes(1);
+
+  await act(async () => pending.reject(new ApiError({ httpStatus: 500 })));
+  expect(await screen.findByText('토큰을 만들지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+  expect(confirm).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText(secret)).toBeVisible();
+  expect(create).toHaveBeenCalledTimes(2);
+});
+
 it('토큰 한도를 넘으면 창 안에 이유를 알리고 이름과 변경한 범위를 유지한다', async () => {
   create.mockRejectedValueOnce(new ApiError({ httpStatus: 409, customStatusCode: 13011 }));
   const { user, dialog } = await open();
