@@ -11,9 +11,15 @@ import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-pro
 import { ModalProvider } from '@/shared/ui/modal';
 import { toast, Toaster } from '@/shared/ui/toast';
 
-const ME = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c70', name: '하나', handle: 'hana.dev' };
-const MINSU = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c71', name: '김디비', handle: 'minsu.db' };
-export const BLOCK_TARGET = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c72', name: '프론트준', handle: 'front.jun' };
+const ME = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c70', name: '하나', handle: 'hana.dev', isAgent: false };
+const MINSU = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c71', name: '김디비', handle: 'minsu.db', isAgent: false };
+export const BLOCK_TARGET = {
+  id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c72',
+  name: '프론트준',
+  handle: 'front.jun',
+  isAgent: false,
+};
+export const BLOCK_TARGET_TRACES = [BLOCK_TARGET.id, BLOCK_TARGET.name, BLOCK_TARGET.handle];
 export const MASKED_REPLY_TEXT = '차단한 사용자의 답글이에요';
 export const LOAD_FAILED_TEXT = '대화를 불러오지 못했어요';
 // 이 대화에는 차단할 사람이 나오지 않는다.
@@ -206,5 +212,5 @@ export const flushQueryUpdates = () => act(() => new Promise<void>((resolve) => 
 // 이름, 아이디, 프로필 링크 가운데 하나라도 대화에 남아 있는지 본다.
 export const isTargetShown = () => {
   const { innerHTML } = screen.getByRole('region', { name: '대화' });
-  return Object.values(BLOCK_TARGET).some((trace) => innerHTML.includes(trace));
+  return BLOCK_TARGET_TRACES.some((trace) => innerHTML.includes(trace));
 };

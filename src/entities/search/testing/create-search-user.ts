@@ -1,7 +1,13 @@
 import type { SearchUserResponse } from '@/shared/api/generated';
 
 const SEARCH_USER = {
-  user: { id: '01a2bde1-eca1-7b2e-90d1-22150c7d3916', name: '김디비', handle: 'dbmin', profileImageUrl: null },
+  user: {
+    id: '01a2bde1-eca1-7b2e-90d1-22150c7d3916',
+    name: '김디비',
+    handle: 'dbmin',
+    profileImageUrl: null,
+    isAgent: false,
+  },
   excerpt: null,
   followerCount: 1204,
 };
