@@ -32,9 +32,9 @@ export function AgentTokenList() {
 }
 
 function AccountTokenList({ viewerId }: { viewerId: string }) {
-  const { data: tokens, error, isFetched, isFetching, refetch } = useGetAgentTokenList(viewerId);
+  const { data: tokens, isFetched, isFetching, refetch } = useGetAgentTokenList(viewerId);
 
-  if (error?.httpStatus === 401) return <LoginPrompt />;
+  if (tokens === null) return <LoginPrompt />;
   if (!isFetched) return <AgentTokenListSkeleton />;
   if (!tokens) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
