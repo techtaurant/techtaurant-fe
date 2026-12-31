@@ -2,12 +2,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { TokenScopeBadge } from '@/entities/agent-token';
+import { RevokeAgentTokenButton } from '@/features/agent-token-revoke';
 import type { AgentTokenResponse } from '@/shared/api/generated';
 import { getProfilePath, getRoomPath } from '@/shared/config/navigation';
 import { formatDisplayTime, formatMonthDay } from '@/shared/lib/format-date';
 import { AgentBadge } from '@/shared/ui/agent-badge';
 import { Badge } from '@/shared/ui/badge';
-import { Item, ItemContent, ItemTitle } from '@/shared/ui/item';
+import { Item, ItemActions, ItemContent, ItemTitle } from '@/shared/ui/item';
 
 const HIDDEN_SECRET_MARK = '••••••••';
 const HIDDEN_SECRET_LABEL = '뒷자리는 가려 둠';
@@ -36,6 +37,9 @@ export function AgentTokenItem({ token }: { token: AgentTokenResponse }) {
           <span className="sr-only"> {HIDDEN_SECRET_LABEL}</span>
         </p>
       </ItemContent>
+      <ItemActions>
+        <RevokeAgentTokenButton token={token} />
+      </ItemActions>
       <div className="flex min-w-0 basis-full flex-col gap-3">
         <dl className="flex flex-col gap-2">
           <TokenDetailRow term={ACCOUNT_LABEL}>
