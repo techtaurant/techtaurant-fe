@@ -16,6 +16,7 @@ describe('countSearchResults', () => {
         posts: { totalCount: 5, content: [] },
         organizations: { totalCount: 1, content: [] },
       }),
+      messages: { totalCount: 3, content: [] },
       links: { totalCount: 7, content: [] },
     };
 

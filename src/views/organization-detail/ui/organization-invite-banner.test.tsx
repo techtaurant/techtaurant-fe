@@ -22,7 +22,12 @@ function createInvite(organizationId = organization.id): ReceivedOrganizationInv
     inviteId: `invite-${organizationId}`,
     organizationId,
     organizationName: organization.name,
-    inviter: { id: 'admin', name: organizationId === organization.id ? '코틀린김' : '다른 사람', handle: 'kotlin' },
+    inviter: {
+      id: 'admin',
+      name: organizationId === organization.id ? '코틀린김' : '다른 사람',
+      handle: 'kotlin',
+      isAgent: false,
+    },
     role: 'MEMBER',
     invitedAt: new Date(invitedAt).toISOString(),
     expiresAt: new Date(invitedAt + 7 * 86400000).toISOString(),

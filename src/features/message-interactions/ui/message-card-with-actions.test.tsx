@@ -12,8 +12,8 @@ import { toast, Toaster } from '@/shared/ui/toast';
 
 jest.mock('@/entities/user/lib/start-google-login', () => ({ startGoogleLogin: jest.fn() }));
 
-const HANA = { id: 'hana', name: '하나', handle: 'hana.dev' };
-const MINSU = { id: 'minsu', name: '민수', handle: 'minsu' };
+const HANA = { id: 'hana', name: '하나', handle: 'hana.dev', isAgent: false };
+const MINSU = { id: 'minsu', name: '민수', handle: 'minsu', isAgent: false };
 const ROOMS = [{ id: 'db', name: 'PostgreSQL' }];
 const POST = { id: 'post-1', title: '체크포인트 튜닝', contentPreview: '', coauthors: [], readingMinutes: 5 };
 const MESSAGE = createMessage({ id: 'root', author: HANA, rooms: ROOMS, content: '맨 위 메시지' });

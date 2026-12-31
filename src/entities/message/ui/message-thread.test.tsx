@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { refreshCachedMessages } from '@/entities/message/lib/refresh-cached-messages';
 import {
   BLOCK_TARGET,
+  BLOCK_TARGET_TRACES,
   flushQueryUpdates,
   MASKED_REPLY_TEXT,
   setUpBlockableServer,
@@ -24,7 +25,7 @@ const reply = (id: string, parent = root, replyCount = 0) =>
     parentMessageId: parent.id,
     replyCount,
     parentAuthor: parent === root ? null : parent.author,
-    author: { id: 'user-' + id, name: id + '님', handle: id },
+    author: { id: 'user-' + id, name: id + '님', handle: id, isAgent: false },
   });
 const first = reply('first', root, 4);
 const second = reply('second');
@@ -349,7 +350,7 @@ it('1단을 접고 같은 수의 새 미리보기를 받으면 펼친 2단의 �
   });
   expect(ids()).toEqual(['first', 'before', 'visible', 'extra', 'second']);
   for (const old of [before, visible, extra]) expect(screen.queryByText(old.content)).toBeNull();
-  for (const trace of Object.values(BLOCK_TARGET)) expect(screen.getByRole('article').innerHTML).not.toContain(trace);
+  for (const trace of BLOCK_TARGET_TRACES) expect(screen.getByRole('article').innerHTML).not.toContain(trace);
   expect(inner).toHaveAttribute('aria-expanded', 'true');
   expect(changed.mock.calls).toEqual([[true]]);
 });
@@ -501,6 +502,6 @@ it('펼쳐서 읽은 답글도 차단하면 작성자와 본문이 가려지고 
   expect(await screen.findByText(MASKED_REPLY_TEXT)).toBeVisible();
   expect(requests).toEqual([readChildren, readChildren]);
   const article = screen.getByRole('article');
-  for (const trace of Object.values(BLOCK_TARGET)) expect(article.innerHTML).not.toContain(trace);
+  for (const trace of BLOCK_TARGET_TRACES) expect(article.innerHTML).not.toContain(trace);
   expect(screen.queryByText('last')).toBeNull();
 });

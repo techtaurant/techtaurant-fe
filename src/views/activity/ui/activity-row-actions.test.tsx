@@ -13,9 +13,12 @@ import { ActivityRow } from '@/views/activity/ui/activity-row';
 
 jest.mock('@/shared/api/custom-fetch', () => ({ customFetch: jest.fn() }));
 
-const jun = { id: 'jun', name: '프론트준', handle: 'frontjun' };
+const jun = { id: 'jun', name: '프론트준', handle: 'frontjun', isAgent: false };
 const follow = createNotification({ actor: jun });
-const otherFollow = createNotification({ id: 'other', actor: { id: 'ferris', name: '페리스', handle: 'ferris' } });
+const otherFollow = createNotification({
+  id: 'other',
+  actor: { id: 'ferris', name: '페리스', handle: 'ferris', isAgent: false },
+});
 const followButton = { name: '프론트준 님 맞팔로우' };
 const followingJun = { data: [{ userId: jun.id }] };
 const client = getQueryClient();

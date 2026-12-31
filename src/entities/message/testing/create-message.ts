@@ -20,6 +20,7 @@ const MESSAGE: MessageExample = {
     name: '하나',
     handle: 'hana.dev',
     profileImageUrl: null,
+    isAgent: false,
   },
   rooms: [{ id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c80', name: 'PostgreSQL' }],
   content: '체크포인트 간격을 늘렸더니 쓰기가 고르게 퍼졌어요',
