@@ -59,7 +59,11 @@ afterEach(() => client.clear());
 
 function openList(tokens: AgentTokenResponse[] = [mine]) {
   load.mockResolvedValue(tokens);
-  render(
+  return renderList();
+}
+
+function renderList() {
+  return render(
     <LoginRequired>
       <AgentTokenList />
     </LoginRequired>,
@@ -211,6 +215,186 @@ it.each(['내 정보', '토큰 목록'])('%s 재조회 중 로그인이 만료�
 
   expect(await screen.findByText('로그인이 필요해요')).toBeVisible();
   expect(screen.queryByText(mine.name)).toBeNull();
+});
+
+describe('로그인 만료 뒤 토큰 목록', () => {
+  const login = '로그인이 필요해요';
+  const expired = new ApiError({ httpStatus: 401 });
+  const serverError = new ApiError({ httpStatus: 500 });
+  const readMe = jest.fn<Promise<typeof me>, []>();
+
+  beforeEach(() => {
+    client.removeQueries({ queryKey: getMeQueryKey() });
+    readMe.mockReset().mockResolvedValue(me);
+    jest.mocked(customFetch).mockImplementation(async (url) => {
+      if (url.endsWith('/api/users/me')) return { data: await readMe() };
+      if (url.endsWith('/api/agent-tokens')) return { data: await load() };
+      throw new Error(url);
+    });
+  });
+
+  async function expireLogin(target: '내 정보' | '토큰 목록') {
+    const view = openList();
+    expect(await row(mine.name)).toBeVisible();
+    const profile = target === '내 정보';
+    if (profile) readMe.mockRejectedValueOnce(expired);
+    else load.mockRejectedValueOnce(expired);
+    await client.refetchQueries({ queryKey: profile ? getMeQueryKey() : getAgentTokenListQueryKey(me.id) });
+    expect(await screen.findByText(login)).toBeVisible();
+    expect(screen.queryByText(mine.name)).toBeNull();
+    load.mockClear();
+    return view;
+  }
+
+  // 응답 뒤 다음 차례에 전달되는 화면 갱신까지 기다린다.
+  async function flushUpdates() {
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  }
+
+  function expectLoginPrompt() {
+    expect(screen.queryByText(mine.name)).toBeNull();
+    expect(screen.queryByText(failure)).toBeNull();
+    expect(screen.getByText(login)).toBeVisible();
+  }
+
+  it.each([
+    ['서버 오류', serverError],
+    ['네트워크 오류', new TypeError('연결 실패')],
+  ] as const)('토큰을 다시 읽다가 %s가 나도 이전 목록이 보이지 않는다', async (_, error) => {
+    await expireLogin('토큰 목록');
+    load.mockRejectedValue(error);
+
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await flushUpdates();
+
+    expectLoginPrompt();
+  });
+
+  it('창에 돌아와 토큰을 다시 읽는 동안 로그인을 안내하고 성공하면 새 목록을 보인다', async () => {
+    await expireLogin('토큰 목록');
+    const pending = Promise.withResolvers<AgentTokenResponse[]>();
+    load.mockReturnValue(pending.promise);
+
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await flushUpdates();
+    expectLoginPrompt();
+
+    pending.resolve([agent]);
+    expect(await row(agent.name)).toBeVisible();
+    expect(screen.queryByText(mine.name)).toBeNull();
+    expect(screen.queryByText(login)).toBeNull();
+  });
+
+  it('화면을 다시 열어 토큰 조회에 실패해도 이전 목록이 보이지 않는다', async () => {
+    const view = await expireLogin('토큰 목록');
+    view.unmount();
+    load.mockRejectedValue(serverError);
+
+    renderList();
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await flushUpdates();
+
+    expect(screen.queryByText(mine.name)).toBeNull();
+  });
+
+  it('다른 화면에서 로그인이 만료되고 내 정보 조회도 실패하면 돌아와도 이전 목록이 보이지 않는다', async () => {
+    const view = openList();
+    expect(await row(mine.name)).toBeVisible();
+    view.unmount();
+
+    readMe.mockRejectedValueOnce(expired).mockRejectedValue(serverError);
+    const profile = { queryKey: getMeQueryKey() };
+    await expect(client.refetchQueries(profile, { throwOnError: true })).rejects.toBe(expired);
+    await expect(client.refetchQueries(profile, { throwOnError: true })).rejects.toBe(serverError);
+
+    const pending = Promise.withResolvers<AgentTokenResponse[]>();
+    load.mockClear().mockReturnValue(pending.promise);
+    renderList();
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    await flushUpdates();
+    const whileLoading = screen.queryByText(mine.name);
+
+    await act(async () => pending.reject(serverError));
+    await flushUpdates();
+    const afterFailure = screen.queryByText(mine.name);
+    expect({ whileLoading, afterFailure }).toEqual({ whileLoading: null, afterFailure: null });
+  });
+
+  describe.each(['같은 화면에서', '화면을 다시 열어'])('%s 내 정보를 다시 읽지 못한 경우', (when) => {
+    let pending: PromiseWithResolvers<AgentTokenResponse[]>;
+
+    beforeEach(async () => {
+      const view = await expireLogin('내 정보');
+      readMe.mockClear().mockRejectedValue(serverError);
+      pending = Promise.withResolvers<AgentTokenResponse[]>();
+      load.mockReturnValue(pending.promise);
+
+      if (when === '화면을 다시 열어') {
+        view.unmount();
+        renderList();
+      } else {
+        await client.refetchQueries({ queryKey: getMeQueryKey() });
+      }
+      await waitFor(() => expect(readMe).toHaveBeenCalled());
+      await waitFor(() => expect(load).toHaveBeenCalled());
+      await flushUpdates();
+    });
+
+    it('토큰을 다시 읽는 동안 이전 목록이 보이지 않는다', () => {
+      expect(screen.queryByText(mine.name)).toBeNull();
+    });
+
+    it('토큰 조회도 실패하면 이전 목록이 보이지 않는다', async () => {
+      await act(async () => pending.reject(serverError));
+      await flushUpdates();
+
+      expect(screen.queryByText(mine.name)).toBeNull();
+    });
+
+    it('토큰 조회가 성공하면 새로 받은 목록을 보인다', async () => {
+      await act(async () => pending.reject(serverError));
+      await flushUpdates();
+      load.mockResolvedValue([agent]);
+      fireEvent(window, new Event('visibilitychange'));
+
+      expect(await row(agent.name)).toBeVisible();
+      expect(screen.queryByText(mine.name)).toBeNull();
+      expect(screen.queryByText(login)).toBeNull();
+    });
+  });
+
+  it.each(['내 정보', '토큰 목록'])(
+    '첫 %s 조회에서 로그인이 만료되면 다시 읽는 동안에도 로그인을 안내한다',
+    async (target) => {
+      const read = target === '내 정보' ? readMe : load;
+      const pending = Promise.withResolvers<never>();
+      read.mockRejectedValueOnce(expired).mockReturnValueOnce(pending.promise);
+      openList();
+      expect(await screen.findByText(login)).toBeVisible();
+
+      fireEvent(window, new Event('visibilitychange'));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await flushUpdates();
+      expectLoginPrompt();
+    },
+  );
+
+  it.each(['내 정보', '토큰 목록'])(
+    '첫 %s 조회에서 로그인이 만료되고 다시 읽기에 실패해도 로그인을 안내한다',
+    async (target) => {
+      const read = target === '내 정보' ? readMe : load;
+      read.mockRejectedValueOnce(expired).mockRejectedValueOnce(serverError);
+      openList();
+      expect(await screen.findByText(login)).toBeVisible();
+
+      fireEvent(window, new Event('visibilitychange'));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await flushUpdates();
+      expectLoginPrompt();
+    },
+  );
 });
 
 it('프로필에서 이름을 저장하면 열어 둔 토큰 목록을 다시 읽어 새 이름을 보인다', async () => {
