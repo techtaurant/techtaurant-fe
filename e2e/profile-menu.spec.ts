@@ -50,7 +50,7 @@ async function heightsOf(locators: Locator[]) {
 test.describe('내 프로필 메뉴 데스크톱 1440px', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test('사이드바 맨 아래 내 프로필 버튼이 머리, 세 묶음이 있는 메뉴를 연다', async ({ context, page }) => {
+  test('사이드바 맨 아래 내 프로필 버튼이 머리, 네 묶음이 있는 메뉴를 연다', async ({ context, page }) => {
     const myName = await loginAsNewMember(context);
     await page.goto('/');
 
@@ -59,7 +59,7 @@ test.describe('내 프로필 메뉴 데스크톱 1440px', () => {
     const menu = profileMenu(page);
     await expect(menu).toBeVisible();
     await expect(menu.getByText(myName, { exact: true })).toBeVisible();
-    for (const groupName of ['내 콘텐츠', '화면 모드', '계정']) {
+    for (const groupName of ['내 콘텐츠', '도구', '화면 모드', '계정']) {
       await expect(menu.getByRole('group', { name: groupName })).toBeVisible();
     }
     await expect(menu.getByRole('menuitem', { name: '임시 저장 글' })).toHaveAttribute('href', '/write/drafts');
@@ -70,6 +70,17 @@ test.describe('내 프로필 메뉴 데스크톱 1440px', () => {
   });
 
   test('메뉴 항목을 누르면 그 화면으로 가고 메뉴가 닫힌다', async ({ context, page }) => {
+    const myName = await loginAsNewMember(context);
+    await page.goto('/');
+    await sidebarProfileButton(page, myName).click();
+
+    await profileMenu(page).getByRole('menuitem', { name: '에이전트와 토큰' }).click();
+
+    await expect(page).toHaveURL('/agents');
+    await expect(profileMenu(page)).toBeHidden();
+  });
+
+  test('내 프로필을 누르면 내 프로필 화면으로 가고 메뉴가 닫힌다', async ({ context, page }) => {
     const myName = await loginAsNewMember(context);
     const myUserId = await getMyUserId(context);
     await page.goto('/');
@@ -181,6 +192,20 @@ test.describe('내 프로필 메뉴 모바일 390px', () => {
 
     await expect(drawer).toBeHidden();
     await expect(menuButton).toBeFocused();
+  });
+
+  test('시트의 도구에서 에이전트와 토큰을 열면 시트가 닫히고 앱바에 화면 제목이 보인다', async ({ context, page }) => {
+    await loginAsNewMember(context);
+    await page.goto('/');
+    const appBar = page.getByTestId('mobile-app-bar');
+    await appBar.getByRole('button', { name: '내 프로필 메뉴' }).click();
+    const drawer = profileMenuDrawer(page);
+
+    await drawer.getByRole('group', { name: '도구' }).getByRole('link', { name: '에이전트와 토큰' }).click();
+
+    await expect(page).toHaveURL('/agents');
+    await expect(drawer).toBeHidden();
+    await expect(appBar).toHaveText('에이전트와 토큰');
   });
 
   test('시트에서 라이트를 고르면 새로고침해도 유지된다', async ({ context, page }) => {

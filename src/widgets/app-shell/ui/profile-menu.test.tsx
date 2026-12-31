@@ -115,6 +115,13 @@ describe('프로필 메뉴', () => {
     expect(within(tools).getByRole('menuitem', { name: '조직 만들기' })).toHaveAttribute('href', '/orgs/new');
   });
 
+  it('도구에서 에이전트와 토큰 화면으로 갈 수 있다', async () => {
+    const { menu } = await openProfileMenu();
+    const tools = within(menu).getByRole('group', { name: '도구' });
+
+    expect(within(tools).getByRole('menuitem', { name: '에이전트와 토큰' })).toHaveAttribute('href', '/agents');
+  });
+
   it('머리에 이름과 "@아이디"를 보이고 이메일은 보이지 않는다', async () => {
     const { menu } = await openProfileMenu();
 
