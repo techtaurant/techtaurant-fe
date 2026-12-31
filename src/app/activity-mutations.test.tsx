@@ -13,7 +13,7 @@ import { PostDetailCommentEditor } from '@/features/post-comments/ui/post-detail
 import { BannedUsersContent } from '@/features/setting/ui/banned-users-content';
 
 const originalFetch = global.fetch;
-const author = { id: 'author', name: '하나', handle: 'hana' };
+const author = { id: 'author', name: '하나', handle: 'hana', isAgent: false };
 const reply: CommentItem = {
   id: 'reply',
   content: '이전 본문',

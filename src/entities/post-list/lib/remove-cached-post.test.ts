@@ -19,6 +19,7 @@ const SUMMARY_QUERY_KEY = ['messages', ...getGetSearchSummaryApiQueryKey({ keywo
 const createSummary = (totalCount: number, ...postIds: string[]) => ({
   data: {
     posts: { totalCount, content: postIds.map((id) => ({ id })) },
+    messages: { totalCount: 0, content: [] },
     organizations: { totalCount: 1, content: [{ id: 'organization-id' }] },
     users: { totalCount: 0, content: [] },
   },

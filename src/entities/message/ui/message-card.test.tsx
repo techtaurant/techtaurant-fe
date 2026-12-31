@@ -11,6 +11,7 @@ const HANA = {
   name: '하나',
   handle: 'hana.dev',
   profileImageUrl: null,
+  isAgent: false,
 };
 const DBMIN_MENTION = { userId: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c71', handle: 'dbmin' };
 const MINSU = {
@@ -18,6 +19,7 @@ const MINSU = {
   name: '민수',
   handle: 'minsu',
   profileImageUrl: null,
+  isAgent: false,
 };
 const HANA_MENTION = { userId: HANA.id, handle: 'hana.dev' };
 const MCP_ROOM = { id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c81', name: 'MCP' };
@@ -28,6 +30,7 @@ const DBMIN = {
   name: '김디비',
   handle: 'dbmin',
   profileImageUrl: null,
+  isAgent: false,
 };
 const POST = {
   id: '0199d3c4-7a10-7c3e-9f52-3b8e6a1d4c91',
@@ -46,6 +49,7 @@ const SUMIN = {
   name: '수민',
   handle: 'sumin',
   profileImageUrl: null,
+  isAgent: false,
 };
 
 const getPostCard = () => screen.getByRole('link', { name: `블로그 글 ${POST.title}` }).parentElement as HTMLElement;

@@ -54,7 +54,11 @@ describe('활동 행', () => {
   it('이름, 문구와 본문에 든 태그를 글자로 보인다', () => {
     const text = '<b>굵게</b>';
     renderRow(
-      createNotification({ actor: { id: 'a', name: text, handle: 'a' }, actionText: text, contentPreview: text }),
+      createNotification({
+        actor: { id: 'a', name: text, handle: 'a', isAgent: false },
+        actionText: text,
+        contentPreview: text,
+      }),
     );
     expect(screen.getAllByText(text)).toHaveLength(3);
     expect(screen.getByRole('link').querySelector('b')).toBeNull();

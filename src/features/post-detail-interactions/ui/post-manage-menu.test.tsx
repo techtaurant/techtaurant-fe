@@ -254,7 +254,9 @@ describe('글 관리 메뉴', () => {
       queryClient.setQueryData(getMessagesQueryKey(), [{ post: { id: 'post-id' } }]);
       queryClient.setQueryData(getUserProfileQueryKey('author-id'), {});
       queryClient.setQueryData(USER_SEARCH_QUERY_KEY, {});
-      queryClient.setQueryData(SUMMARY_QUERY_KEY, { data: { posts: { totalCount: 1, content: [{ id: 'post-id' }] } } });
+      queryClient.setQueryData(SUMMARY_QUERY_KEY, {
+        data: { posts: { totalCount: 1, content: [{ id: 'post-id' }] }, messages: { totalCount: 0, content: [] } },
+      });
       await user.click(deleteButton);
       await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
