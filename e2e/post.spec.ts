@@ -1,4 +1,4 @@
-import { type Browser, expect, type Locator, test } from '@playwright/test';
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
 import { loginAsMember } from './common/member';
@@ -6,6 +6,10 @@ import { deletePost, publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
 
 const BRAND_GREEN = 'rgb(30, 215, 96)';
+
+function getPostArticle(page: Page) {
+  return page.getByTestId('app-shell-content').locator('article[aria-labelledby="post-title"]');
+}
 
 async function countGreenFilledElements(container: Locator) {
   return container.evaluate(
@@ -31,6 +35,48 @@ async function publishPrivatePostOfAnotherMember(browser: Browser) {
 }
 
 test.describe('블로그 글 화면', () => {
+  test('머리는 소유자와 카테고리 경로, 제목, 저자 줄 순서이고 본문에 소제목, 인용, 목록, 표, 코드 블록이 보인다', async ({
+    context,
+    page,
+  }) => {
+    const author = createUniqueName('김디비');
+    await loginAsMember(context, author);
+    const categoryPath = 'database/postgresql/operations/performance/measurements';
+    const postId = await publishPost(context, {
+      title: createUniqueName('비동기 읽기'),
+      content:
+        '## 측정\n\n> 비동기 I/O는 공짜 성능이 아니라 설정에 따라 달라져요.\n\n- 읽기\n- 쓰기\n- 지연\n\n| 지표 | 값 |\n| --- | --- |\n| 지연 | 1ms |\n\n~~~sql\nSHOW io_method;\n~~~',
+      tags: [createUniqueName('e2e')],
+      categoryPath,
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+
+    await page.goto(`/posts/${postId}`);
+    await waitForAppReady(page);
+
+    const article = getPostArticle(page);
+    const path = article.getByRole('navigation', { name: '글 주인과 카테고리' });
+    const byline = article.getByTestId('post-byline');
+    const links = path.getByRole('link');
+    await expect(links).toHaveText([`${author} 블로그`, ...categoryPath.split('/')]);
+    const breadcrumbBox = await path.boundingBox();
+    const titleBox = await article.getByRole('heading', { level: 1 }).boundingBox();
+    const bylineBox = await byline.boundingBox();
+    expect(breadcrumbBox!.y).toBeLessThan(titleBox!.y);
+    expect(titleBox!.y).toBeLessThan(bylineBox!.y);
+    await expect(byline).toContainText(author);
+    await expect(byline).toContainText(/\d+월 \d+일 \d{2}:\d{2} · [1-9]\d*분 읽기/);
+    expect((await links.last().boundingBox())!.y).toBeGreaterThan((await links.first().boundingBox())!.y);
+    expect(await path.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(breadcrumbBox!.width + 1);
+
+    const body = article.getByTestId('post-body');
+    await expect(body.getByRole('heading', { level: 2, name: '측정' })).toBeVisible();
+    await expect(body.locator('blockquote')).toContainText('비동기 I/O는 공짜 성능이 아니라');
+    await expect(body.getByRole('listitem')).toHaveCount(3);
+    await expect(body.getByRole('columnheader', { name: '지표' })).toBeVisible();
+    await expect(body.locator('pre code')).toContainText('SHOW io_method;');
+  });
+
   test('이 브라우저에서 발행한 글을 주소로 열고, 새로고침해도 열린다', async ({ context, page }) => {
     await loginAsMember(context, createUniqueName('김디비'));
     const title = createUniqueName('WAL 크기로 복제 지연 알람 걸기');

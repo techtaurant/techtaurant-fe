@@ -1,5 +1,6 @@
 import { type DehydratedState, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
 import {
@@ -17,10 +18,9 @@ import {
 import { createMessage } from '@/entities/message/testing/create-message';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
-import { useGetMe } from '@/entities/user';
-import { useOpenUserBlockConfirmModal } from '@/features/user-block';
 import { getGetOrganizationPostsApiInfiniteQueryKey, getGetSeriesDetailApiQueryKey } from '@/shared/api/generated';
 import { getQueryClient } from '@/shared/api/react-query-provider';
+import { UserProfileMoreMenu } from '@/views/user-detail/ui/user-profile-more-menu';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
 
@@ -32,19 +32,7 @@ const POST_WITH_TARGET = {
   readingMinutes: 3,
 };
 
-// 글 머리처럼 로그인을 확인한 뒤에 여는 버튼을 보인다.
-function BlockButton() {
-  const { isPending } = useGetMe();
-  const openUserBlockConfirmModal = useOpenUserBlockConfirmModal({
-    userId: BLOCK_TARGET.id,
-    userName: BLOCK_TARGET.name,
-    onSuccess: jest.fn(),
-  });
-
-  return isPending ? null : <button onClick={openUserBlockConfirmModal}>차단</button>;
-}
-
-const blockButton = <BlockButton />;
+const blockButton = <UserProfileMoreMenu userId={BLOCK_TARGET.id} userName={BLOCK_TARGET.name} />;
 
 function ToggleableConversation() {
   const [isOpen, setIsOpen] = useState(true);
@@ -58,11 +46,13 @@ function ToggleableConversation() {
 }
 
 const blockUser = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: '차단' }));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '더 보기' }));
+  await user.click(await screen.findByRole('menuitem', { name: '차단하기' }));
   fireEvent.click(await screen.findByRole('button', { name: '차단하기' }));
 };
 
-describe('글 머리에서 차단', () => {
+describe('프로필에서 차단', () => {
   const server = setUpBlockableServer();
 
   const openScreen = async () => {
@@ -118,8 +108,10 @@ describe('글 머리에서 차단', () => {
     await openScreen();
 
     await blockUser();
-    await screen.findByText(`${BLOCK_TARGET.name}님을 차단하지 못했어요`);
+    await screen.findByText(`${BLOCK_TARGET.name}님을 차단하지 못했어요. 잠시 후 다시 시도해 주세요.`);
 
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    await screen.findByRole('region', { name: '대화' });
     expect(server.getRepliesRequestCount()).toBe(1);
     expect(isTargetShown()).toBe(true);
   });
@@ -131,7 +123,7 @@ describe('글 머리에서 차단', () => {
     await blockUser();
 
     expect(await screen.findByText(BLOCKED_NOTICE)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '차단하기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await heldReplies.fail();
     expect(screen.getByText(BLOCKED_NOTICE)).toBeInTheDocument();
   });

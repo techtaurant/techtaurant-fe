@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { getMeQueryKey, getUserFollowingsQueryKey } from '@/entities/user';
 import { customFetch } from '@/shared/api/custom-fetch';
 import { getQueryClient, ReactQueryProvider } from '@/shared/api/react-query-provider';
-import { PostDetailArticleHeader } from '@/views/post-detail/ui/post-detail-article-header';
 import { UserProfileActions } from '@/views/user-detail/ui/user-profile-actions';
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
@@ -14,27 +13,10 @@ const client = getQueryClient();
 const request = jest.mocked(customFetch);
 const empty = { data: [] };
 const following = { data: [{ userId: 'jun' }] };
-const date = '2026-12-13T00:00:00Z';
 
-describe.each([
-  { page: '프로필', view: <UserProfileActions userId="jun" userName="프론트준" isBanned={false} /> },
-  {
-    page: '글 상세 머리',
-    view: (
-      <PostDetailArticleHeader
-        authorId="jun"
-        authorName="프론트준"
-        createdAt={date}
-        postId="post"
-        profileImageUrl=""
-        status="PUBLISHED"
-        tags={[]}
-        title="비동기 처리"
-        updatedAt={date}
-      />
-    ),
-  },
-])('$page 팔로우', ({ view }) => {
+describe('프로필 팔로우', () => {
+  const view = <UserProfileActions userId="jun" userName="프론트준" isBanned={false} />;
+
   afterEach(() => {
     client.clear();
     request.mockReset();
