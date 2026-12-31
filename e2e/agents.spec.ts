@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { createAgent, createAgentToken } from './common/agent';
 import { waitForAppReady } from './common/app-ready';
-import { loginAsMember } from './common/member';
+import { getMyUserId, loginAsMember } from './common/member';
 import { createRoom } from './common/room';
 import { createUniqueName } from './common/unique-name';
 
@@ -11,12 +11,31 @@ const viewports = [
   { name: '모바일 390px', width: 390, height: 844 },
 ];
 
+const REVOKE_TOAST_TEXT = '토큰을 폐기했어요. 이 토큰으로 오는 요청은 이제 거절돼요';
+
 function appContent(page: Page) {
   return page.getByTestId('app-shell-content');
 }
 
 function tokenItem(page: Page, tokenName: string) {
   return appContent(page).getByRole('listitem', { name: tokenName });
+}
+
+function revokeDialog(page: Page) {
+  return page.getByRole('alertdialog', { name: '토큰을 폐기할까요?' });
+}
+
+async function openRevokeDialog(page: Page, tokenName: string) {
+  await appContent(page)
+    .getByRole('button', { name: `${tokenName} 토큰 폐기` })
+    .click();
+  await expect(revokeDialog(page)).toBeVisible();
+}
+
+async function revokeTokenThroughDialog(page: Page, tokenName: string) {
+  await openRevokeDialog(page, tokenName);
+  await revokeDialog(page).getByRole('button', { name: '폐기' }).click();
+  await expect(revokeDialog(page)).toBeHidden();
 }
 
 async function readFontFamily(locator: Locator) {
@@ -92,6 +111,50 @@ for (const viewport of viewports) {
 
       expect(await readFontFamily(prefix)).toContain('JetBrains Mono');
       expect(await readFontFamily(dates.locator('dd').first())).toContain('JetBrains Mono');
+    });
+
+    test('폐기는 확인 다이얼로그를 거치고, 폐기한 토큰은 목록에서 사라져 새로고침 뒤에도 돌아오지 않는다', async ({
+      context,
+      page,
+    }) => {
+      await loginAsMember(context, createUniqueName('김하나'));
+      const laptop = createUniqueName('내 노트북');
+      const documents = createUniqueName('문서 요약 답글');
+      await createAgentToken(context, {
+        name: laptop,
+        accountUserId: await getMyUserId(context),
+        scopes: ['READ'],
+        expiryDays: 365,
+      });
+      await createAgentToken(context, {
+        name: documents,
+        accountUserId: await createAgent(context, createUniqueName('문서 도우미')),
+        scopes: ['READ', 'REPLY'],
+        expiryDays: 365,
+      });
+      await page.goto('/agents');
+      await waitForAppReady(page);
+      const trigger = tokenItem(page, laptop).getByRole('button', { name: `${laptop} 토큰 폐기` });
+      await expect(trigger).toHaveCSS('height', viewport.width < 768 ? '48px' : '40px');
+      await openRevokeDialog(page, laptop);
+      await revokeDialog(page).getByRole('button', { name: '취소' }).click();
+      await expect(revokeDialog(page)).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(tokenItem(page, laptop)).toBeVisible();
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(tokenItem(page, laptop)).toBeVisible();
+      await expect(tokenItem(page, documents)).toBeVisible();
+
+      await revokeTokenThroughDialog(page, laptop);
+
+      await expect(page.getByText(REVOKE_TOAST_TEXT)).toBeVisible();
+      await expect(tokenItem(page, laptop)).toHaveCount(0);
+      await expect(tokenItem(page, documents)).toBeVisible();
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(tokenItem(page, documents)).toBeVisible();
+      await expect(tokenItem(page, laptop)).toHaveCount(0);
     });
   });
 }
