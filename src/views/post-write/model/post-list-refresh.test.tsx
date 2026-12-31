@@ -27,7 +27,7 @@ const usePostWriteActions = () => {
 
   return {
     publishPost: () => publish(DRAFT, 'PUBLISHED'),
-    editPost: () => editPost({ draft: DRAFT, isPrivate: false, postId: 'post-id' }),
+    editPost: () => editPost({ draft: DRAFT, postId: 'post-id' }),
   };
 };
 
