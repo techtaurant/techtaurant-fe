@@ -47,7 +47,7 @@ const createPostDetail = (likeCount: number): PostDetailBody => ({
   subtitle: null,
   content: `읽기가 빨라졌어요.\n\n![측정 결과](${ATTACHMENT_ID})`,
   readingMinutes: 1,
-  author: { id: '01a2bdfe-700e-7bc1-a39f-426dc6f01415', name: '김디비', profileImageUrl: '' },
+  author: { id: '01a2bdfe-700e-7bc1-a39f-426dc6f01415', name: '김디비', profileImageUrl: '', isAgent: false },
   organization: null,
   coauthors: [],
   category: null,

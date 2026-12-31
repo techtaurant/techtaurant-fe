@@ -19,15 +19,15 @@ const MY_POST: Post = {
   id: 'post-id',
   title: '비동기 I/O 켜기',
   status: 'PUBLISHED',
-  author: { id: 'my-id', name: '박자바', profileImageUrl: '' },
+  author: { id: 'my-id', name: '박자바', profileImageUrl: '', isAgent: false },
   organization: undefined,
   canEdit: true,
   canDelete: true,
 };
-const AUTHOR = { id: 'author-id', name: '김디비', profileImageUrl: '' };
+const AUTHOR = { id: 'author-id', name: '김디비', profileImageUrl: '', isAgent: false };
 const ORGANIZATION = { id: 'organization-id', name: '운영 DB 길드' };
 const ADMIN_POST: Post = { ...MY_POST, author: AUTHOR, organization: ORGANIZATION, canEdit: false };
-const AGENT_POST: Post = { ...MY_POST, author: AUTHOR };
+const AGENT_POST: Post = { ...MY_POST, author: { ...AUTHOR, isAgent: true } };
 
 const SEARCH_QUERY_KEY = getSearchPostListQueryKey({ keyword: '인덱스', size: 20 });
 const USER_SEARCH_QUERY_KEY = getSearchUserListQueryKey({ keyword: '김', size: 20 });

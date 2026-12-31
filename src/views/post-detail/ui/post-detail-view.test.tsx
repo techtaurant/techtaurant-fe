@@ -40,7 +40,7 @@ const category: CategoryResponse = {
 };
 const post: PostDetailResponse = {
   id: 'post-id',
-  author: { id: 'author-id', name: '작성자', profileImageUrl: '' },
+  author: { id: 'author-id', name: '작성자', profileImageUrl: '', isAgent: false },
   category,
   title: 'macOS 설정',
   content: '본문',
