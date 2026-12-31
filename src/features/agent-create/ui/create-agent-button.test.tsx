@@ -128,6 +128,7 @@ it('응답 전에는 중복 요청과 닫기를 막고 실패해도 만들기에
   expect(submit).toHaveClass('data-disabled:opacity-50');
   expect(submit).toHaveFocus();
   expect(cancel).toBeDisabled();
+  expect(input).toHaveAttribute('readonly');
   await user.keyboard('{Enter}{Escape}');
   fireEvent.click(cancel);
   expect(dialog).toBeVisible();
