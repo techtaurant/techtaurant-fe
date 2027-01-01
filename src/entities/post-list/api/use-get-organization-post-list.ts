@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 
 import type { CustomFetchInit } from '@/shared/api/custom-fetch';
 import {
@@ -12,16 +12,17 @@ type PrefetchParams = {
   options?: CustomFetchInit;
 };
 
-export const getOrganizationPostListQueryKey = (organizationId: string) => {
-  return getGetOrganizationPostsApiInfiniteQueryKey(organizationId);
+export const getOrganizationPostListQueryKey = (organizationId: string, categoryId?: string) => {
+  return getGetOrganizationPostsApiInfiniteQueryKey(organizationId, categoryId ? { categoryId } : undefined);
 };
 
-export const useGetOrganizationPostList = (organizationId: string) => {
-  return useGetOrganizationPostsApiInfinite(organizationId, undefined, {
+export const useGetOrganizationPostList = (organizationId: string, categoryId?: string) => {
+  return useGetOrganizationPostsApiInfinite(organizationId, categoryId ? { categoryId } : undefined, {
     query: {
       getNextPageParam: (lastPage) => lastPage.data?.nextCursor ?? undefined,
       initialPageParam: undefined as string | undefined,
-      queryKey: getOrganizationPostListQueryKey(organizationId),
+      placeholderData: keepPreviousData,
+      queryKey: getOrganizationPostListQueryKey(organizationId, categoryId),
       select: (data) => data.pages.flatMap(({ data }) => data?.content ?? []),
     },
   });

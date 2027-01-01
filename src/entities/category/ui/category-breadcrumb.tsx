@@ -13,7 +13,7 @@ import {
 
 const BREADCRUMB_LABEL = '글 주인과 카테고리';
 
-type CategoryOwner = { label: string; href: string };
+export type CategoryOwner = { label: string; href: string };
 
 type Props = {
   owner: CategoryOwner;
