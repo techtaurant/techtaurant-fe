@@ -24,7 +24,7 @@ export function OrganizationPostList({ organizationId }: Props) {
     hasNextPage,
     isFetching,
     isFetchNextPageError,
-    isPending,
+    isFetched,
     isRefetching,
     refetch,
   } = useGetOrganizationPostList(organizationId);
@@ -34,8 +34,8 @@ export function OrganizationPostList({ organizationId }: Props) {
     fetchNextPage({ cancelRefetch: false });
   };
 
-  if (isPending) return <OwnerPostsSkeleton />;
-  if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
+  if (!isFetched) return <OwnerPostsSkeleton />;
+  if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
   if (posts.length === 0) return <OrganizationWithoutPosts />;
 
   return (
