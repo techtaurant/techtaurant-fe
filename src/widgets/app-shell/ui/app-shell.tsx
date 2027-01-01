@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { ProfileEditDialog } from '@/features/profile-edit';
 import { cn } from '@/shared/lib/cn';
 import { SidebarInset, SidebarProvider } from '@/shared/ui/sidebar';
+import { useResetOrganizationQueries } from '@/widgets/app-shell/model/use-reset-organization-queries';
 import { useSidebarOpen } from '@/widgets/app-shell/model/use-sidebar-open';
 import { useUnreadKinds } from '@/widgets/app-shell/model/use-unread-kinds';
 import { AppSidebar } from '@/widgets/app-shell/ui/app-sidebar';
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function AppShell({ children }: Props) {
+  useResetOrganizationQueries();
   const { isSidebarOpen, setIsSidebarOpen } = useSidebarOpen();
   const { unreadKinds, joinedRooms, isLibraryReady } = useUnreadKinds();
   const [isProfileEditDialogOpen, setIsProfileEditDialogOpen] = useState(false);
