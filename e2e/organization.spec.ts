@@ -267,7 +267,7 @@ for (const viewport of viewports) {
       await waitForAppReady(page);
 
       const tabs = page.getByRole('tab');
-      await expect(tabs).toHaveText(['글', '시리즈']);
+      await expect(tabs).toHaveText(['글', '시리즈', '멤버']);
       for (const tab of await tabs.all()) {
         const tabBox = await tab.boundingBox();
         expect(tabBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
