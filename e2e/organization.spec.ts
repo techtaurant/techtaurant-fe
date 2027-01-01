@@ -19,6 +19,37 @@ const viewports = [
   { name: '모바일 390px', width: 390, height: 844 },
 ];
 
+// 글을 PostgreSQL 아래의 두 카테고리와 MySQL에 하나씩 쓴다. 최신순이라 뒤에 쓴 글이 위에 온다.
+async function createOrganizationPosts(context: BrowserContext) {
+  await loginAsMember(context, createUniqueName('김디비'));
+  const organizationId = await createOrganization(context, { name: createUniqueName('길드') });
+  const tags = [createUniqueName('태그')];
+  const publishIn = async (categoryPath: string, title: string) => {
+    const postId = await publishPost(context, { title, content: '본문', tags, organizationId, categoryPath });
+    return { title, postId };
+  };
+  const ddlPost = await publishIn('MySQL', '온라인 DDL이 복제 지연을 만든 날');
+  const vacuumPost = await publishIn('PostgreSQL/운영', 'autovacuum이 밤마다 멈춘 이유');
+  const asyncIoPost = await publishIn('PostgreSQL/성능', 'PostgreSQL 18 비동기 I/O, 우리 서비스에서 켜 본 결과');
+  return { organizationId, ddlPost, vacuumPost, asyncIoPost };
+}
+
+function getOrganizationPosts(page: Page) {
+  return page.getByRole('list', { name: '조직 글' });
+}
+
+function getPostTitles(page: Page) {
+  return getOrganizationPosts(page).getByRole('heading', { level: 2 });
+}
+
+function getCategoryTree(page: Page) {
+  return page.getByRole('navigation', { name: '카테고리', exact: true });
+}
+
+function getCategorySheetButton(page: Page) {
+  return page.getByRole('button', { name: '카테고리 보기' });
+}
+
 for (const viewport of viewports) {
   test.describe(`조직 화면 머리와 글 탭 (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
@@ -72,6 +103,43 @@ for (const viewport of viewports) {
       expect(response?.status()).toBe(404);
       await expect(page.getByRole('heading', { level: 1, name: '조직을 찾을 수 없어요' })).toBeVisible();
       await expect(page.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute('href', '/');
+    });
+
+    test('?tab=posts&category= 딥링크로 들어오면 그 카테고리의 글만 보이고, 글 줄은 글 화면으로 간다', async ({
+      context,
+      page,
+    }) => {
+      const { organizationId, ddlPost, vacuumPost, asyncIoPost } = await createOrganizationPosts(context);
+
+      await page.goto(`/orgs/${organizationId}?tab=posts&category=MySQL`);
+
+      await expect(page.getByRole('tab', { name: '글' })).toHaveAttribute('aria-selected', 'true');
+      await expect(getPostTitles(page)).toHaveText([ddlPost.title]);
+      const postLink = getOrganizationPosts(page).getByRole('link', { name: `블로그 글 ${ddlPost.title}` });
+      await expect(postLink).toHaveAttribute('href', `/posts/${ddlPost.postId}`);
+
+      await page.goto(`/orgs/${organizationId}?tab=posts&category=PostgreSQL`);
+      await expect(getPostTitles(page)).toHaveText([asyncIoPost.title, vacuumPost.title]);
+    });
+
+    test('글이 없는 조직과 글이 없는 카테고리는 빈 상태를 보인다', async ({ context, page }) => {
+      const { organizationId } = await createOrganizationPosts(context);
+      const emptyOrganizationId = await createOrganization(context, {
+        name: createUniqueName('길드'),
+        isAcceptingJoinRequests: false,
+      });
+
+      await page.goto(`/orgs/${emptyOrganizationId}`);
+      await expect(page.getByText('조직 블로그 · 초대로만 가입')).toBeVisible();
+      await expect(page.getByText('아직 발행한 글이 없어요')).toBeVisible();
+      await expect(getCategoryTree(page)).toHaveCount(0);
+      await expect(getCategorySheetButton(page)).toHaveCount(0);
+
+      await page.goto(`/orgs/${organizationId}?tab=posts&category=Redis`);
+      await expect(page.getByText('고른 카테고리에 맞는 글이 없어요')).toBeVisible();
+      await page.getByRole('link', { name: '전체 글 보기' }).click();
+      await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBeNull();
+      await expect(getPostTitles(page)).toHaveCount(3);
     });
 
     test('탭은 터치 영역 44px 이상이고, 그린 채움이 없으며, 가로 스크롤이 없다', async ({ context, page }) => {
@@ -237,3 +305,20 @@ for (const viewport of viewports) {
     });
   });
 }
+
+// 서버가 읽지 않아도 브라우저가 곧 읽어 화면으로는 구분되지 않으므로, 서버가 보낸 HTML을 본다.
+test('조직 글의 첫 쪽은 글 탭으로 열 때만 서버가 HTML에 담아 보낸다', async ({ context }) => {
+  await loginAsMember(context, createUniqueName('김디비'));
+  const organizationName = createUniqueName('길드');
+  const organizationId = await createOrganization(context, { name: organizationName });
+  const title = createUniqueName('첫 글');
+  await publishPost(context, { title, content: '본문', tags: [createUniqueName('태그')], organizationId });
+
+  const postsTabResponse = await context.request.get(`/orgs/${organizationId}`);
+  expect(await postsTabResponse.text()).toContain(title);
+
+  const seriesTabResponse = await context.request.get(`/orgs/${organizationId}?tab=series`);
+  const seriesTabHtml = await seriesTabResponse.text();
+  expect(seriesTabHtml).toContain(organizationName);
+  expect(seriesTabHtml).not.toContain(title);
+});
