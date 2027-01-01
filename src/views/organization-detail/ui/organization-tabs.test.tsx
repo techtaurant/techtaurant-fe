@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { createOrganization } from '@/entities/organization/testing/create-organization';
+import { createOrganizationMember } from '@/entities/organization/testing/create-organization-member';
 import { getMeQueryKey } from '@/entities/user';
 import { mockJoinRequest, reply } from '@/features/organization-join-request/testing/mock-join-request';
 import { ApiError } from '@/shared/api/api-error';
@@ -81,13 +82,17 @@ describe('가입 요청 탭', () => {
     mockSearch = 'tab=requests';
     const { client, read } = mockJoinRequest(organization);
     const pending = jest.fn(async (): Promise<Response> => listReply([]));
+    const invites = jest.fn(async () => listReply([]));
     const identity = Promise.withResolvers<Response>();
     global.fetch = async (url, init) => {
       const path = new URL(String(url)).pathname;
       if (init?.method === 'GET' && path === `/api/organizations/${organization.id}/join-requests`) return pending();
       if (path === `/open-api/organizations/${organization.id}`) return read();
       if (path === '/api/users/me') return identity.promise;
-      if (path.endsWith('/members') || path.endsWith('/organization-invites')) return listReply([]);
+      if (path.endsWith('/invites') || path.endsWith('/invite-candidates')) return invites();
+      if (path.endsWith('/members'))
+        return listReply(['a', 'b', 'c'].map((id) => createOrganizationMember(id, 'MEMBER')));
+      if (path.endsWith('/organization-invites')) return listReply([]);
       return new Promise<Response>(() => {});
     };
     const open = () =>
@@ -96,12 +101,33 @@ describe('가입 요청 탭', () => {
           <OrganizationDetailView organizationId={organization.id} />
         </QueryClientProvider>,
       );
-    return { client, read, pending, identity, open };
+    return { client, read, pending, identity, open, invites };
   }
 
   afterEach(() => {
     global.fetch = originalFetch;
   });
+
+  it.each(['ADMIN', 'MEMBER', null] as const)(
+    '멤버 탭에서 관리자만 멤버 수와 초대 도구를 보고 초대를 조회한다 (%s)',
+    async (viewerRole) => {
+      const { invites, open } = setup(createOrganization({ viewerRole }));
+      mockSearch = 'tab=members';
+      open();
+      await screen.findByRole('list', { name: '조직 멤버' });
+      const field = screen.queryByRole('combobox', { name: '멤버 초대' });
+      const count = screen.queryByText('멤버 3명');
+      if (viewerRole === 'ADMIN') {
+        expect(field).toBeVisible();
+        expect(count).toBeVisible();
+        expect(invites).toHaveBeenCalledTimes(1);
+      } else {
+        expect(field).toBeNull();
+        expect(count).toBeNull();
+        expect(invites).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('관리자는 맨 뒤 네 번째 탭이 열리고 조직의 가입 정책에 맞는 목록이 보인다', async () => {
     const { pending, open } = setup();
