@@ -11,6 +11,7 @@ export const ORGANIZATION_CREATE_PATH = '/orgs/new';
 export const getPostPath = (postId: string) => `/posts/${postId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
 export const getProfileRepostsPath = (userId: string) => `${getProfilePath(userId)}?tab=reposts`;
+export const getProfileTabPath = (userId: string, tab: string) => `${getProfilePath(userId)}?tab=${tab}`;
 export const getRoomPath = (roomId: string) => `${ROOMS_PATH}/${roomId}`;
 export const getRoomFocusPath = (roomId: string, messageId: string) =>
   `${getRoomPath(roomId)}?focus=${encodeURIComponent(messageId)}`;

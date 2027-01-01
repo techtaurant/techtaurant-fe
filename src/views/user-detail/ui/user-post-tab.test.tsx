@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { getPostListQueryKey } from '@/entities/post-list';
+import { getPostListQueryKey, removeCachedPost } from '@/entities/post-list';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
@@ -43,8 +43,10 @@ const respondTo = (responses: Record<string, () => Response | Promise<Response>>
   fetchMock.mockImplementation(async (url) => responses[getRequest(url)]?.() ?? new Promise<Response>(() => {}));
 };
 
-const renderPostTab = (postCounts: { personalPostCount?: number; organizationPostCount?: number }) => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderPostTab = (
+  postCounts: { personalPostCount?: number; organizationPostCount?: number },
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) => {
   const { enterViewport } = stubIntersectionObserver();
   render(
     <QueryClientProvider client={queryClient}>
@@ -236,5 +238,22 @@ describe('프로필의 블로그 탭', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }));
 
     expect(await findPost('새 글')).toBeInTheDocument();
+  });
+
+  it('글을 지운 뒤 프로필로 돌아오면, 다시 읽는 중에도 지운 글이 없다', async () => {
+    const respondToFirstPage = jest
+      .fn<Response | Promise<Response>, []>(() => new Promise<Response>(() => {}))
+      .mockImplementationOnce(() => respondWithPosts(['지울 글', '남는 글']));
+    respondTo({ [FIRST_PERSONAL_PAGE]: respondToFirstPage });
+    const { queryClient } = renderPostTab({ personalPostCount: 2 });
+    await findPost('지울 글');
+    cleanup();
+
+    await removeCachedPost(queryClient, '지울 글');
+    renderPostTab({ personalPostCount: 1 }, queryClient);
+
+    expect(screen.getByRole('link', { name: '블로그 글 남는 글' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '블로그 글 지울 글' })).not.toBeInTheDocument();
+    await waitFor(() => expect(respondToFirstPage).toHaveBeenCalledTimes(2));
   });
 });

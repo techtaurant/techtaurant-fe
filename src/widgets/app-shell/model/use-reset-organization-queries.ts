@@ -4,6 +4,7 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { getPostListQueryKey } from '@/entities/post-list';
 import { useGetMe } from '@/entities/user';
 import { ApiError } from '@/shared/api/api-error';
 import { organizationContentQueryFilters } from '@/shared/api/refresh-cached-lists';
@@ -44,6 +45,15 @@ export const useResetOrganizationQueries = () => {
     queryClient.setQueryData(VIEWER_QUERY_KEY, viewerId);
     if (previousViewerId !== undefined) {
       void queryClient.resetQueries(organizationContentQueryFilters);
+      queryClient.removeQueries({
+        queryKey: getPostListQueryKey(),
+        predicate: ({ queryKey: [, , scope] }) =>
+          scope === 'user' || (!!scope && typeof scope === 'object' && 'authorId' in scope),
+      });
+      queryClient.removeQueries({
+        predicate: ({ queryKey: [url] }) =>
+          typeof url === 'string' && /\/open-api\/users\/[^/]+(?:\/categories)?$/.test(url),
+      });
       router.refresh();
     }
   }, [queryClient, router, viewerId]);
