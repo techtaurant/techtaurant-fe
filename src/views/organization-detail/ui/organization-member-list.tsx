@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 
-import { ORGANIZATION_ROLE_LABELS, useGetOrganizationMembers } from '@/entities/organization';
+import { isLastOrganizationAdmin, ORGANIZATION_ROLE_LABELS, useGetOrganizationMembers } from '@/entities/organization';
 import { useGetMe, UserAvatar } from '@/entities/user';
-import { ApiError } from '@/shared/api/api-error';
+import { OrganizationMemberMenu } from '@/features/organization-member';
 import type { OrganizationMemberResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
 import { Badge } from '@/shared/ui/badge';
@@ -17,33 +17,44 @@ const LOADING_LABEL = '멤버를 불러오는 중';
 const LOAD_ERROR_TITLE = '멤버를 불러오지 못했어요.';
 const ROLE_ORDER = { ADMIN: 0, MEMBER: 1 };
 
-type Props = { organizationId: string; showCount?: boolean };
+type Props = { organizationId: string; isAdmin?: boolean };
 
-export function OrganizationMemberList({ organizationId, showCount }: Props) {
+export function OrganizationMemberList({ organizationId, isAdmin }: Props) {
   const { data: members, isPending, refetch } = useGetOrganizationMembers(organizationId, true);
   const { data: me, error } = useGetMe();
-  const viewerId = error instanceof ApiError && error.httpStatus === 401 ? undefined : me?.id;
+  const viewerId = error ? undefined : me?.id;
 
   if (isPending) return <OrganizationMemberListSkeleton />;
   if (!members) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
 
+  const lastAdmin = viewerId && isLastOrganizationAdmin(members, viewerId);
   const orderedMembers = [...members].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
 
   return (
     <div className="flex flex-col gap-1">
-      {showCount && <p className="text-sm font-bold">멤버 {members.length}명</p>}
+      {isAdmin && <p className="text-sm font-bold">멤버 {members.length}명</p>}
       <ul aria-label={LIST_LABEL} className="-mx-3 flex flex-col gap-1">
-        {orderedMembers.map((member) => (
-          <li key={member.user.id}>
-            <OrganizationMemberItem member={member} isMe={member.user.id === viewerId} />
-          </li>
-        ))}
+        {orderedMembers.map((member) => {
+          const row = { member, isMe: member.user.id === viewerId };
+          const manage = !!isAdmin && !!viewerId && !(row.isMe && lastAdmin);
+          return (
+            <li key={member.user.id} className="relative">
+              <OrganizationMemberItem {...row} manage={manage} />
+              {manage && (
+                <div className="absolute top-1/2 right-2 -translate-y-1/2">
+                  <OrganizationMemberMenu organizationId={organizationId} {...row} />
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
-function OrganizationMemberItem({ member, isMe }: { member: OrganizationMemberResponse; isMe: boolean }) {
+type ItemProps = { member: OrganizationMemberResponse; isMe: boolean; manage: boolean };
+function OrganizationMemberItem({ member, isMe, manage }: ItemProps) {
   const { user, role } = member;
 
   return (
@@ -68,6 +79,7 @@ function OrganizationMemberItem({ member, isMe }: { member: OrganizationMemberRe
         </span>
         <ItemDescription>@{user.handle}</ItemDescription>
       </ItemContent>
+      {manage && <span aria-hidden className="size-11 shrink-0 md:size-10" />}
     </Item>
   );
 }

@@ -90,7 +90,10 @@ export const refreshCachedSearchRoomLists = async (queryClient: QueryClient) => 
 export const refreshCachedBlockFilteredLists = async (queryClient: QueryClient) => {
   void refetchWithNewRequest(queryClient, getGetMyRoomsApiQueryKey());
   void refreshOrganizationInvites(queryClient);
-  const requests = createUrlQueryFilters([/\/api\/organizations\/[^/]+\/join-requests$/]);
+  const requests = createUrlQueryFilters([
+    /\/api\/organizations\/[^/]+\/join-requests$/,
+    /\/open-api\/organizations\/[^/]+(\/members)?$/,
+  ]);
   void queryClient.cancelQueries(requests).then(() => queryClient.invalidateQueries(requests));
   await queryClient.cancelQueries(postChangeQueryFilters);
   return queryClient.invalidateQueries(createUrlQueryFilters(BLOCK_FILTERED_URL_PATTERNS));

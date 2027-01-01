@@ -36,10 +36,11 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const checkingViewer = isCheckingLogin && organization?.viewerRole === 'ADMIN';
   const canManage = !isViewerUnknown && !checkingViewer && viewerId && organization?.viewerRole === 'ADMIN';
 
-  const invites = useGetMyOrganizationInvites(viewerId ?? null);
+  const invites = useGetMyOrganizationInvites(isViewerUnknown ? null : (viewerId ?? null));
   const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
   const invite = !organization?.viewerRole && pending;
   const isLoadingInvites = !organization?.viewerRole && (!hasCheckedLogin || (!!viewerId && !invites.isFetched));
+  const headerState = { viewerUnknown: isViewerUnknown, hasInvite: !!invite, isLoadingInvites };
   const column = useRef<HTMLDivElement>(null);
   const focusedInvite = useRef(false);
 
@@ -54,12 +55,12 @@ export function OrganizationDetailView({ organizationId }: Props) {
   }, [invite]);
 
   useEffect(() => {
-    if (!hasCheckedLogin || viewerId === undefined || previousViewer === viewerId) return;
+    if (isViewerUnknown || !hasCheckedLogin || viewerId === undefined || previousViewer === viewerId) return;
     if (viewerChanged) {
       void client.resetQueries({ queryKey: getOrganizationQueryKey(organizationId), exact: true });
     }
     client.setQueryData(getOrganizationViewerQueryKey(organizationId), viewerId);
-  }, [client, organizationId, viewerId, hasCheckedLogin, previousViewer, viewerChanged]);
+  }, [client, organizationId, viewerId, hasCheckedLogin, isViewerUnknown, previousViewer, viewerChanged]);
 
   // 효과가 실행되기 전에 이전 관리자 역할로 탭이 열리면 새 계정으로 목록 조회가 나간다.
   if (viewerChanged || (checkingViewer && previousViewer !== undefined)) return <OrganizationDetailSkeleton />;
@@ -69,7 +70,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
     <div className="@container">
       <PageColumn ref={column} inset="none">
         {organization ? (
-          <OrganizationHeader organization={organization} hasInvite={!!invite} isLoadingInvites={isLoadingInvites} />
+          <OrganizationHeader organization={organization} {...headerState} />
         ) : (
           <OrganizationDetailSkeleton />
         )}

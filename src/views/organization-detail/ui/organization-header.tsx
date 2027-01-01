@@ -14,11 +14,12 @@ const INVITE_ONLY_LABEL = '초대로만 가입';
 
 type Props = {
   organization: OrganizationResponse;
+  viewerUnknown?: boolean;
   hasInvite?: boolean;
   isLoadingInvites?: boolean;
 };
 
-export function OrganizationHeader({ organization, ...inviteState }: Props) {
+export function OrganizationHeader({ organization, viewerUnknown, ...inviteState }: Props) {
   const { id, name, description, logoUrl, viewerRole, followerCount, isAcceptingJoinRequests } = organization;
   const joinPolicyLabel = isAcceptingJoinRequests ? JOIN_REQUEST_LABEL : INVITE_ONLY_LABEL;
 
@@ -29,7 +30,7 @@ export function OrganizationHeader({ organization, ...inviteState }: Props) {
       caption={
         <>
           조직 블로그 · <span data-testid="organization-join-policy">{joinPolicyLabel}</span>
-          {viewerRole === 'ADMIN' && (
+          {!viewerUnknown && viewerRole === 'ADMIN' && (
             <span className="whitespace-nowrap">
               {' · '}
               <Link
@@ -46,7 +47,7 @@ export function OrganizationHeader({ organization, ...inviteState }: Props) {
     >
       {description && <p className="text-base wrap-break-word break-keep">{description}</p>}
       <OrganizationFollowerCount followerCount={followerCount} />
-      <OrganizationRelationActions organization={organization} {...inviteState} />
+      {!viewerUnknown && <OrganizationRelationActions organization={organization} {...inviteState} />}
     </OwnerHeader>
   );
 }
