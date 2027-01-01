@@ -31,6 +31,8 @@ const createUrlQueryFilters = (urlPatterns: RegExp[]) => ({
 
 export const postListQueryFilters = createUrlQueryFilters(POST_LIST_URL_PATTERNS);
 
+export const organizationContentQueryFilters = createUrlQueryFilters([/\/open-api\/organizations\/[^/]+\/posts$/]);
+
 // 글이 생기거나 사라지거나 제목과 글쓴이가 바뀌면 부른다. 추천이나 조회처럼 수만 바뀌는 일에는 쓰지 않는다.
 export const refreshCachedPostLists = (queryClient: QueryClient) => {
   return queryClient.invalidateQueries(postListQueryFilters);

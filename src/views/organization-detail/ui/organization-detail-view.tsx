@@ -4,14 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { getOrganizationQueryKey, useGetMyOrganizationInvites, useGetOrganization } from '@/entities/organization';
-import { useGetMe } from '@/entities/user';
 import { OrganizationInviteBanner } from '@/features/organization-invite';
-import { ApiError } from '@/shared/api/api-error';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { OrganizationDetailSkeleton } from '@/views/organization-detail/ui/organization-detail-skeleton';
 import { OrganizationHeader } from '@/views/organization-detail/ui/organization-header';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
+import { useOrganizationViewer } from '@/widgets/app-shell';
 
 const LOAD_ERROR_TITLE = '조직을 불러오지 못했어요.';
 
@@ -23,11 +22,10 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const { data: organization, isPending, refetch } = useGetOrganization(organizationId);
 
   const client = useQueryClient();
-  const { data: me, error, isFetched: hasCheckedLogin } = useGetMe();
-  const viewerId = error instanceof ApiError && error.httpStatus === 401 ? null : (me?.id ?? null);
+  const { viewerId, hasCheckedLogin, isChangingViewer } = useOrganizationViewer();
   const previousViewerId = useRef<string | null | undefined>(undefined);
 
-  const invites = useGetMyOrganizationInvites(viewerId);
+  const invites = useGetMyOrganizationInvites(viewerId ?? null);
   const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
   const invite = !organization?.viewerRole && pending;
   const isLoadingInvites = !organization?.viewerRole && (!hasCheckedLogin || (!!viewerId && !invites.isFetched));
@@ -75,7 +73,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
             <OrganizationInviteBanner invite={invite} />
           </div>
         )}
-        {organization && <OrganizationPostList organizationId={organizationId} />}
+        {organization && !isChangingViewer && <OrganizationPostList organizationId={organizationId} />}
       </PageColumn>
     </div>
   );
