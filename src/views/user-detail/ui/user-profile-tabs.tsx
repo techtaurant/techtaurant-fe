@@ -13,7 +13,7 @@ import {
 } from '@/views/user-detail/model/user-profile-tabs';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
-import { OwnerPostsSkeleton, OwnerTabList, OwnerTabListSkeleton } from '@/widgets/owner-page';
+import { OwnerPostRowsSkeleton, OwnerTabList, OwnerTabListSkeleton } from '@/widgets/owner-page';
 
 const TAB_LIST_LABEL = '프로필 글 종류';
 
@@ -53,7 +53,7 @@ export function UserProfileTabsSkeleton() {
   return (
     <div data-testid="profile-tabs-skeleton" className="flex flex-col gap-2">
       <OwnerTabListSkeleton />
-      <OwnerPostsSkeleton />
+      <OwnerPostRowsSkeleton />
     </div>
   );
 }
