@@ -30,6 +30,19 @@ describe('한국 시각으로 보여 주는 날짜와 시각', () => {
     expect(formatMonthDay(value)).toBe(expected);
   });
 
+  it.each([
+    ['2026-12-13T00:02:00Z', '12월 13일 09:02'],
+    ['2025-12-13T00:02:00Z', '2025년 12월 13일 09:02'],
+    ['2025-12-31T15:02:00Z', '1월 1일 00:02'],
+  ])('발행 시각 %s는 한국 시각으로 올해만 연도를 빼고 "%s"로 보인다', async (value, expected) => {
+    const dates = await import('@/shared/lib/format-date');
+    if (!('formatPublishedTime' in dates) || typeof dates.formatPublishedTime !== 'function') {
+      throw new Error('발행 시각을 표시할 formatPublishedTime 함수가 없습니다.');
+    }
+
+    expect(dates.formatPublishedTime(value)).toBe(expected);
+  });
+
   it('오늘 오전 9시 30분의 일은 날짜 없이 시각만 보인다', () => {
     const todayMorning = '2026-12-25T00:30:00Z';
 

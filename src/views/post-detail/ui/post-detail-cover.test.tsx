@@ -10,10 +10,10 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('@/entities/post-detail', () => ({ useGetPostDetail: jest.fn(), useGetPostLines: () => ({}) }));
+jest.mock('@/entities/user/api/use-get-me', () => ({ useGetMe: () => ({}) }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({ PostDetailActionBar: () => null }));
 jest.mock('@/views/post-detail/model/use-record-post-view-once', () => ({ useRecordPostViewOnce: jest.fn() }));
-jest.mock('@/views/post-detail/ui/post-detail-article-header', () => ({ PostDetailArticleHeader: () => null }));
 jest.mock('@/views/post-detail/ui/post-detail-toc', () => ({ PostDetailToc: () => null }));
 
 // id의 색 번호는 작성자가 3, 조직이 8이다.

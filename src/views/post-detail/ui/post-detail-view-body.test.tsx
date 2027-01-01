@@ -12,20 +12,12 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-jest.mock('@/entities/user', () => ({
-  startGoogleLogin: jest.fn(),
-  useEnsureLoggedIn: () => () => false,
-  useGetMe: () => ({}),
-  UserAvatar: () => null,
-}));
-jest.mock('@/features/user-follow', () => ({ useUserFollow: () => ({}) }));
-jest.mock('@/features/user-block', () => ({ useOpenUserBlockConfirmModal: () => jest.fn() }));
+jest.mock('@/entities/user/api/use-get-me', () => ({ useGetMe: () => ({}) }));
 jest.mock('@/features/post-comments', () => ({ PostDetailCommentsSection: () => null }));
 jest.mock('@/features/post-detail-interactions', () => ({
   PostDetailActionBar: ({ children }: PropsWithChildren) => children,
   PostVoteControl: ({ likeCount }: { likeCount: number }) => <p>추천 {likeCount}</p>,
 }));
-jest.mock('@/views/post-detail/ui/post-detail-header-actions', () => ({ PostDetailHeaderActions: () => null }));
 jest.mock('@/views/post-detail/ui/post-detail-toc', () => ({ PostDetailToc: () => null }));
 
 // BE는 값이 없는 칸을 빼지 않고 null로 보낸다. 만들어진 타입에는 null이 없다.
