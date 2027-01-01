@@ -19,6 +19,11 @@ import {
 } from '@/views/organization-detail/testing/mock-organization-membership';
 import { OrganizationDetailView } from '@/views/organization-detail/ui/organization-detail-view';
 
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const originalFetch = global.fetch;
 const success = `${member.name}에서 나왔어요`;
 const leaveButton = () => screen.getByRole('button', { name: '나가기' });
