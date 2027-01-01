@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { Profiler, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 
 import Page from '@/app/(main)/orgs/[orgId]/page';
 import WritePage from '@/app/write/page';
@@ -43,23 +44,30 @@ afterEach(() => {
   jest.mocked(customFetch).mockReset();
 });
 
-async function visit() {
+async function visit(initialError?: Error) {
   stubViewportWidth(1440);
   const me = jest.fn().mockResolvedValue({ data: viewer });
+  const serverMe = jest.fn().mockResolvedValue({ data: viewer });
+  const serverOrganization = jest.fn().mockResolvedValue({ data: managed });
   const pending = Promise.withResolvers<unknown>();
   const browserPosts = jest.fn().mockReturnValue(pending.promise);
   const serverPosts = jest.fn().mockResolvedValue({ data: { content: [post], nextCursor: null } });
   jest.mocked(customFetch).mockImplementation(async (url, options) => {
     const path = new URL(url).pathname;
     const server = options?.cookieHeader === 'session=first';
-    if (path === '/api/users/me') return server ? { data: viewer } : me();
-    if (path === `/open-api/organizations/${organization.id}`) return { data: server ? managed : organization };
+    if (path === '/api/users/me') return server ? serverMe() : me();
+    if (path === `/open-api/organizations/${organization.id}`)
+      return server ? serverOrganization() : { data: organization };
     if (path === `/open-api/organizations/${organization.id}/posts`) return server ? serverPosts() : browserPosts();
     if (path === '/api/notifications/unread-count') return { data: { unreadCount: 0 } };
     if (path === '/api/posts/drafts') return { data: { content: [] } };
     return { data: [] };
   });
 
+  if (initialError) {
+    serverMe.mockRejectedValue(initialError);
+    me.mockRejectedValue(initialError);
+  }
   const first = await serverPage();
   const shell = (path: string, body: ReactNode) => {
     jest.mocked(usePathname).mockReturnValue(path);
@@ -74,6 +82,12 @@ async function visit() {
       </ReactQueryProvider>
     ),
   });
+  if (initialError) {
+    await waitFor(() => expect(client.getQueryState(getMeQueryKey())?.error).toBe(initialError));
+    expect(screen.getByText(post.title)).toBeVisible();
+    me.mockResolvedValue({ data: viewer });
+    await act(async () => client.refetchQueries({ queryKey: getMeQueryKey() }));
+  }
   await screen.findByText('참여한 방이 없어요');
   expect(screen.getByText(post.title)).toBeVisible();
   expect(screen.getByText('비공개')).toBeVisible();
@@ -93,7 +107,14 @@ async function visit() {
   }
 
   const move = (path: string, body: ReactNode = null) => rerender(shell(path, body));
-  return { first, move, readMe, pending, browserPosts, serverPosts };
+  async function failMe(error: Error) {
+    me.mockRejectedValue(error);
+    await act(async () => client.refetchQueries({ queryKey: getMeQueryKey() }));
+    await tick();
+    expect(client.getQueryState(getMeQueryKey())?.error).toBe(error);
+  }
+
+  return { first, move, readMe, failMe, pending, browserPosts, serverPosts, serverMe, serverOrganization };
 }
 
 it('같은 계정의 정보가 갱신되어도 서버 첫 쪽을 복원하고 화면과 글을 다시 요청하지 않는다', async () => {
@@ -205,4 +226,119 @@ describe.each(['계정 전환', '401'])('%s 뒤 조직 화면 복원', (event) =
       expect(screen.getByRole('button', { name: '팔로우' })).toHaveAttribute('aria-pressed', 'false');
     },
   );
+});
+
+const failures = [
+  { reason: '500', error: new ApiError({ httpStatus: 500 }) },
+  { reason: '네트워크 오류', error: new TypeError('연결 실패') },
+];
+
+it.each([...failures, { reason: '401', error: new ApiError({ httpStatus: 401 }) }])(
+  '첫 방문의 서버 내 정보 조회 실패 시 HTML에 공개 글 제목이 있다 ($reason)',
+  async ({ error }) => {
+    const published = createPostListItem({ organization, title: '처음 읽는 글', status: 'PUBLISHED' });
+    jest.mocked(customFetch).mockImplementation(async (url) => {
+      const path = new URL(url).pathname;
+      if (path === '/api/users/me') throw error;
+      if (path.endsWith('/posts')) return { data: { content: [published], nextCursor: null } };
+      return { data: organization };
+    });
+    const html = renderToString(<ReactQueryProvider>{await serverPage()}</ReactQueryProvider>);
+    expect(html).toContain(`>${published.title}</a>`);
+    expect(html).toContain(organization.name);
+  },
+);
+
+function clearOrganization() {
+  client.removeQueries({ queryKey: getOrganizationQueryKey(organization.id), exact: true });
+  client.removeQueries({ queryKey: postsKey, exact: true });
+}
+
+function observeOrganization() {
+  const seen = new Set<string>();
+  function observe() {
+    for (const text of [post.title, '비공개', '조직 수정', '팔로잉']) if (screen.queryByText(text)) seen.add(text);
+    if (screen.queryByTestId('organization-viewer-role')) seen.add('관리자');
+  }
+  return { seen, observe };
+}
+
+describe.each(failures)('내 정보 조회가 $reason일 때', ({ error }) => {
+  it('첫 조회가 실패했다가 계정을 확인하면 로그아웃에서 전환한 것으로 보지 않는다', async () => {
+    const { browserPosts } = await visit(error);
+    expect(browserPosts).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it('확인한 계정이 그대로면 같은 계정의 서버 첫 쪽을 다시 읽지 않는다', async () => {
+    const { move, failMe, browserPosts } = await visit();
+    move('/search');
+    clearOrganization();
+    await failMe(error);
+    move(address, await serverPage());
+    await failMe(error);
+    expect(screen.getByText(post.title)).toBeVisible();
+    expect(screen.getByText('비공개')).toBeVisible();
+    expect(browserPosts).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it.each(['이름 변경', '계정 전환', '401'])(
+    '%s 뒤 서버 조회자가 미확정이면 조직과 글을 새로 읽는다',
+    async (event) => {
+      const { move, readMe, serverMe, browserPosts } = await visit();
+      move('/search');
+      await readMe(event);
+      clearOrganization();
+      serverMe.mockRejectedValue(error);
+      const { seen, observe } = observeOrganization();
+      for (let i = 0; i < 3; i++) {
+        move(
+          address,
+          <Profiler id="조직 조회자" onRender={observe}>
+            {await serverPage()}
+          </Profiler>,
+        );
+        await tick();
+      }
+      await screen.findByRole('heading', { name: organization.name });
+      expect([...seen]).toEqual([]);
+      expect(await screen.findByRole('button', { name: '팔로우' })).toHaveAttribute('aria-pressed', 'false');
+      expect(browserPosts).toHaveBeenCalledTimes(1);
+      expect(mockRefresh).toHaveBeenCalledTimes(event === '이름 변경' ? 0 : 1);
+    },
+  );
+
+  it.each(['계정 전환', '401'])('%s 뒤 내 정보를 다시 읽지 못해도 마지막 조회자만 유지한다', async (event) => {
+    const { move, readMe, failMe, serverMe, serverOrganization, serverPosts, browserPosts } = await visit();
+    move('/search');
+    await readMe(event);
+    await failMe(error);
+    const { seen, observe } = observeOrganization();
+    for (let i = 0; i < 3; i++) {
+      move(
+        address,
+        <Profiler id="조회자 유지" onRender={observe}>
+          {await serverPage()}
+        </Profiler>,
+      );
+      await failMe(error);
+    }
+    expect([...seen]).toEqual([]);
+    expect(browserPosts).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    move('/search');
+    clearOrganization();
+    const current = createPostListItem({ organization, title: '현재 조회자의 글' });
+    if (event === '401') serverMe.mockRejectedValue(new ApiError({ httpStatus: 401 }));
+    else serverMe.mockResolvedValue({ data: { id: 'second' } });
+    serverOrganization.mockResolvedValue({ data: organization });
+    serverPosts.mockResolvedValue({ data: { content: [current], nextCursor: null } });
+    move(address, await serverPage());
+    await failMe(error);
+    expect(screen.getByText(current.title)).toBeVisible();
+    expect(browserPosts).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
 });
