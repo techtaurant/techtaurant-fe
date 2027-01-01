@@ -42,3 +42,25 @@ it('개인 글의 작성자에게는 글 관리 메뉴가 하나 보인다', () 
 
   expect(within(article).getByRole('button', { name: '글 관리' })).toBeVisible();
 });
+
+describe.each([
+  { kind: '조직', organization: { id: 'guild', name: '운영 DB 길드' }, owner: '/orgs/guild' },
+  { kind: '개인', organization: undefined, owner: '/users/author-id' },
+])('$kind 글 머리의 카테고리 링크', ({ organization, owner }) => {
+  it.each([
+    ['PostgreSQL', '운영'],
+    ['PostgreSQL ', '성능'],
+    ['java ', ' spring'],
+  ])('표시 이름을 다듬어도 "%s/%s"의 부모와 자식 주소에는 원본 공백을 남긴다', (parent, name) => {
+    const path = `${parent}/${name}`;
+    renderPostHeader({ organization, category: { ...category, name, path } });
+
+    const links = getPath().getAllByRole('link');
+    expect(links.slice(1).map((link) => link.textContent)).toEqual([parent.trim(), name.trim()]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      owner,
+      `${owner}?tab=posts&category=${encodeURIComponent(parent)}`,
+      `${owner}?tab=posts&category=${encodeURIComponent(path)}`,
+    ]);
+  });
+});
