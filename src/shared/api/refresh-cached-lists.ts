@@ -13,7 +13,11 @@ const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, SERIES_DETAIL_URL_P
 
 // 카테고리마다 글 수를 담아 글 목록과 함께 다시 읽는다.
 const ORGANIZATION_CATEGORIES_URL_PATTERN = /\/open-api\/organizations\/[^/]+\/categories$/;
-const POST_CHANGE_URL_PATTERNS = [...POST_LIST_URL_PATTERNS, ORGANIZATION_CATEGORIES_URL_PATTERN];
+const POST_CHANGE_URL_PATTERNS = [
+  ...POST_LIST_URL_PATTERNS,
+  ORGANIZATION_CATEGORIES_URL_PATTERN,
+  /\/open-api\/users\/[^/]+\/categories$/,
+];
 
 // 사람을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 사진, 팔로워 수가 보인다.
 const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/, SEARCH_SUMMARY_URL_PATTERN];

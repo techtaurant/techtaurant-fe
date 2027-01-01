@@ -8,6 +8,7 @@ import Page, { generateMetadata } from '@/app/(main)/users/[userId]/page';
 import { getPostListQueryKey } from '@/entities/post-list';
 import { getUserProfileQueryKey } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
+import { getSearchCategoriesApiQueryKey } from '@/shared/api/generated';
 import { UserDetailView } from '@/views/user-detail';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -74,6 +75,25 @@ describe('/users/[userId] 페이지', () => {
     expect(notFound).toHaveBeenCalledTimes(1);
   });
 
+  it.each([{}, { category: 'java ' }])(
+    '개인 글이 있으면 쿠키를 보내 카테고리를 미리 읽는다 (%j)',
+    async (searchParams) => {
+      respondToProfile(200, { data: createUserProfile({ personalPostCount: 2 }) });
+      const { state } = (await Page({ ...props, searchParams: Promise.resolve(searchParams) })).props;
+      const browser = new QueryClient();
+      hydrate(browser, state);
+      const requests = fetchMock.mock.calls.filter(([url]) =>
+        String(url).endsWith(`${PROFILE_API_PATH}/categories?path=`),
+      );
+      expect(requests).toHaveLength(1);
+      const init = requests[0][1];
+      expect(init?.cache).toBe('no-store');
+      expect(new Headers(init?.headers).get('Cookie')).toBe('accessToken=expired');
+      expect(browser.getQueryData(getSearchCategoriesApiQueryKey(USER_ID, { path: '' }))).toBeDefined();
+      if ('category' in searchParams) expect(getPostRequests()).toEqual([]);
+    },
+  );
+
   it.each([
     { postCounts: { personalPostCount: 1, organizationPostCount: 1 }, publishTarget: 'PERSONAL' },
     { postCounts: { organizationPostCount: 1 }, publishTarget: 'ORGANIZATION' },
@@ -85,6 +105,7 @@ describe('/users/[userId] 페이지', () => {
     const browserQueryClient = new QueryClient();
     hydrate(browserQueryClient, state);
     expect(getPostRequests()).toEqual([`${PROFILE_API_PATH}/posts?publishTarget=${publishTarget}`]);
+    if (publishTarget === 'ORGANIZATION') expect(getRequestedPaths()).not.toContain(`${PROFILE_API_PATH}/categories`);
     const postListQueryKey = [...getPostListQueryKey(), 'user', USER_ID, { publishTarget }];
     expect(browserQueryClient.getQueryData(postListQueryKey)).toBeDefined();
   });
