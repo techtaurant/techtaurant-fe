@@ -101,6 +101,54 @@ test.describe('조직 화면의 카테고리 시트 (모바일 390px)', () => {
   });
 });
 
+test.describe('조직 화면의 카테고리 옆 목록 (데스크톱 1440px)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('카테고리를 고르면 목록이 걸러지고 주소에 남으며, 새로고침해도 유지된다', async ({ context, page }) => {
+    const { organizationId, vacuumPost, asyncIoPost } = await createOrganizationPosts(context);
+    await page.goto(`/orgs/${organizationId}`);
+    await waitForAppReady(page);
+    await expect(getPostTitles(page)).toHaveCount(3);
+    await expect(getCategorySheetButton(page)).toBeHidden();
+
+    const tree = getCategoryTree(page);
+    const parent = tree.getByRole('link', { name: 'PostgreSQL, 글 2개' });
+    const child = tree.getByRole('link', { name: '운영, 글 1개' });
+    await parent.click();
+    await expect(page).toHaveURL(/category=PostgreSQL/);
+    await expect(getPostTitles(page)).toHaveText([asyncIoPost.title, vacuumPost.title]);
+
+    await child.click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe('PostgreSQL/운영');
+    await expect(page.getByRole('dialog', { name: '카테고리' })).toHaveCount(0);
+    await expect(getPostTitles(page)).toHaveText([vacuumPost.title]);
+
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(getPostTitles(page)).toHaveText([vacuumPost.title]);
+    await expect(child).toHaveAttribute('aria-current', 'page');
+    await parent.click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe('PostgreSQL');
+    await expect(getPostTitles(page)).toHaveText([asyncIoPost.title, vacuumPost.title]);
+  });
+
+  test('이 조직으로 발행한 글이 글 탭 맨 위에 보이고 카테고리 글 수에 더해진다', async ({ context, page }) => {
+    const { organizationId } = await createOrganizationPosts(context);
+    await page.goto(`/orgs/${organizationId}`);
+    await expect(getPostTitles(page)).toHaveCount(3);
+    await expect(getCategoryTree(page).getByRole('link', { name: 'PostgreSQL, 글 2개' })).toBeVisible();
+
+    const title = '커넥션 풀 크기를 줄여서 빨라진 이야기';
+    const tags = [createUniqueName('태그')];
+    await publishPost(context, { title, content: '본문', tags, organizationId, categoryPath: 'PostgreSQL/성능' });
+    await page.reload();
+
+    await expect(getPostTitles(page)).toHaveCount(4);
+    await expect(getPostTitles(page).first()).toHaveText(title);
+    await expect(getCategoryTree(page).getByRole('link', { name: 'PostgreSQL, 글 3개' })).toBeVisible();
+  });
+});
+
 for (const viewport of viewports) {
   test.describe(`조직 화면 머리와 글 탭 (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });

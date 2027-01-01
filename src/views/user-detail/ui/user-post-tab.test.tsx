@@ -7,6 +7,7 @@ import { createPostListItem } from '@/entities/post-list/testing/create-post-lis
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
+import { UserProfileTabsSkeleton } from '@/views/user-detail/ui/user-profile-tabs';
 
 const FIRST_PERSONAL_PAGE = '/open-api/users/user-1/posts?publishTarget=PERSONAL';
 const NEXT_PERSONAL_PAGE = `${FIRST_PERSONAL_PAGE}&cursor=cursor-2`;
@@ -72,6 +73,30 @@ describe('프로필의 블로그 탭', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  it.each([
+    { waitingFor: '프로필 탭', personal: 0, organization: 0, blocked: false },
+    { waitingFor: '차단 해제 뒤 글 수', personal: 0, organization: 0, blocked: true },
+    { waitingFor: '개인 글', personal: 1, organization: 0, blocked: false },
+    { waitingFor: '조직 글', personal: 0, organization: 1, blocked: false },
+  ])('$waitingFor 대기 중에는 카테고리 자리 없이 글 세 줄만 둔다', ({ personal, organization, blocked }) => {
+    respondTo({});
+    const profile = createUserProfile({ personalPostCount: personal, organizationPostCount: organization });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        {personal || organization || blocked ? (
+          <UserPostTab profile={profile} isPostCountFromBlock={blocked} />
+        ) : (
+          <UserProfileTabsSkeleton />
+        )}
+      </QueryClientProvider>,
+    );
+
+    const loading = screen.getByRole('status', { name: '글을 불러오는 중' });
+    expect(screen.queryByTestId('category-rail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('category-button')).not.toBeInTheDocument();
+    expect(within(loading).getAllByTestId('post-row-skeleton')).toHaveLength(3);
   });
 
   it('개인 글과 조직으로 발행한 글을 구역으로 나누고, 글마다 글쓴이를 적지 않는다', async () => {

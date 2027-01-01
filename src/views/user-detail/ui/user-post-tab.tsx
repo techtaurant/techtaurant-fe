@@ -10,7 +10,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Observer } from '@/shared/ui/intersection-observer';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { UserTabEmpty } from '@/views/user-detail/ui/user-tab-empty';
-import { OwnerPostRow, OwnerPostsSkeleton } from '@/widgets/owner-page';
+import { OwnerPostRow, OwnerPostRowsSkeleton } from '@/widgets/owner-page';
 
 const PERSONAL_SECTION_LABEL = '개인 블로그 글';
 const ORGANIZATION_SECTION_TITLE = '조직으로 발행한 글';
@@ -45,7 +45,7 @@ export function UserPostTab({ profile, isPostCountFromBlock = false }: Props) {
 
   if (!hasPersonalPosts && organizationPostCount === 0) {
     // 차단한 동안 읽은 글 수로는 글이 없다고 말할 수 없다.
-    if (isPostCountFromBlock) return <OwnerPostsSkeleton />;
+    if (isPostCountFromBlock) return <OwnerPostRowsSkeleton />;
 
     return (
       <UserTabEmpty
@@ -98,7 +98,7 @@ function UserPostRows({ postList }: UserPostRowsProps) {
     fetchNextPage({ cancelRefetch: false });
   };
 
-  if (!isFetched) return <OwnerPostsSkeleton />;
+  if (!isFetched) return <OwnerPostRowsSkeleton />;
   if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
   return (
