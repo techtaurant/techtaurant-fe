@@ -84,7 +84,7 @@ function UserPostRows({ postList }: UserPostRowsProps) {
     hasNextPage,
     isFetching,
     isFetchNextPageError,
-    isPending,
+    isFetched,
     isRefetching,
     refetch,
   } = postList;
@@ -94,8 +94,8 @@ function UserPostRows({ postList }: UserPostRowsProps) {
     fetchNextPage({ cancelRefetch: false });
   };
 
-  if (isPending) return <OwnerPostsSkeleton />;
-  if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
+  if (!isFetched) return <OwnerPostsSkeleton />;
+  if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
 
   return (
     <div>
