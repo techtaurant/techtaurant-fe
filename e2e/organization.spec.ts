@@ -446,7 +446,8 @@ async function measureOwnerPage(page: Page) {
       y: headingBox.y,
       fontSize: await heading.evaluate((element) => getComputedStyle(element).fontSize),
     },
-    avatar: await getBox(header.locator('[data-slot="avatar"]')),
+    // 소속 조직의 아이콘도 아바타라 이름과 같은 줄에 있는 화면 주인만 잰다.
+    avatar: await getBox(header.locator(':scope > div:has(h1) > [data-slot="avatar"]')),
     tabList: toColumn(await getBox(page.getByRole('tablist'))),
     tabHeight: tabBox.height,
     firstPostRow: toColumn(await getBox(page.getByRole('tabpanel').getByRole('article').first())),
