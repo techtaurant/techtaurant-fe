@@ -25,10 +25,11 @@ type Props = {
 };
 
 export function OrganizationSeriesList({ organizationId }: Props) {
-  const { data: organizationSeries, isPending, refetch } = useGetOrganizationSeries(organizationId);
+  const { data: organizationSeries, isFetched, isFetching, refetch } = useGetOrganizationSeries(organizationId);
 
-  if (isPending) return <OrganizationSeriesListSkeleton />;
-  if (!organizationSeries) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
+  if (!isFetched) return <OrganizationSeriesListSkeleton />;
+  if (!organizationSeries)
+    return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} retryDisabled={isFetching} />;
   if (organizationSeries.length === 0) return <OrganizationWithoutSeries />;
 
   return (
