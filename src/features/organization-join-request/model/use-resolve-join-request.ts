@@ -3,6 +3,7 @@
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
+  getOrganizationInvitesQueryKey,
   getOrganizationJoinRequestsQueryKey,
   getOrganizationMembersQueryKey,
   getOrganizationQueryKey,
@@ -37,6 +38,7 @@ export function useResolveJoinRequest(id: string, requestId: string, name: strin
         toast.success(action === '승인' ? `${name} 님이 멤버가 됐어요` : `${name} 님의 가입 요청을 거절했어요`);
       }
       if (action === '거절') return refreshRequests();
+      void refetchWithNewRequest(client, getOrganizationInvitesQueryKey(id));
       const members = refetchWithNewRequest(client, getOrganizationMembersQueryKey(id));
       return Promise.all([refreshRequests(), members, refreshOrganization()]);
     },

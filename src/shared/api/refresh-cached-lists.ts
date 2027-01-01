@@ -39,10 +39,10 @@ const createUrlQueryFilters = (urlPatterns: RegExp[]) => ({
   },
 });
 
-const refreshInviteCandidates = async (queryClient: QueryClient) => {
-  const candidates = createUrlQueryFilters([/\/api\/organizations\/[^/]+\/invite-candidates$/]);
-  await queryClient.cancelQueries(candidates);
-  await queryClient.invalidateQueries(candidates);
+const refreshOrganizationInvites = async (queryClient: QueryClient) => {
+  const invites = createUrlQueryFilters([/\/api\/organizations\/[^/]+\/(invites|invite-candidates)$/]);
+  await queryClient.cancelQueries(invites);
+  await queryClient.invalidateQueries(invites);
 };
 
 export const postListQueryFilters = createUrlQueryFilters(POST_LIST_URL_PATTERNS);
@@ -64,7 +64,7 @@ export const refreshCachedPostLists = async (queryClient: QueryClient) => {
 
 // 사람의 이름, 소개, 사진, 팔로워 수가 바뀌면 부른다.
 export const refreshCachedSearchUserLists = (queryClient: QueryClient) => {
-  void refreshInviteCandidates(queryClient);
+  void refreshOrganizationInvites(queryClient);
   return queryClient.invalidateQueries(createUrlQueryFilters(SEARCH_USER_LIST_URL_PATTERNS));
 };
 
@@ -81,7 +81,7 @@ export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) =
 // 차단하거나 차단을 풀면 부른다.
 export const refreshCachedBlockFilteredLists = async (queryClient: QueryClient) => {
   void refetchWithNewRequest(queryClient, getGetMyRoomsApiQueryKey());
-  void refreshInviteCandidates(queryClient);
+  void refreshOrganizationInvites(queryClient);
   const requests = createUrlQueryFilters([/\/api\/organizations\/[^/]+\/join-requests$/]);
   void queryClient.cancelQueries(requests).then(() => queryClient.invalidateQueries(requests));
   await queryClient.cancelQueries(postChangeQueryFilters);

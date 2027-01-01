@@ -17,7 +17,9 @@ const LOADING_LABEL = '멤버를 불러오는 중';
 const LOAD_ERROR_TITLE = '멤버를 불러오지 못했어요.';
 const ROLE_ORDER = { ADMIN: 0, MEMBER: 1 };
 
-export function OrganizationMemberList({ organizationId }: { organizationId: string }) {
+type Props = { organizationId: string; showCount?: boolean };
+
+export function OrganizationMemberList({ organizationId, showCount }: Props) {
   const { data: members, isPending, refetch } = useGetOrganizationMembers(organizationId, true);
   const { data: me, error } = useGetMe();
   const viewerId = error instanceof ApiError && error.httpStatus === 401 ? undefined : me?.id;
@@ -28,13 +30,16 @@ export function OrganizationMemberList({ organizationId }: { organizationId: str
   const orderedMembers = [...members].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
 
   return (
-    <ul aria-label={LIST_LABEL} className="-mx-3 flex flex-col gap-1">
-      {orderedMembers.map((member) => (
-        <li key={member.user.id}>
-          <OrganizationMemberItem member={member} isMe={member.user.id === viewerId} />
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-1">
+      {showCount && <p className="text-sm font-bold">멤버 {members.length}명</p>}
+      <ul aria-label={LIST_LABEL} className="-mx-3 flex flex-col gap-1">
+        {orderedMembers.map((member) => (
+          <li key={member.user.id}>
+            <OrganizationMemberItem member={member} isMe={member.user.id === viewerId} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

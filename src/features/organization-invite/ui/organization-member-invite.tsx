@@ -2,11 +2,14 @@
 
 import { useId, useRef, useState } from 'react';
 
-import { useGetInviteCandidates } from '@/entities/organization';
+import { useGetInviteCandidates, useGetOrganizationInvites } from '@/entities/organization';
 import { useGetMe } from '@/entities/user';
+import { useSendOrganizationInvite } from '@/features/organization-invite/model/use-send-organization-invite';
+import { SentInviteList } from '@/features/organization-invite/ui/sent-invite-list';
 import { ApiError } from '@/shared/api/api-error';
 import type { OrganizationResponse, UserSummaryResponse } from '@/shared/api/generated';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
+import { Button } from '@/shared/ui/button';
 import {
   Combobox,
   ComboboxContent,
@@ -16,7 +19,10 @@ import {
   ComboboxList,
 } from '@/shared/ui/combobox';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
+import { Skeleton } from '@/shared/ui/skeleton';
 
+const SEND = '초대 보내기';
+const SENT_FAILURE = '보낸 초대를 불러오지 못했어요.';
 const LABEL = '멤버 초대';
 const PLACEHOLDER = '초대할 사람 찾기';
 const GUIDE =
@@ -47,7 +53,9 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
     viewerId,
     field === debounced ? keyword : '',
   );
-  if (data === null) return null;
+  const sent = useGetOrganizationInvites(organizationId, viewerId);
+  const { send, busy } = useSendOrganizationInvite(organizationId, viewerId);
+  if (data === null || sent.data === null) return null;
   const failed = !!keyword && isFetched && !data;
 
   async function retry() {
@@ -67,6 +75,7 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
       </label>
       <div className="flex flex-col gap-2 md:flex-row">
         <Combobox
+          disabled={busy}
           items={data ?? []}
           filter={null}
           open={open && !!keyword && !failed}
@@ -105,11 +114,28 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
             </ComboboxList>
           </ComboboxContent>
         </Combobox>
+        <Button
+          variant="secondary"
+          disabled={!field.selected || busy}
+          aria-describedby={field.selected && !busy ? undefined : guideId}
+          onClick={() => field.selected && send(field.selected, () => setField({ text: '' }))}
+        >
+          {SEND}
+        </Button>
       </div>
       <p id={guideId} className="text-muted-foreground text-sm break-keep">
         {GUIDE}
       </p>
       {failed && <LoadErrorState title={FAILURE} onRetry={retry} retryDisabled={isFetching} />}
+      {!sent.isFetched || (!sent.isFetchedAfterMount && sent.isFetching) ? (
+        <div role="status" aria-label="보낸 초대를 불러오는 중">
+          <Skeleton className="h-12" />
+        </div>
+      ) : sent.data ? (
+        <SentInviteList invites={sent.data} />
+      ) : (
+        <LoadErrorState title={SENT_FAILURE} onRetry={sent.refetch} retryDisabled={sent.isFetching} />
+      )}
     </section>
   );
 }

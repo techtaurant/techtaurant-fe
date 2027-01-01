@@ -19,6 +19,10 @@ export {
   useGetOrganization,
 } from '@/entities/organization/api/use-get-organization';
 export {
+  getOrganizationInvitesQueryKey,
+  useGetOrganizationInvites,
+} from '@/entities/organization/api/use-get-organization-invites';
+export {
   getOrganizationJoinRequestsQueryKey,
   useGetOrganizationJoinRequests,
 } from '@/entities/organization/api/use-get-organization-join-requests';
