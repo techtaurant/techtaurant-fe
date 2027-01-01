@@ -11,6 +11,7 @@ import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { OrganizationDetailSkeleton } from '@/views/organization-detail/ui/organization-detail-skeleton';
 import { OrganizationHeader } from '@/views/organization-detail/ui/organization-header';
+import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 
 const LOAD_ERROR_TITLE = '조직을 불러오지 못했어요.';
 
@@ -74,6 +75,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
             <OrganizationInviteBanner invite={invite} />
           </div>
         )}
+        {organization && <OrganizationPostList organizationId={organizationId} />}
       </PageColumn>
     </div>
   );

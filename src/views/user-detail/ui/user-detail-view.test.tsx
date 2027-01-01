@@ -17,6 +17,7 @@ import {
   startGoogleLogin,
 } from '@/entities/user';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
+import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { ModalProvider } from '@/shared/ui/modal';
 import { toast, Toaster } from '@/shared/ui/toast';
@@ -505,7 +506,7 @@ describe('프로필에서 차단과 차단 해제', () => {
     ['차단하면', false, '차단 해제'],
     ['풀면', true, '팔로우'],
   ])(
-    '%s 메시지, 글 목록, 글과 사람의 검색 결과, 댓글, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다',
+    '%s 메시지, 글이 담긴 목록, 사람 검색 결과, 댓글, 차단한 계정, 나와 그 사람의 프로필과 팔로우를 다시 읽게 한다',
     async (_, isBannedBefore, nextButtonName) => {
       isBanned = isBannedBefore;
       const queryClient = createQueryClient();
@@ -523,6 +524,7 @@ describe('프로필에서 차단과 차단 해제', () => {
         getPostListQueryKey(),
         getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
         getSearchUserListQueryKey({ keyword: '김', size: 20 }),
+        getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
         getCommentsQueryKey(),
         getMyBannedUsersQueryKey(),
         ...getUserQueryKeys(me.id),

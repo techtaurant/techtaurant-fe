@@ -8,6 +8,7 @@ import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
 import { PostManageMenu, type PostManageMenuProps } from '@/features/post-detail-interactions/ui/post-manage-menu';
+import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 
@@ -32,6 +33,7 @@ const AGENT_POST: Post = { ...MY_POST, author: { ...AUTHOR, isAgent: true } };
 const SEARCH_QUERY_KEY = getSearchPostListQueryKey({ keyword: '인덱스', size: 20 });
 const USER_SEARCH_QUERY_KEY = getSearchUserListQueryKey({ keyword: '김', size: 20 });
 const SUMMARY_QUERY_KEY = getSearchSummaryQueryKey('인덱스');
+const ORGANIZATION_POSTS_QUERY_KEY = getGetOrganizationPostsApiInfiniteQueryKey('organization-id');
 const DELETE_FAILED_MESSAGE = '글을 삭제하지 못했어요. 잠시 후 다시 시도해주세요.';
 
 const originalFetch = global.fetch;
@@ -136,6 +138,7 @@ describe('글 관리 메뉴', () => {
     queryClient.setQueryData(getPostListQueryKey(), {});
     queryClient.setQueryData(SEARCH_QUERY_KEY, {});
     queryClient.setQueryData(USER_SEARCH_QUERY_KEY, {});
+    queryClient.setQueryData(ORGANIZATION_POSTS_QUERY_KEY, {});
     queryClient.setQueryData(getMessagesQueryKey(), []);
     queryClient.setQueryData(SUMMARY_QUERY_KEY, {});
 
@@ -149,6 +152,7 @@ describe('글 관리 메뉴', () => {
     expect(queryClient.getQueryState(getPostListQueryKey())?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(SEARCH_QUERY_KEY)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(USER_SEARCH_QUERY_KEY)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(ORGANIZATION_POSTS_QUERY_KEY)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
     // 떠난 검색 화면의 묶음은 옛 글이 남지 않게 비운다.
     expect(queryClient.getQueryData(SUMMARY_QUERY_KEY)).toBeUndefined();
@@ -251,6 +255,7 @@ describe('글 관리 메뉴', () => {
       queryClient.setQueryData(getPostDetailQueryKey('post-id'), {});
       queryClient.setQueryData(getPostListQueryKey(), { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
       queryClient.setQueryData(SEARCH_QUERY_KEY, { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
+      queryClient.setQueryData(ORGANIZATION_POSTS_QUERY_KEY, { pages: [{ data: { content: [{ id: 'post-id' }] } }] });
       queryClient.setQueryData(getMessagesQueryKey(), [{ post: { id: 'post-id' } }]);
       queryClient.setQueryData(getUserProfileQueryKey('author-id'), {});
       queryClient.setQueryData(USER_SEARCH_QUERY_KEY, {});
@@ -268,6 +273,7 @@ describe('글 관리 메뉴', () => {
       await waitFor(() => {
         expect(queryClient.getQueryData(getPostListQueryKey())).toEqual({ pages: [{ data: { content: [] } }] });
         expect(queryClient.getQueryData(SEARCH_QUERY_KEY)).toEqual({ pages: [{ data: { content: [] } }] });
+        expect(queryClient.getQueryData(ORGANIZATION_POSTS_QUERY_KEY)).toEqual({ pages: [{ data: { content: [] } }] });
         expect(queryClient.getQueryData(getMessagesQueryKey())).toBeUndefined();
         expect(queryClient.getQueryData(SUMMARY_QUERY_KEY)).toBeUndefined();
         expect(queryClient.getQueryState(getUserProfileQueryKey('author-id'))?.isInvalidated).toBe(true);

@@ -78,6 +78,12 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getOrganizationPosts: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
           getTags: {
             query: {
               useInfinite: true,

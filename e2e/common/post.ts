@@ -10,6 +10,10 @@ type NewPost = {
   status?: 'PUBLISHED' | 'PRIVATE';
   // ISO 8601 시각이다. 보내면 그때 쓴 글이 된다.
   createdAt?: string;
+  // 글쓴이가 멤버인 조직이다. 보내면 조직이 발행한 글이 된다.
+  organizationId?: string;
+  // "PostgreSQL/성능"처럼 단계를 나눈 경로다. 없는 카테고리는 새로 만든다.
+  categoryPath?: string;
 };
 
 type PostLine = {
