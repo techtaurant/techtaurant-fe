@@ -1,4 +1,3 @@
-export { useGetCategoryPostList } from '@/entities/post-list/api/use-get-category-post-list';
 export {
   prefetchGetOrganizationPostList,
   useGetOrganizationPostList,

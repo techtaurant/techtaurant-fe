@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 
 import { getPostListQueryKey } from '@/entities/post-list/api/use-get-post-list';
 import type { CustomFetchInit } from '@/shared/api/custom-fetch';
@@ -31,6 +31,7 @@ export const useGetUserPostList = ({ userId, params, enabled = true }: Params) =
   return useGetPostsByUserIdApiInfinite(userId, params, {
     query: {
       enabled,
+      placeholderData: params.publishTarget === 'PERSONAL' ? keepPreviousData : undefined,
       getNextPageParam: (lastPage) => lastPage.data?.nextCursor ?? undefined,
       initialPageParam: undefined as string | undefined,
       queryKey: getUserPostListQueryKey(userId, params),

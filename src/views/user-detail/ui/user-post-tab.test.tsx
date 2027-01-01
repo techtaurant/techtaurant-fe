@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { createCategory } from '@/entities/category/testing/create-category';
 import { getPostListQueryKey, removeCachedPost } from '@/entities/post-list';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
@@ -9,6 +10,15 @@ import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observe
 import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
 import { UserProfileTabsSkeleton } from '@/views/user-detail/ui/user-profile-tabs';
 
+let mockSearch = '';
+jest.mock('next/navigation', () => ({
+  usePathname: () => '/users/user-1',
+  useSearchParams: () => new URLSearchParams(mockSearch),
+}));
+
+// 스크롤 상자가 쓰는 애니메이션 조회는 jsdom에 없다.
+Element.prototype.getAnimations ??= () => [];
+const CATEGORIES = '/open-api/users/user-1/categories?path=';
 const FIRST_PERSONAL_PAGE = '/open-api/users/user-1/posts?publishTarget=PERSONAL';
 const NEXT_PERSONAL_PAGE = `${FIRST_PERSONAL_PAGE}&cursor=cursor-2`;
 const FIRST_ORGANIZATION_PAGE = '/open-api/users/user-1/posts?publishTarget=ORGANIZATION';
@@ -49,30 +59,160 @@ const renderPostTab = (
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) => {
   const { enterViewport } = stubIntersectionObserver();
-  render(
+  const tab = () => (
     <QueryClientProvider client={queryClient}>
       <UserPostTab profile={createUserProfile({ id: 'user-1', ...postCounts })} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(tab());
+  const redraw = (category: string) => {
+    mockSearch = new URLSearchParams({ category }).toString();
+    rerender(tab());
+  };
   // 화면이 다시 그려지기 전에 같은 신호가 또 올 수 있어 한 번에 두 번 보낸다.
   const reachListEnd = () =>
     act(async () => {
       enterViewport();
       enterViewport();
     });
-  return { queryClient, reachListEnd };
+  return { queryClient, reachListEnd, redraw };
 };
 
 const findPost = (title: string) => screen.findByRole('link', { name: `블로그 글 ${title}` });
 
 describe('프로필의 블로그 탭', () => {
   beforeEach(() => {
+    mockSearch = '';
     fetchMock.mockReset();
     global.fetch = fetchMock;
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  const categories = [
+    createCategory({ id: 'j', postCount: 2 }),
+    createCategory({ id: 'g', name: 'go', path: 'go', postCount: 1 }),
+    createCategory({ id: 'db', name: 'PostgreSQL', path: 'PostgreSQL', postCount: 1 }),
+    createCategory({ id: 'space', name: 'PostgreSQL ', path: 'PostgreSQL ', postCount: 2 }),
+    createCategory({ id: 's', parentId: 'j', depth: 2, name: ' spring', path: 'java / spring', postCount: 1 }),
+  ];
+  const counts = { personalPostCount: 7, organizationPostCount: 1 };
+  const filtered = (id: string) => `${FIRST_PERSONAL_PAGE}&categoryId=${id}`;
+  const categoryResponse = (data = categories) =>
+    ({ ...respondWithPosts([]), json: async () => ({ data }) }) as Response;
+
+  it.each([
+    ['java', 'j', 'java, 글 2개'],
+    ['PostgreSQL', 'db', 'PostgreSQL, 글 1개'],
+    ['PostgreSQL ', 'space', 'PostgreSQL, 글 2개'],
+    ['java/spring', 's', 'spring, 글 1개'],
+  ])('경로 "%s"에 해당하는 개인 글만 읽고 조직 글을 숨긴다', async (path, id, label) => {
+    mockSearch = new URLSearchParams({ category: path, period: 'MONTH', sort: 'VIEW' }).toString();
+    respondTo({
+      [CATEGORIES]: () => categoryResponse(id === 'db' ? [...categories].reverse() : categories),
+      [filtered(id)]: () => respondWithPosts(['고른 글']),
+    });
+    renderPostTab(counts);
+    await findPost('고른 글');
+    expect(getRequests()).toEqual([CATEGORIES, filtered(id)]);
+    expect(screen.queryByText('조직으로 발행한 글')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName(label);
+    expect(screen.getByRole('link', { name: '전체, 글 7개' })).toHaveAttribute(
+      'href',
+      '/users/user-1?period=MONTH&sort=VIEW',
+    );
+    expect(screen.getByRole('link', { name: 'go, 글 1개' })).toHaveAttribute(
+      'href',
+      '/users/user-1?category=go&period=MONTH&sort=VIEW',
+    );
+  });
+
+  it('없는 분류 주소로 바로 들어오면 모든 글을 먼저 읽지 않는다', async () => {
+    mockSearch = 'category=redis';
+    respondTo({ [CATEGORIES]: () => categoryResponse() });
+    renderPostTab(counts);
+    await screen.findByText('고른 카테고리에 맞는 글이 없어요');
+    expect(screen.getByRole('link', { name: '전체 글 보기' })).toHaveAttribute('href', '/users/user-1');
+    expect(getRequests()).toEqual([CATEGORIES]);
+  });
+
+  it.each(['redis', 'PostgreSQL  '])(
+    '없거나 모호한 경로 "%s"에서는 앞의 글도 선택 표시도 남기지 않는다',
+    async (path) => {
+      mockSearch = 'category=java';
+      respondTo({ [CATEGORIES]: () => categoryResponse(), [filtered('j')]: () => respondWithPosts(['앞의 글']) });
+      const { redraw } = renderPostTab(counts);
+      await findPost('앞의 글');
+      redraw(path);
+      expect(screen.getByText('고른 카테고리에 맞는 글이 없어요')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '전체 글 보기' })).toHaveAttribute('href', '/users/user-1');
+      expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+      expect(screen.queryByText('앞의 글')).not.toBeInTheDocument();
+      expect(getRequests()).toEqual([CATEGORIES, filtered('j')]);
+    },
+  );
+
+  it('선택한 경로가 있으면 분류를 기다리는 동안 뼈대만 보이고 재실패해도 같은 버튼에 초점을 둔다', async () => {
+    const user = userEvent.setup();
+    mockSearch = 'category=java';
+    const first = Promise.withResolvers<Response>();
+    const retry = Promise.withResolvers<Response>();
+    const read = jest
+      .fn(() => Promise.resolve(categoryResponse()))
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(retry.promise);
+    respondTo({ [CATEGORIES]: read, [filtered('j')]: () => respondWithPosts(['고른 글']) });
+    renderPostTab(counts);
+    expect(screen.getAllByTestId('post-row-skeleton')).toHaveLength(3);
+    expect(screen.getByTestId('category-rail')).toBeInTheDocument();
+    expect(getRequests()).toEqual([CATEGORIES]);
+    await act(async () => first.resolve(respondWithFailure()));
+    await screen.findByText(LOAD_ERROR_TITLE);
+    const button = screen.getByRole('button', { name: '다시 시도' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    await user.keyboard('{Enter}');
+    expect(button).toHaveFocus();
+    await act(async () => retry.resolve(respondWithFailure()));
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await findPost('고른 글');
+    expect(getRequests()).toEqual([CATEGORIES, CATEGORIES, CATEGORIES, filtered('j')]);
+  });
+
+  it('전체 글에서는 분류 조회가 실패해도 개인 글과 조직 글을 보인다', async () => {
+    respondTo({
+      [CATEGORIES]: respondWithFailure,
+      [FIRST_PERSONAL_PAGE]: () => respondWithPosts(['개인']),
+      [FIRST_ORGANIZATION_PAGE]: () => respondWithPosts(['조직']),
+    });
+    renderPostTab(counts);
+    await findPost('조직');
+    expect(await findPost('개인')).toBeVisible();
+    expect(getRequests()).toContain(CATEGORIES);
+    expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('category-button')).not.toBeInTheDocument();
+  });
+
+  it('분류 전환 중 앞 글을 흐리게 두고 빈 응답이 오면 안내로 바꾼다', async () => {
+    mockSearch = 'category=java';
+    const next = Promise.withResolvers<Response>();
+    respondTo({
+      [CATEGORIES]: () => categoryResponse(),
+      [filtered('j')]: () => respondWithPosts(['앞의 글']),
+      [filtered('g')]: () => next.promise,
+    });
+    const { redraw } = renderPostTab(counts);
+    await findPost('앞의 글');
+    redraw('go');
+    expect(screen.getByText('앞의 글').closest('ul')).toHaveClass('opacity-50');
+    await act(async () => next.resolve(respondWithPosts([])));
+    await screen.findByText('고른 카테고리에 맞는 글이 없어요');
+    expect(screen.queryByText('앞의 글')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -126,14 +266,14 @@ describe('프로필의 블로그 탭', () => {
 
     await reachListEnd();
     await reachListEnd();
-    expect(getRequests()).toEqual([FIRST_PERSONAL_PAGE, NEXT_PERSONAL_PAGE]);
+    expect(getRequests()).toEqual([CATEGORIES, FIRST_PERSONAL_PAGE, NEXT_PERSONAL_PAGE]);
     expect(screen.getAllByRole('region')).toEqual([screen.getByRole('region', { name: PERSONAL_SECTION })]);
 
     await act(async () => sendNextPage(respondWithPosts(['둘째 글'])));
     expect(await findPost('조직 글')).toBeInTheDocument();
     expect(await findPost('첫 글')).toBeInTheDocument();
     expect(await findPost('둘째 글')).toBeInTheDocument();
-    expect(getRequests()).toEqual([FIRST_PERSONAL_PAGE, NEXT_PERSONAL_PAGE, FIRST_ORGANIZATION_PAGE]);
+    expect(getRequests()).toEqual([CATEGORIES, FIRST_PERSONAL_PAGE, NEXT_PERSONAL_PAGE, FIRST_ORGANIZATION_PAGE]);
   });
 
   it('조직 글만 있으면 조직 글 구역만 있고, 글을 읽는 동안에도 제목과 수가 먼저 보인다', async () => {
@@ -148,6 +288,8 @@ describe('프로필의 블로그 탭', () => {
     expect(await findPost('조직 글')).toBeInTheDocument();
     expect(screen.getAllByRole('region')).toEqual([organizationSection]);
     expect(getRequests()).toEqual([FIRST_ORGANIZATION_PAGE]);
+    expect(screen.queryByTestId('category-rail')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '카테고리 보기' })).not.toBeInTheDocument();
   });
 
   it('글이 하나도 없으면 글을 부르지 않고, 없다는 안내와 홈으로 가는 링크 하나를 보인다', () => {
@@ -168,7 +310,7 @@ describe('프로필의 블로그 탭', () => {
 
     expect(await screen.findByText(LOAD_ERROR_TITLE)).toBeInTheDocument();
     expect(screen.queryByText(EMPTY_TITLE)).not.toBeInTheDocument();
-    expect(getRequests()).toEqual([FIRST_PERSONAL_PAGE]);
+    expect(getRequests()).toEqual([CATEGORIES, FIRST_PERSONAL_PAGE]);
 
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await findPost('첫 글')).toBeInTheDocument();

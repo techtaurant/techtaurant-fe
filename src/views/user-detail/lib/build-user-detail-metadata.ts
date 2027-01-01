@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { parsePostListFilters } from '@/entities/post-list';
+import { CATEGORY_SEARCH_PARAM } from '@/entities/category';
 import type { UserProfileResponse } from '@/shared/api/generated';
 import { getProfilePath } from '@/shared/config/navigation';
 import type { SearchParamsLike } from '@/shared/lib/search-params';
@@ -27,9 +27,9 @@ export const buildUserDetailMetadata = (
   };
 
   const tabValue = getSearchParamValue(searchParams, 'tab') ?? USER_PROFILE_POSTS_TAB.value;
-  const { categoryId } = parsePostListFilters(searchParams);
+  const category = getSearchParamValue(searchParams, CATEGORY_SEARCH_PARAM);
 
-  if (tabValue !== USER_PROFILE_POSTS_TAB.value || categoryId) {
+  if (tabValue !== USER_PROFILE_POSTS_TAB.value || category) {
     return { ...metadata, robots: { index: false, follow: true } };
   }
 

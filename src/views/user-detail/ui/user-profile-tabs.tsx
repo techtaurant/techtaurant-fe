@@ -1,7 +1,6 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
 
 import type { UserProfileResponse } from '@/shared/api/generated';
 import { getProfileTabPath } from '@/shared/config/navigation';
@@ -11,7 +10,6 @@ import {
   USER_PROFILE_POSTS_TAB,
   USER_PROFILE_TABS,
 } from '@/views/user-detail/model/user-profile-tabs';
-import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
 import { OwnerPostRowsSkeleton, OwnerTabList, OwnerTabListSkeleton } from '@/widgets/owner-page';
 
@@ -20,11 +18,9 @@ const TAB_LIST_LABEL = '프로필 글 종류';
 type Props = {
   profile: UserProfileResponse;
   isPostCountFromBlock: boolean;
-  categoryId?: string;
-  children: ReactNode;
 };
 
-export function UserProfileTabs({ profile, isPostCountFromBlock, categoryId, children }: Props) {
+export function UserProfileTabs({ profile, isPostCountFromBlock }: Props) {
   const router = useRouter();
   const selectedTab = getSelectedUserProfileTab(useSearchParams().get('tab'));
 
@@ -36,14 +32,7 @@ export function UserProfileTabs({ profile, isPostCountFromBlock, categoryId, chi
     <Tabs value={selectedTab.value} onValueChange={moveToTab}>
       <OwnerTabList label={TAB_LIST_LABEL} tabs={USER_PROFILE_TABS} />
       <TabsContent value={USER_PROFILE_POSTS_TAB.value}>
-        <div className="px-4 pt-2 md:px-6 lg:hidden">{children}</div>
-        {categoryId ? (
-          <div className="px-4 pb-6 md:px-6">
-            <UserPostList userId={profile.id} categoryId={categoryId} />
-          </div>
-        ) : (
-          <UserPostTab profile={profile} isPostCountFromBlock={isPostCountFromBlock} />
-        )}
+        <UserPostTab key={profile.id} profile={profile} isPostCountFromBlock={isPostCountFromBlock} />
       </TabsContent>
     </Tabs>
   );

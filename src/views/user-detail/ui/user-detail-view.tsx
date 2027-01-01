@@ -1,19 +1,14 @@
 'use client';
 
 import { HydrationBoundary, type HydrationBoundaryProps } from '@tanstack/react-query';
-import { ListTree } from 'lucide-react';
 import { notFound } from 'next/navigation';
-import { overlay } from 'overlay-kit';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { useSearchCategories } from '@/entities/category';
 import { useGetUserProfile } from '@/entities/user';
-import { PostCategoryFilterList, usePostListFilters } from '@/features/post-list-filter';
 import { ApiError } from '@/shared/api/api-error';
-import { Button } from '@/shared/ui/legacy-button';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
+import { PageColumn } from '@/shared/ui/page-column';
 import { UserBlockedNotice } from '@/views/user-detail/ui/user-blocked-notice';
-import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sidebar';
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
 import { UserProfileHeaderSkeleton } from '@/views/user-detail/ui/user-profile-header-skeleton';
 import { UserProfileTabs, UserProfileTabsSkeleton } from '@/views/user-detail/ui/user-profile-tabs';
@@ -26,7 +21,6 @@ type Props = {
 };
 
 export function UserDetailView({ userId }: Props) {
-  const { filters, setCategoryFilter } = usePostListFilters();
   const {
     data: profile,
     isPending: isProfilePending,
@@ -44,31 +38,6 @@ export function UserDetailView({ userId }: Props) {
   const isPostCountStillFromBlock = isBanned || (isPostCountFromBlock && isProfileFetching);
   if (isPostCountStillFromBlock !== isPostCountFromBlock) setIsPostCountFromBlock(isPostCountStillFromBlock);
 
-  const { data: categories } = useSearchCategories({ userId, path: '' });
-  const categoryId = filters.categoryId;
-  const sidebarIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (sidebarIdRef.current === null) return;
-
-      overlay.unmount(sidebarIdRef.current);
-      sidebarIdRef.current = null;
-    };
-  }, [userId]);
-
-  const openCategorySidebar = () => {
-    sidebarIdRef.current = overlay.open(({ isOpen, unmount }) => (
-      <UserCategorySidebar
-        isOpen={isOpen}
-        onClose={unmount}
-        userId={userId}
-        categoryId={categoryId}
-        onChange={setCategoryFilter}
-      />
-    ));
-  };
-
   if (!profile && (lastProfileError || !isProfilePending)) {
     // 로그인이 만료돼 서버가 읽지 못한 프로필은 브라우저가 다시 읽으므로, 없는 사용자인 것도 여기서 처음 안다.
     if (lastProfileError instanceof ApiError && lastProfileError.httpStatus === 404) notFound();
@@ -77,32 +46,17 @@ export function UserDetailView({ userId }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-350">
-      {!isBanned && (
-        <aside className="scrollbar-hidden border-border bg-sidebar rounded-l-card top-app-header sticky hidden h-[calc(100dvh-var(--app-header-height)-1rem)] w-70 shrink-0 self-start overflow-y-auto overscroll-contain border-r p-6 [overflow-anchor:none] lg:block">
-          <PostCategoryFilterList categories={categories ?? []} categoryId={categoryId} onChange={setCategoryFilter} />
-        </aside>
-      )}
-      <div className="min-w-0 flex-1">
+    <div className="@container">
+      <PageColumn inset="none">
         {profile ? <UserProfileHeader profile={profile} /> : <UserProfileHeaderSkeleton />}
         {isBanned ? (
           <UserBlockedNotice />
         ) : profile ? (
-          <UserProfileTabs profile={profile} isPostCountFromBlock={isPostCountFromBlock} categoryId={categoryId}>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={openCategorySidebar}
-              className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
-            >
-              <ListTree className="size-4" aria-hidden />
-              카테고리 보기
-            </Button>
-          </UserProfileTabs>
+          <UserProfileTabs profile={profile} isPostCountFromBlock={isPostCountFromBlock} />
         ) : (
           <UserProfileTabsSkeleton />
         )}
-      </div>
+      </PageColumn>
     </div>
   );
 }
