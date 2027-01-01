@@ -1,3 +1,4 @@
+export { useGetSearchLinkList } from '@/entities/search/api/use-get-search-link-list';
 export {
   getSearchOrganizationListQueryKey,
   useGetSearchOrganizationList,
