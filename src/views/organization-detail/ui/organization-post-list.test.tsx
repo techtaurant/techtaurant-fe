@@ -261,6 +261,45 @@ describe('조직 글 목록', () => {
     expect(getRequestedParams('categoryId')).toEqual(['java-id']);
   });
 
+  it('전체에서 카테고리로 옮긴 뒤 재시도하면 오류와 초점을 유지하고 성공한 카테고리 글만 보인다', async () => {
+    const user = userEvent.setup();
+    const retry = Promise.withResolvers<Response>();
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ id: 'java-id', path: 'java', postCount: 1 })]));
+    fetchMock
+      .mockResolvedValueOnce(respondWithPosts(['다른 글']))
+      .mockResolvedValueOnce(respondWithFailure())
+      .mockReturnValueOnce(retry.promise)
+      .mockResolvedValueOnce(respondWithPosts(['자바 글']));
+    const { changeSearch } = renderPostList();
+    expect(await screen.findByText('다른 글')).toBeVisible();
+
+    changeSearch('category=java');
+    const button = await screen.findByRole('button', { name: '다시 시도' });
+    const expectFailure = () => {
+      expect(screen.getByText('글을 불러오지 못했어요.')).toBeVisible();
+      expect(screen.getByRole('button', { name: '다시 시도' })).toBe(button);
+      expect(screen.queryByText('다른 글')).not.toBeInTheDocument();
+    };
+    expectFailure();
+    button.focus();
+    await user.keyboard('{Enter}{Enter}');
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expectFailure();
+    expect(button).toHaveFocus();
+    expect(getRequestedParams('categoryId')).toEqual([null, 'java-id', 'java-id']);
+
+    await act(async () => retry.resolve(respondWithFailure()));
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+    expectFailure();
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('자바 글')).toBeVisible();
+    expect(screen.queryByText('다른 글')).not.toBeInTheDocument();
+    expect(screen.queryByText('글을 불러오지 못했어요.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(getRequestedParams('categoryId')).toEqual([null, 'java-id', 'java-id', 'java-id']);
+  });
+
   it('카테고리를 바꾸면 새 글이 올 때까지 앞의 글을 남겨 둔다', async () => {
     let respondToCategoryPosts = (_response: Response) => {};
     categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 1 })]));
