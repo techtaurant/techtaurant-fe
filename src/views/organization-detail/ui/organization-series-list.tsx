@@ -123,7 +123,7 @@ type SeriesEpisodePanelProps = {
 };
 
 function SeriesEpisodePanel({ panelId, series, onSeriesDeleted }: SeriesEpisodePanelProps) {
-  const { data: seriesDetail, error, isPending, refetch } = useGetSeriesDetail(series.id);
+  const { data: seriesDetail, error, isFetched, isFetching, refetch } = useGetSeriesDetail(series.id);
   const isSeriesDeleted = error instanceof ApiError && error.customStatusCode === SERIES_NOT_FOUND_STATUS_CODE;
   const titleId = `${panelId}-title`;
 
@@ -144,8 +144,10 @@ function SeriesEpisodePanel({ panelId, series, onSeriesDeleted }: SeriesEpisodeP
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {isPending && <SeriesEpisodesSkeleton />}
-        {!isPending && !seriesDetail && <LoadErrorState title={EPISODES_LOAD_ERROR_TITLE} onRetry={refetch} />}
+        {!isFetched && <SeriesEpisodesSkeleton />}
+        {isFetched && !seriesDetail && (
+          <LoadErrorState title={EPISODES_LOAD_ERROR_TITLE} onRetry={refetch} retryDisabled={isFetching} />
+        )}
         {seriesDetail && <SeriesEpisodeList seriesTitle={series.title} posts={seriesDetail.posts} />}
       </CardContent>
     </Card>
