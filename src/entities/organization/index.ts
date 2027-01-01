@@ -1,6 +1,10 @@
 export { getOrganizationMembersQueryKey } from '@/entities/organization/api/get-organization-members-query-key';
 export { getOrganizationSeriesQueryKey } from '@/entities/organization/api/get-organization-series-query-key';
 export {
+  getInviteCandidatesQueryKey,
+  useGetInviteCandidates,
+} from '@/entities/organization/api/use-get-invite-candidates';
+export {
   getMyOrganizationFollowsQueryKey,
   useGetMyOrganizationFollows,
 } from '@/entities/organization/api/use-get-my-organization-follows';
