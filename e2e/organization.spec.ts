@@ -1,8 +1,8 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
 import { followOrganization } from './common/follow';
-import { loginAsMember } from './common/member';
+import { getMyUserId, loginAsMember } from './common/member';
 import { createOrganization } from './common/organization';
 import { publishPost } from './common/post';
 import { createSeries } from './common/series';
@@ -420,4 +420,92 @@ test('조직 글의 첫 쪽은 글 탭으로 열 때만 서버가 HTML에 담아
   const seriesTabHtml = await seriesTabResponse.text();
   expect(seriesTabHtml).toContain(organizationName);
   expect(seriesTabHtml).not.toContain(title);
+});
+
+async function getBox(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('화면에 보이지 않는 요소의 위치는 잴 수 없다.');
+  return box;
+}
+
+function getOwnerHeader(page: Page) {
+  return page.locator('header', { has: page.getByRole('heading', { level: 1 }) });
+}
+
+// 조직 화면과 프로필 화면이 함께 지키는 기준선이다. 높이는 소개 글 길이에 따라 달라지므로 열(x, 너비)과 머리 첫 줄만 비교한다.
+async function measureOwnerPage(page: Page) {
+  const header = getOwnerHeader(page);
+  const toColumn = ({ x, width }: { x: number; width: number }) => ({ x, width });
+  const tabBox = await getBox(page.getByRole('tab').first());
+  const heading = header.getByRole('heading', { level: 1 });
+  const headingBox = await getBox(heading);
+  return {
+    header: toColumn(await getBox(header)),
+    heading: {
+      x: headingBox.x,
+      y: headingBox.y,
+      fontSize: await heading.evaluate((element) => getComputedStyle(element).fontSize),
+    },
+    // 소속 조직의 아이콘도 아바타라 이름과 같은 줄에 있는 화면 주인만 잰다.
+    avatar: await getBox(header.locator(':scope > div:has(h1) > [data-slot="avatar"]')),
+    tabList: toColumn(await getBox(page.getByRole('tablist'))),
+    tabHeight: tabBox.height,
+    firstPostRow: toColumn(await getBox(page.getByRole('tabpanel').getByRole('article').first())),
+  };
+}
+
+async function openProfileWithCategory(context: BrowserContext, page: Page) {
+  const { organizationId } = await createOrganizationPosts(context);
+  await publishPost(context, {
+    title: '개인 글',
+    content: '본문',
+    tags: [createUniqueName('태그')],
+    categoryPath: '개발',
+  });
+  await page.goto(`/users/${await getMyUserId(context)}?tab=posts`);
+  await waitForAppReady(page);
+  return organizationId;
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
+]) {
+  test(`조직 화면의 열, 이름, 아바타, 탭, 글 줄은 프로필과 같은 자리에 있다 (${viewport.width}px)`, async ({
+    browser,
+    context,
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const organizationId = await openProfileWithCategory(context, page);
+    const myProfile = await measureOwnerPage(page);
+    const admin = await browser.newContext();
+    const other = await createOrganizationPosts(admin);
+    await admin.close();
+    for (const id of [organizationId, other.organizationId]) {
+      await page.goto(`/orgs/${id}`);
+      await waitForAppReady(page);
+      expect(await measureOwnerPage(page)).toEqual(myProfile);
+    }
+  });
+}
+
+test('조직 글 탭의 카테고리 목록은 넓은 화면에서 프로필과 같은 왼쪽 여백에 있다', async ({ context, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const organizationId = await openProfileWithCategory(context, page);
+  // 로딩 뼈대에도 같은 자리의 열이 있고 실제 화면으로 바뀌는 순간에는 둘이 함께 있으므로, 카테고리 목록이 보이는 열만 잰다.
+  const categoryRail = page.getByTestId('category-rail').filter({ has: getCategoryTree(page) });
+  const profileRailBox = await getBox(categoryRail);
+  await page.goto(`/orgs/${organizationId}`);
+  const organizationRailBox = await getBox(categoryRail);
+
+  expect({ x: organizationRailBox.x, width: organizationRailBox.width }).toEqual({
+    x: profileRailBox.x,
+    width: profileRailBox.width,
+  });
+  const tabName = '시리즈';
+  await page.getByRole('tab', { name: tabName }).click();
+  await expect(page.getByRole('tab', { name: tabName })).toHaveAttribute('aria-selected', 'true');
+  await expect(getCategoryTree(page)).toHaveCount(0);
 });
