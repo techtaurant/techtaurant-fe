@@ -13,6 +13,10 @@ export {
   getOrganizationQueryKey,
   useGetOrganization,
 } from '@/entities/organization/api/use-get-organization';
+export {
+  getOrganizationJoinRequestsQueryKey,
+  useGetOrganizationJoinRequests,
+} from '@/entities/organization/api/use-get-organization-join-requests';
 export { useGetOrganizationMembers } from '@/entities/organization/api/use-get-organization-members';
 export { useGetOrganizationNameAvailability } from '@/entities/organization/api/use-get-organization-name-availability';
 export {

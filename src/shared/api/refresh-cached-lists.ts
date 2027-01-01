@@ -74,6 +74,8 @@ export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) =
 // 차단하거나 차단을 풀면 부른다.
 export const refreshCachedBlockFilteredLists = async (queryClient: QueryClient) => {
   void refetchWithNewRequest(queryClient, getGetMyRoomsApiQueryKey());
+  const requests = createUrlQueryFilters([/\/api\/organizations\/[^/]+\/join-requests$/]);
+  void queryClient.cancelQueries(requests).then(() => queryClient.invalidateQueries(requests));
   await queryClient.cancelQueries(postChangeQueryFilters);
   return queryClient.invalidateQueries(createUrlQueryFilters(BLOCK_FILTERED_URL_PATTERNS));
 };
