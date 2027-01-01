@@ -19,7 +19,7 @@ import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { useGetMe } from '@/entities/user';
 import { useOpenUserBlockConfirmModal } from '@/features/user-block';
-import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
+import { getGetOrganizationPostsApiInfiniteQueryKey, getGetSeriesDetailApiQueryKey } from '@/shared/api/generated';
 import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
@@ -102,6 +102,7 @@ describe('글 머리에서 차단', () => {
       getSearchUserListQueryKey({ keyword: '김', size: 20 }),
       getSearchSummaryQueryKey('인덱스'),
       getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
+      getGetSeriesDetailApiQueryKey('series-id'),
     ];
     listKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));
     await openScreen();

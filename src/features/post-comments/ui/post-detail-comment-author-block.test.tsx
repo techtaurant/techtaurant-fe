@@ -12,7 +12,7 @@ import { getPostListQueryKey } from '@/entities/post-list';
 import { getSearchPostListQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { getUserProfileQueryKey } from '@/entities/user';
 import { PostDetailCommentItem } from '@/features/post-comments/ui/post-detail-comment-item';
-import { getGetOrganizationPostsApiInfiniteQueryKey } from '@/shared/api/generated';
+import { getGetOrganizationPostsApiInfiniteQueryKey, getGetSeriesDetailApiQueryKey } from '@/shared/api/generated';
 import { getQueryClient } from '@/shared/api/react-query-provider';
 
 const BLOCKED_NOTICE = `${BLOCK_TARGET.name}님을 차단했어요`;
@@ -93,6 +93,7 @@ describe('댓글에서 차단', () => {
       getSearchPostListQueryKey({ keyword: '인덱스', size: 20 }),
       getSearchUserListQueryKey({ keyword: '김', size: 20 }),
       getGetOrganizationPostsApiInfiniteQueryKey('organization-id'),
+      getGetSeriesDetailApiQueryKey('series-id'),
       getUserProfileQueryKey(BLOCK_TARGET.id),
     ];
     outdatedQueryKeys.forEach((queryKey) => queryClient.setQueryData(queryKey, {}));

@@ -150,6 +150,7 @@ Docker, `.nvmrc`의 Node.js, pnpm이 필요합니다. 3000, 5432, 8080번 포트
 | `publishPost(context, { title, content, tags, … })` | 글을 발행하고 id를 돌려줍니다. `createdAt`을 주면 그때 쓴 글이 됩니다 |
 | `deletePost(context, postId)`                       | 내가 쓴 글을 지웁니다                                                 |
 | `createOrganization(context, { name, … })`          | 조직을 만들고 id를 돌려줍니다. 만든 회원이 관리자가 됩니다            |
+| `createSeries(context, { title, postIds, … })`      | 시리즈를 만들고 글을 순서대로 담은 뒤 id를 돌려줍니다                 |
 | `getPostLines(context, postId)`                     | 글 원문의 줄마다 서버가 붙인 id와 줄 번호를 돌려줍니다                |
 | `createRoom(context, roomName)`                     | 그 이름을 태그로 단 글을 발행하고 방 id를 돌려줍니다                  |
 | `createMessage(context, { roomIds, content })`      | 고른 방에 메시지를 올리고 메시지 id를 돌려줍니다                      |
