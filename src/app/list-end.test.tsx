@@ -5,11 +5,13 @@ import type { ReactNode } from 'react';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { createRoom } from '@/entities/room/testing/create-room';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
+import { createUserProfile } from '@/entities/user/testing/create-user-profile';
 import { PostListView } from '@/views/post-list/ui/post-list-view';
 import { PostWriteDraftListView } from '@/views/post-write/ui/post-write-draft-list-view';
 import { RoomListResults } from '@/views/room-list/ui/room-list-results';
 import { SearchPostResults } from '@/views/search/ui/search-post-results';
 import { UserPostList } from '@/views/user-detail/ui/user-post-list';
+import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -42,6 +44,18 @@ const LISTS: List[] = [
     name: '프로필의 글 목록',
     path: '/open-api/posts',
     screen: <UserPostList userId="user-id" />,
+    createRow: (id) => createPostListItem({ id }),
+  },
+  {
+    name: '블로그 탭 개인 글 목록',
+    path: '/open-api/users/user-id/posts',
+    screen: <UserPostTab profile={createUserProfile({ id: 'user-id', personalPostCount: 3 })} />,
+    createRow: (id) => createPostListItem({ id }),
+  },
+  {
+    name: '블로그 탭 조직 글 목록',
+    path: '/open-api/users/user-id/posts',
+    screen: <UserPostTab profile={createUserProfile({ id: 'user-id', organizationPostCount: 3 })} />,
     createRow: (id) => createPostListItem({ id }),
   },
   {
