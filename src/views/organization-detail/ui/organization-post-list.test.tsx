@@ -19,7 +19,13 @@ import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observe
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 
 let mockSearch = '';
-jest.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mockSearch) }));
+jest.mock('next/navigation', () => ({
+  usePathname: () => '/orgs/org-1',
+  useSearchParams: () => new URLSearchParams(mockSearch),
+}));
+
+// 스크롤 상자가 부르지만 jsdom에는 없는 기능이다.
+Element.prototype.getAnimations ??= () => [];
 
 const ORGANIZATION_API_PATH = '/open-api/organizations/org-1';
 
@@ -216,6 +222,20 @@ describe('조직 글 목록', () => {
     changeSearch('');
     expect(await screen.findByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
     expect(screen.queryByText('아직 발행한 글이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('맞는 글이 없는 카테고리에서 전체로 돌아가 글을 기다리는 동안에도, 누른 옆 목록의 줄에 포커스가 남는다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith([createCategory({ path: 'java', postCount: 1 })]));
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    const { changeSearch } = renderPostList('category=other-organization/java');
+    const allCategoriesLink = await screen.findByRole('link', { name: '전체, 글 3개' });
+    allCategoriesLink.focus();
+
+    changeSearch('');
+
+    expect(await screen.findByRole('status', { name: '글을 불러오는 중' })).toBeInTheDocument();
+    expect(allCategoriesLink).toHaveFocus();
+    expect(screen.getAllByTestId('category-rail')).toHaveLength(1);
   });
 
   it('조직에 글이 하나도 없으면 카테고리 주소로 열어도 발행한 글이 없다고 안내한다', async () => {

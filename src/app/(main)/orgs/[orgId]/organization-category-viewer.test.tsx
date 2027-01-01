@@ -20,6 +20,9 @@ import { ModalProvider } from '@/shared/ui/modal';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { AppShell } from '@/widgets/app-shell';
 
+// 옆 목록의 스크롤 상자가 부르지만 jsdom에는 없는 기능이다.
+Element.prototype.getAnimations ??= () => [];
+
 const mockRefresh = jest.fn();
 jest.mock('next/headers', () => ({ cookies: async () => 'session=first' }));
 jest.mock('next/navigation', () => ({
