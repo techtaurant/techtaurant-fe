@@ -181,7 +181,8 @@ it('찾기 실패 후 다시 읽는 동안 같은 버튼과 초점을 유지하�
 });
 
 it('차단 전 진행 중인 조회를 새로 시작하고 이름 수정도 반영한다', async () => {
-  const { search, client } = setup();
+  const { search, client, read } = setup();
+  read.mockResolvedValue(reply(admin));
   const old = Promise.withResolvers<Response>();
   search.mockReturnValueOnce(old.promise).mockResolvedValue(reply([candidate('두리')]));
   await userEvent.type(input(), 's');
@@ -311,7 +312,8 @@ it('보낸 초대만 다시 읽는 동안 초점과 버튼을 유지하고 중�
 });
 
 it('차단과 프로필 수정 뒤 다시 읽고 화면 복귀 때 사라진 초대를 지운다', async () => {
-  const { client, sent, view, open } = setup(reply([invite]));
+  const { client, sent, view, open, read } = setup(reply([invite]));
+  read.mockResolvedValue(reply(admin));
   await waitFor(() => expect(pending()).toHaveTextContent('하나'));
   sent.mockResolvedValue(reply([]));
   await act(() => refreshCachedBlockFilteredLists(client));
