@@ -1,13 +1,18 @@
-import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
+import { dehydrate, QueryClient } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { fetchOrganization } from '@/entities/organization';
 import { prefetchGetOrganizationPostList } from '@/entities/post-list';
-import { getOrganizationApi } from '@/shared/api/generated';
+import { ApiError } from '@/shared/api/api-error';
+import { getMeApi, getOrganizationApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
-import { buildOrganizationDetailMetadata, OrganizationDetailView } from '@/views/organization-detail';
+import {
+  buildOrganizationDetailMetadata,
+  OrganizationDetailView,
+  OrganizationHydrationBoundary,
+} from '@/views/organization-detail';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,14 +44,17 @@ export default async function Page({ params }: Props) {
   const cookieHeader = (await cookies()).toString();
   const organizationRequest = { organizationId: orgId, options: { cache: 'no-store', cookieHeader } as const };
 
-  await Promise.all([
+  const [viewerId] = await Promise.all([
+    getMeApi(organizationRequest.options)
+      .then(({ data }) => data?.id)
+      .catch((error: unknown) => (error instanceof ApiError && error.httpStatus === 401 ? null : undefined)),
     fetchOrganization(queryClient, organizationRequest),
     prefetchGetOrganizationPostList(queryClient, organizationRequest),
   ]);
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <OrganizationHydrationBoundary serverViewerId={viewerId} state={dehydrate(queryClient)}>
       <OrganizationDetailView organizationId={orgId} />
-    </HydrationBoundary>
+    </OrganizationHydrationBoundary>
   );
 }

@@ -73,7 +73,9 @@ export function OrganizationDetailView({ organizationId }: Props) {
             <OrganizationInviteBanner invite={invite} />
           </div>
         )}
-        {organization && !isChangingViewer && <OrganizationPostList organizationId={organizationId} />}
+        {!isChangingViewer && (
+          <OrganizationPostList organizationId={organizationId} isOrganizationPending={!organization} />
+        )}
       </PageColumn>
     </div>
   );

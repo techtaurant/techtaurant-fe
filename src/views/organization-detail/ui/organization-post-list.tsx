@@ -15,9 +15,10 @@ const EMPTY_DESCRIPTION = '멤버가 조직으로 발행한 글이 여기에 모
 
 type Props = {
   organizationId: string;
+  isOrganizationPending?: boolean;
 };
 
-export function OrganizationPostList({ organizationId }: Props) {
+export function OrganizationPostList({ organizationId, isOrganizationPending }: Props) {
   const {
     data: posts,
     fetchNextPage,
@@ -34,6 +35,7 @@ export function OrganizationPostList({ organizationId }: Props) {
     fetchNextPage({ cancelRefetch: false });
   };
 
+  if (isOrganizationPending) return null;
   if (!isFetched) return <OwnerPostsSkeleton />;
   if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
   if (posts.length === 0) return <OrganizationWithoutPosts />;

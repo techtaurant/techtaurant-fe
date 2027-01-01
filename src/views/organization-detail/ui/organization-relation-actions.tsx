@@ -3,15 +3,14 @@
 import { useEffect, useId, useRef } from 'react';
 
 import { getOrganizationRelation, isLastOrganizationAdmin, useGetOrganizationMembers } from '@/entities/organization';
-import { useGetMe } from '@/entities/user';
 import { OrganizationFollowButton } from '@/features/organization-follow';
 import { CancelJoinRequestButton, JoinRequestButton } from '@/features/organization-join-request';
 import { LeaveOrganizationButton } from '@/features/organization-member';
-import { ApiError } from '@/shared/api/api-error';
 import type { OrganizationResponse } from '@/shared/api/generated';
 import { formatAbsoluteTime } from '@/shared/lib/format-date';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { useOrganizationViewer } from '@/widgets/app-shell';
 
 const INVITE_ONLY_REASON = '초대받은 사람만 들어올 수 있는 조직이에요.';
 const LAST_ADMIN_REASON = '마지막 관리자라 조직을 나갈 수 없어요. 다른 멤버가 관리자가 된 뒤에 나갈 수 있어요.';
@@ -25,8 +24,7 @@ type Props = {
 
 export function OrganizationRelationActions({ organization, hasInvite, isLoadingInvites }: Props) {
   const { id, name, isFollowing, viewerJoinRequestedAt } = organization;
-  const { data: me, error } = useGetMe();
-  const viewerId = error instanceof ApiError && error.httpStatus === 401 ? undefined : me?.id;
+  const { viewerId } = useOrganizationViewer();
   const isAdmin = organization.viewerRole === 'ADMIN';
   const members = useGetOrganizationMembers(id, isAdmin && !!viewerId);
   const lastAdmin = isAdmin && !!viewerId && members.isSuccess && isLastOrganizationAdmin(members.data, viewerId);

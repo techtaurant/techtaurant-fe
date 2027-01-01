@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 
 import { LoginRequired } from '@/features/auth';
 import { PostWriteView } from '@/views/post-write';
+import { OrganizationQueryReset } from '@/widgets/app-shell';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,7 @@ export const viewport: Viewport = { viewportFit: 'auto' };
 export default function Page() {
   return (
     <main className="flex min-h-dvh flex-col">
+      <OrganizationQueryReset />
       <LoginRequired>
         <PostWriteView />
       </LoginRequired>
