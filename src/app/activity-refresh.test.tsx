@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { useSearchCategories } from '@/entities/category';
+import { createCategory } from '@/entities/category/testing/create-category';
 import { useGetNotificationList } from '@/entities/notification';
 import { createNotification } from '@/entities/notification/testing/create-notification';
 import { useGetUserPostList } from '@/entities/post-list';
@@ -10,10 +12,8 @@ import { getMeQueryKey } from '@/entities/user';
 import { useDeletePostDetail } from '@/features/post-detail-interactions/model/use-delete-post-detail';
 import { usePostDetailVisibility } from '@/features/post-detail-interactions/model/use-post-detail-visibility';
 import { useUserBlock } from '@/features/user-block/model/use-user-block';
-import { getSearchCategoriesApiQueryKey } from '@/shared/api/generated';
 import { EMPTY_DRAFT } from '@/views/post-write/model/post-draft';
 import { usePostEditAction } from '@/views/post-write/model/use-post-edit-action';
-import { useUserPostList } from '@/views/user-detail/model/use-user-post-list';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn() }),
@@ -96,52 +96,58 @@ describe.each(['첫 응답 전', '첫 응답 후'])('프로필 글 목록 갱신
   });
 
   it.each(['차단', '삭제', '공개', '비공개', '수정'] as const)(
-    '%s 뒤 개인·조직 글과 카테고리 목록은 늦은 응답이 와도 새 글만 보인다',
+    '%s 뒤 개인·조직 글과 분류별 글과 수는 늦은 응답이 와도 최신 상태를 유지한다',
     async (action) => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
       const userId = 'me';
       client.setQueryData(getMeQueryKey(), { data: { id: userId } });
-      client.setQueryData(getSearchCategoriesApiQueryKey(userId, { path: '' }), {
-        data: [
-          { id: 'db', path: 'db' },
-          { id: 'sql', path: 'db/sql' },
-        ],
-      });
       const late = Promise.withResolvers<void>();
       const requests: string[] = [];
       let changed = false;
       global.fetch = async (input, init) => {
         if (init?.method !== 'GET') changed = true;
         const url = new URL(String(input));
-        const target = url.searchParams.get('publishTarget') ?? url.searchParams.get('categoryId');
+        const id = url.searchParams.get('categoryId');
+        const target = url.pathname.endsWith('/categories')
+          ? '분류'
+          : id
+            ? `${url.searchParams.get('publishTarget')}:${id}`
+            : url.searchParams.get('publishTarget');
         const title = changed ? '새 글' : '이전 글';
         if (target) {
           requests.push(target);
           if (!changed && when === '첫 응답 전') await late.promise;
         }
         const content = [createPostListItem({ id: String(target), title })];
+        if (id === 'db') content.push(createPostListItem({ id: 'sql', title }));
+        const data =
+          target === '분류' ? [createCategory({ postCount: changed ? 2 : 1 })] : { content, nextCursor: null };
         return {
           ok: true,
           status: 200,
           headers: new Headers({ 'content-type': 'application/json' }),
-          json: async () => ({ data: { content, nextCursor: null } }),
+          json: async () => ({ data }),
         } as Response;
       };
       const { result, rerender } = renderHook(
         () => {
           const personal = useGetUserPostList({ userId, params: { publishTarget: 'PERSONAL' } });
           const organization = useGetUserPostList({ userId, params: { publishTarget: 'ORGANIZATION' } });
-          const leaf = useUserPostList({ userId, categoryId: 'sql' });
-          const parent = useUserPostList({ userId, categoryId: 'db' });
-          return { actions: useActions(), lists: [personal.data, organization.data, leaf.data, parent.data] };
+          const leaf = useGetUserPostList({ userId, params: { publishTarget: 'PERSONAL', categoryId: 'sql' } });
+          const parent = useGetUserPostList({ userId, params: { publishTarget: 'PERSONAL', categoryId: 'db' } });
+          const count = useSearchCategories({ userId, path: '' }).data?.[0].postCount;
+          return { count, actions: useActions(), lists: [personal.data, organization.data, leaf.data, parent.data] };
         },
         {
           wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
         },
       );
-      const expected = ['ORGANIZATION', 'PERSONAL', 'db', 'sql', 'sql'];
-      const titles = () => result.current.lists.map((list) => list?.map((item) => item.title));
-      const rows = (title: string) => [[title], [title], [title], [title, title]];
+      const expected = ['ORGANIZATION', 'PERSONAL', 'PERSONAL:db', 'PERSONAL:sql', '분류'];
+      const titles = () => [
+        result.current.count,
+        ...result.current.lists.map((list) => list?.map((item) => item.title)),
+      ];
+      const rows = (title: string) => [title === '새 글' ? 2 : 1, [title], [title], [title], [title, title]];
       expect([...requests].sort()).toEqual(expected);
       if (when === '첫 응답 후') await waitFor(() => expect(titles()).toEqual(rows('이전 글')));
 
@@ -155,7 +161,7 @@ describe.each(['첫 응답 전', '첫 응답 후'])('프로필 글 목록 갱신
       }
       rerender();
       expect(titles()).toEqual(rows('새 글'));
-      expect(requests.slice(5).sort()).toEqual(expected);
+      expect(requests.slice(expected.length).sort()).toEqual(expected);
     },
   );
 });
