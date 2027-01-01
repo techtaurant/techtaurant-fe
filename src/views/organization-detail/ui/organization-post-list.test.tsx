@@ -415,4 +415,39 @@ describe('조직 글 목록', () => {
       expect(screen.queryByRole('link', { name: '블로그 글 이전 글' })).not.toBeInTheDocument();
     });
   });
+
+  const parents = [
+    createCategory({ id: 'plain', path: 'PostgreSQL', postCount: 1 }),
+    createCategory({ id: 'space', path: 'PostgreSQL ', postCount: 2 }),
+  ];
+  it('주소와 정확히 일치하는 카테고리의 글만 읽고 뒤로 돌아가면 앞의 목록을 복원한다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith(parents));
+    fetchMock.mockImplementation(async (url) =>
+      respondWithPosts(
+        toUrl(url).searchParams.get('categoryId') === 'space' ? ['성능 글', '두 번째 성능 글'] : ['운영 글'],
+      ),
+    );
+    const { changeSearch } = renderPostList(
+      'category=PostgreSQL',
+      new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } }),
+    );
+    expect(await screen.findByText('운영 글')).toBeVisible();
+    changeSearch('category=PostgreSQL%20');
+    expect(await screen.findByText('성능 글')).toBeVisible();
+    expect(screen.getByText('두 번째 성능 글')).toBeVisible();
+    expect(screen.queryByText('운영 글')).not.toBeInTheDocument();
+    changeSearch('category=PostgreSQL');
+    expect(await screen.findByText('운영 글')).toBeVisible();
+    expect(screen.queryByText('성능 글')).not.toBeInTheDocument();
+    expect(getRequestedParams('categoryId')).toEqual(['plain', 'space']);
+  });
+
+  it('원본과 다르고 후보가 둘이면 없는 카테고리처럼 안내하고 글을 요청하지 않는다', async () => {
+    categoryFetchMock.mockResolvedValue(respondWith(parents));
+    fetchMock.mockResolvedValue(respondWithPosts(['다른 글']));
+    renderPostList('category=%20PostgreSQL');
+    expect(await screen.findByText('고른 카테고리에 맞는 글이 없어요')).toBeVisible();
+    expect(screen.getByRole('link', { name: '전체 글 보기' })).toHaveAttribute('href', '/orgs/org-1');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef } from 'react';
 
 import { getCategoryHref } from '@/entities/category/lib/category-href';
-import { getCategoryAncestorPaths, normalizeCategoryPath } from '@/entities/category/lib/category-path';
+import { findCategoryByPath } from '@/entities/category/lib/find-category-by-path';
 import type { CategoryTreeNode } from '@/entities/category/lib/to-category-tree';
 import { toVisibleCategoryTree } from '@/entities/category/lib/to-visible-category-tree';
 import type { CategoryResponse } from '@/shared/api/generated';
@@ -34,7 +34,7 @@ export function CategoryTree({
   onCategorySelect,
 }: CategoryTreeProps) {
   const treeRef = useRef<HTMLElement>(null);
-  const expandedPaths = getCategoryAncestorPaths(selectedCategoryPath);
+  const selection = getSelection(categories, selectedCategoryPath);
 
   useLayoutEffect(() => {
     if (treeRef.current) scrollToSelectedLink(treeRef.current);
@@ -48,13 +48,13 @@ export function CategoryTree({
             categoryPath={ALL_CATEGORIES_PATH}
             label={ALL_CATEGORIES_LABEL}
             postCount={totalPostCount}
-            expandedPaths={expandedPaths}
+            selection={selection}
             onCategorySelect={onCategorySelect}
           />
         </li>
         <CategoryItems
           nodes={toVisibleCategoryTree(categories)}
-          expandedPaths={expandedPaths}
+          selection={selection}
           onCategorySelect={onCategorySelect}
         />
       </ul>
@@ -75,29 +75,42 @@ const scrollToSelectedLink = (tree: HTMLElement) => {
   scrollBox.scrollTop += linkRect.top - boxRect.top - (boxRect.height - linkRect.height) / 2;
 };
 
-type ExpandedPathsProps = {
-  // 첫 단계부터 고른 카테고리까지의 경로다. 마지막이 고른 카테고리이고, 비어 있으면 전체를 고른 상태다.
-  expandedPaths: string[];
+// 경로의 공백을 다듬으면 서로 다른 부모가 같아질 수 있어 실제 부모를 따라간다.
+function getSelection(categories: CategoryResponse[], requestedPath: string) {
+  const selected = requestedPath ? findCategoryByPath(categories, requestedPath) : undefined;
+  const paths = new Set<string>();
+  if (selected) {
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    let node: CategoryResponse | undefined = selected;
+    while (node && !paths.has(node.path)) {
+      paths.add(node.path);
+      node = node.parentId ? byId.get(node.parentId) : undefined;
+    }
+  }
+  return { paths, selectedPath: requestedPath ? selected?.path : ALL_CATEGORIES_PATH, requestedPath };
+}
+
+type SelectionProps = {
+  selection: ReturnType<typeof getSelection>;
   onCategorySelect?: (categoryPath: string) => void;
 };
 
-function CategoryItems({ nodes, expandedPaths, onCategorySelect }: ExpandedPathsProps & { nodes: CategoryTreeNode[] }) {
+function CategoryItems({ nodes, selection, onCategorySelect }: SelectionProps & { nodes: CategoryTreeNode[] }) {
   return nodes.map(({ id, name, path, postCount, children }) => {
-    const categoryPath = normalizeCategoryPath(path);
-    const isExpanded = children.length > 0 && expandedPaths.includes(categoryPath);
+    const isExpanded = children.length > 0 && selection.paths.has(path);
 
     return (
       <li key={id} className="flex flex-col gap-1">
         <CategoryTreeLink
-          categoryPath={categoryPath}
-          label={name}
+          categoryPath={path}
+          label={name.trim()}
           postCount={postCount}
-          expandedPaths={expandedPaths}
+          selection={selection}
           onCategorySelect={onCategorySelect}
         />
         {isExpanded && (
           <ul className="flex flex-col gap-1 pl-3">
-            <CategoryItems nodes={children} expandedPaths={expandedPaths} onCategorySelect={onCategorySelect} />
+            <CategoryItems nodes={children} selection={selection} onCategorySelect={onCategorySelect} />
           </ul>
         )}
       </li>
@@ -105,21 +118,23 @@ function CategoryItems({ nodes, expandedPaths, onCategorySelect }: ExpandedPaths
   });
 }
 
-type CategoryTreeLinkProps = ExpandedPathsProps & {
+type CategoryTreeLinkProps = SelectionProps & {
   categoryPath: string;
   label: string;
   postCount: number;
 };
 
-function CategoryTreeLink({ categoryPath, label, postCount, expandedPaths, onCategorySelect }: CategoryTreeLinkProps) {
+function CategoryTreeLink({ categoryPath, label, postCount, selection, onCategorySelect }: CategoryTreeLinkProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isSelected = categoryPath === (expandedPaths.at(-1) ?? ALL_CATEGORIES_PATH);
-  const isOnSelectedPath = isSelected || expandedPaths.includes(categoryPath);
+  const isSelected = categoryPath === selection.selectedPath;
+  const isOnSelectedPath = isSelected || selection.paths.has(categoryPath);
+  // 기존 주소로 들어온 경우 현재 줄은 그 주소를 유지하고, 다른 줄은 저장된 경로로 이동한다.
+  const linkPath = isSelected ? selection.requestedPath : categoryPath;
 
   return (
     <Link
-      href={getCategoryHref(pathname, searchParams, categoryPath)}
+      href={getCategoryHref(pathname, searchParams, linkPath)}
       scroll={false}
       aria-label={`${label}, 글 ${postCount}개`}
       aria-current={isSelected ? 'page' : undefined}

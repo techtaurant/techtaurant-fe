@@ -34,4 +34,13 @@ describe('글 주인과 카테고리 경로', () => {
 
     expect(getLinks()).toEqual([['운영 DB 길드', '/orgs/1']]);
   });
+
+  it('단계별 표시 이름을 다듬어도 원본 경로에 있는 공백을 주소에 남긴다', () => {
+    render(<CategoryBreadcrumb owner={OWNER} categoryPath="PostgreSQL /성능" />);
+    expect(getLinks()).toEqual([
+      ['운영 DB 길드', '/orgs/1'],
+      ['PostgreSQL', '/orgs/1?tab=posts&category=PostgreSQL%20'],
+      ['성능', '/orgs/1?tab=posts&category=PostgreSQL%20%2F%EC%84%B1%EB%8A%A5'],
+    ]);
+  });
 });
