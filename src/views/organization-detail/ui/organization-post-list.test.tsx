@@ -4,8 +4,17 @@ import userEvent from '@testing-library/user-event';
 
 import { createCategory } from '@/entities/category/testing/create-category';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
+import { removeCachedPost } from '@/entities/post-list';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
-import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
+import {
+  getGetOrganizationPostsApiInfiniteQueryKey,
+  getSearchOrganizationCategoriesApiQueryKey,
+} from '@/shared/api/generated';
+import {
+  organizationContentQueryFilters,
+  refreshCachedBlockFilteredLists,
+  refreshCachedPostLists,
+} from '@/shared/api/refresh-cached-lists';
 import { stubIntersectionObserver } from '@/shared/lib/stub-intersection-observer';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 
@@ -288,5 +297,76 @@ describe('조직 글 목록', () => {
     );
     expect(screen.getByRole('link', { name: '블로그 글 남는 글' })).toBeInTheDocument();
     expect(getRequestedParams('categoryId')).toEqual(['java-id', 'java-id']);
+  });
+
+  it('카테고리를 Enter로 다시 읽을 때 한 번만 요청하고 실패해도 버튼에 초점을 둔다', async () => {
+    const user = userEvent.setup();
+    const retry = Promise.withResolvers<Response>();
+    categoryFetchMock.mockResolvedValueOnce(respondWithFailure()).mockReturnValueOnce(retry.promise);
+    renderPostList('category=java');
+    const button = await screen.findByRole('button', { name: '다시 시도' });
+    button.focus();
+    await user.keyboard('{Enter}{Enter}');
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => retry.resolve(respondWithFailure()));
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    expect(categoryFetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const categoryKey = getSearchOrganizationCategoriesApiQueryKey('org-1');
+  const categories = (postCount: number) => [createCategory({ id: 'java-id', path: 'java', postCount })];
+
+  it('조회자를 바꾸면 떠난 조직의 카테고리와 고른 글도 함께 초기화한다', async () => {
+    const client = new QueryClient();
+    categoryFetchMock.mockResolvedValue(respondWith(categories(1)));
+    fetchMock.mockResolvedValue(respondWithPosts(['자바 글']));
+    const { unmount } = renderPostList('category=java', client);
+    await screen.findByRole('link', { name: '블로그 글 자바 글' });
+    const postsKey = getGetOrganizationPostsApiInfiniteQueryKey('org-1', { categoryId: 'java-id' });
+    expect(client.getQueryData(categoryKey)).toEqual({ data: categories(1) });
+    expect(client.getQueryData(postsKey)).toBeDefined();
+    unmount();
+    await client.resetQueries(organizationContentQueryFilters);
+    expect(client.getQueryData(categoryKey)).toBeUndefined();
+    expect(client.getQueryData(postsKey)).toBeUndefined();
+  });
+
+  describe.each([
+    ['차단', refreshCachedBlockFilteredLists],
+    ['삭제', (client: QueryClient) => removeCachedPost(client, '이전 글')],
+    ['공개 범위 변경·수정', refreshCachedPostLists],
+  ] as const)('%s 뒤', (_, refresh) => {
+    it.each(['카테고리 대기', '글 대기', '조회 완료'])('%s 상태에서 카테고리와 글을 새로 읽는다', async (phase) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+      const late = Promise.withResolvers<Response>();
+      const waiting = phase === '카테고리 대기';
+      const previous = respondWithPosts(['이전 글']);
+      categoryFetchMock.mockReturnValueOnce(waiting ? late.promise : Promise.resolve(respondWith(categories(2))));
+      if (!waiting) fetchMock.mockReturnValueOnce(phase === '글 대기' ? late.promise : Promise.resolve(previous));
+      renderPostList('category=java', client);
+      if (phase === '조회 완료') await screen.findByRole('link', { name: '블로그 글 이전 글' });
+      if (!waiting) await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(categoryFetchMock).toHaveBeenCalledTimes(1);
+
+      categoryFetchMock.mockResolvedValue(respondWith(categories(1)));
+      fetchMock.mockResolvedValue(respondWithPosts(['새 글']));
+      const refreshed = refresh(client);
+      try {
+        await screen.findByRole('link', { name: '블로그 글 새 글' });
+      } finally {
+        await act(async () => {
+          late.resolve(waiting ? respondWith(categories(2)) : previous);
+          await refreshed;
+        });
+      }
+      expect(categoryFetchMock).toHaveBeenCalledTimes(2);
+      expect(client.getQueryData(categoryKey)).toEqual({ data: categories(1) });
+      expect(getRequestedParams('categoryId')).toEqual(waiting ? ['java-id'] : ['java-id', 'java-id']);
+      expect(screen.getByRole('link', { name: '블로그 글 새 글' })).toBeVisible();
+      expect(screen.queryByRole('link', { name: '블로그 글 이전 글' })).not.toBeInTheDocument();
+    });
   });
 });
