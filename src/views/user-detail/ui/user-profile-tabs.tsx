@@ -21,10 +21,10 @@ type Props = {
   profile: UserProfileResponse;
   isPostCountFromBlock: boolean;
   categoryId?: string;
-  categoryButton: ReactNode;
+  children: ReactNode;
 };
 
-export function UserProfileTabs({ profile, isPostCountFromBlock, categoryId, categoryButton }: Props) {
+export function UserProfileTabs({ profile, isPostCountFromBlock, categoryId, children }: Props) {
   const router = useRouter();
   const selectedTab = getSelectedUserProfileTab(useSearchParams().get('tab'));
 
@@ -36,7 +36,7 @@ export function UserProfileTabs({ profile, isPostCountFromBlock, categoryId, cat
     <Tabs value={selectedTab.value} onValueChange={moveToTab}>
       <OwnerTabList label={TAB_LIST_LABEL} tabs={USER_PROFILE_TABS} />
       <TabsContent value={USER_PROFILE_POSTS_TAB.value}>
-        <div className="px-4 pt-2 md:px-6 lg:hidden">{categoryButton}</div>
+        <div className="px-4 pt-2 md:px-6 lg:hidden">{children}</div>
         {categoryId ? (
           <div className="px-4 pb-6 md:px-6">
             <UserPostList userId={profile.id} categoryId={categoryId} />

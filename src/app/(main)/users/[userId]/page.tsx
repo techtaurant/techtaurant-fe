@@ -1,4 +1,4 @@
-import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
+import { dehydrate, QueryClient } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -6,9 +6,10 @@ import { notFound } from 'next/navigation';
 import { prefetchUserOrganizations } from '@/entities/organization';
 import { parsePostListFilters, prefetchGetUserPostList } from '@/entities/post-list';
 import { fetchUserProfile } from '@/entities/user';
-import { getUserProfileApi } from '@/shared/api/generated';
+import { ApiError } from '@/shared/api/api-error';
+import { getMeApi, getUserProfileApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
-import { buildUserDetailMetadata, UserDetailView } from '@/views/user-detail';
+import { buildUserDetailMetadata, UserDetailView, UserHydrationBoundary } from '@/views/user-detail';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,8 +42,11 @@ export default async function Page({ params, searchParams }: Props) {
   const { categoryId } = parsePostListFilters(await searchParams);
   const options = { cache: 'no-store', cookieHeader: (await cookies()).toString() } as const;
 
-  const [profileResponse] = await Promise.all([
+  const [profileResponse, serverViewerId] = await Promise.all([
     fetchUserProfile(queryClient, { userId, options }),
+    getMeApi(options)
+      .then(({ data }) => data?.id)
+      .catch((error: unknown) => (error instanceof ApiError && error.httpStatus === 401 ? null : undefined)),
     prefetchUserOrganizations(queryClient, { userId, options }),
   ]);
 
@@ -56,8 +60,8 @@ export default async function Page({ params, searchParams }: Props) {
   }
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <UserHydrationBoundary serverViewerId={serverViewerId} state={dehydrate(queryClient)}>
       <UserDetailView userId={userId} />
-    </HydrationBoundary>
+    </UserHydrationBoundary>
   );
 }

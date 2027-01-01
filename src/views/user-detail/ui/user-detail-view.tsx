@@ -1,5 +1,6 @@
 'use client';
 
+import { HydrationBoundary, type HydrationBoundaryProps } from '@tanstack/react-query';
 import { ListTree } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { overlay } from 'overlay-kit';
@@ -16,6 +17,7 @@ import { UserCategorySidebar } from '@/views/user-detail/ui/user-category-sideba
 import { UserProfileHeader } from '@/views/user-detail/ui/user-profile-header';
 import { UserProfileHeaderSkeleton } from '@/views/user-detail/ui/user-profile-header-skeleton';
 import { UserProfileTabs, UserProfileTabsSkeleton } from '@/views/user-detail/ui/user-profile-tabs';
+import { useOrganizationViewer } from '@/widgets/app-shell';
 
 const LOAD_ERROR_TITLE = '프로필을 불러오지 못했어요.';
 
@@ -74,18 +76,6 @@ export function UserDetailView({ userId }: Props) {
     return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetchProfile} />;
   }
 
-  const categoryButton = (
-    <Button
-      variant="outline"
-      size="lg"
-      onClick={openCategorySidebar}
-      className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
-    >
-      <ListTree className="size-4" aria-hidden />
-      카테고리 보기
-    </Button>
-  );
-
   return (
     <div className="mx-auto flex w-full max-w-350">
       {!isBanned && (
@@ -98,16 +88,32 @@ export function UserDetailView({ userId }: Props) {
         {isBanned ? (
           <UserBlockedNotice />
         ) : profile ? (
-          <UserProfileTabs
-            profile={profile}
-            isPostCountFromBlock={isPostCountFromBlock}
-            categoryId={categoryId}
-            categoryButton={categoryButton}
-          />
+          <UserProfileTabs profile={profile} isPostCountFromBlock={isPostCountFromBlock} categoryId={categoryId}>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={openCategorySidebar}
+              className="text-foreground mb-4 rounded-full text-sm font-bold lg:hidden"
+            >
+              <ListTree className="size-4" aria-hidden />
+              카테고리 보기
+            </Button>
+          </UserProfileTabs>
         ) : (
           <UserProfileTabsSkeleton />
         )}
       </div>
     </div>
   );
+}
+
+type BoundaryProps = HydrationBoundaryProps & { serverViewerId?: string | null };
+
+export function UserHydrationBoundary({ state, serverViewerId, children }: BoundaryProps) {
+  const { viewerId, isChangingViewer } = useOrganizationViewer(serverViewerId);
+  if (isChangingViewer) return <UserProfileHeaderSkeleton />;
+
+  // 다른 계정으로 돌아오면 서버가 미리 보낸 내 비공개 글을 다시 넣지 않는다.
+  const canHydrate = viewerId === undefined || viewerId === serverViewerId;
+  return <HydrationBoundary state={canHydrate ? state : undefined}>{children}</HydrationBoundary>;
 }
