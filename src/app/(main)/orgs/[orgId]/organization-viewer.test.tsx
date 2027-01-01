@@ -402,3 +402,12 @@ describe.each(failures)('첫 브라우저 내 정보 조회부터 $reason일 때
     expect(mockRefresh).not.toHaveBeenCalled();
   });
 });
+
+it.each(['members', 'requests'])('%s 탭에는 조직과 조회자만 미리 읽는다', async (tab) => {
+  jest.mocked(customFetch).mockResolvedValue({ data: managed });
+
+  await Page({ params: Promise.resolve({ orgId: organization.id }), searchParams: Promise.resolve({ tab }) });
+
+  const paths = jest.mocked(customFetch).mock.calls.map(([url]) => new URL(url).pathname);
+  expect(paths.sort()).toEqual(['/api/users/me', `/open-api/organizations/${organization.id}`]);
+});
