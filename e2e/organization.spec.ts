@@ -154,6 +154,27 @@ for (const viewport of viewports) {
   test.describe(`조직 화면 머리와 글 탭 (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
+    test('내가 관리자인 조직은 관리자 배지와 가입 요청 탭이 보이고, 아닌 조직은 없다', async ({
+      browser,
+      context,
+      page,
+    }) => {
+      const { organizationId } = await createMemberList(browser, context, []);
+      const other = await createPublicMemberList(browser);
+      await page.goto(`/orgs/${organizationId}`);
+      await waitForAppReady(page);
+
+      await expect(page.getByTestId('organization-viewer-role')).toHaveText('내 역할 관리자');
+      await expect(page.getByRole('tab')).toHaveText(['글', '시리즈', '멤버', '가입 요청']);
+      await expect(page.getByRole('button', { name: '팔로우' })).toHaveAttribute('aria-pressed', 'false');
+
+      await page.goto(`/orgs/${other.organizationId}?tab=requests`);
+      await waitForAppReady(page);
+      await expect(page.getByTestId('organization-viewer-role')).toHaveCount(0);
+      await expect(page.getByRole('tab')).toHaveText(['글', '시리즈', '멤버']);
+      await expect(page.getByRole('tab', { name: '글' })).toHaveAttribute('aria-selected', 'true');
+    });
+
     test('머리에 24px 굵은 조직 이름, 조직 블로그와 가입 방식, 조직 마크, 팔로워 수, 팔로잉 버튼이 보인다', async ({
       context,
       page,
@@ -267,7 +288,7 @@ for (const viewport of viewports) {
       await waitForAppReady(page);
 
       const tabs = page.getByRole('tab');
-      await expect(tabs).toHaveText(['글', '시리즈', '멤버']);
+      await expect(tabs).toHaveText(['글', '시리즈', '멤버', '가입 요청']);
       for (const tab of await tabs.all()) {
         const tabBox = await tab.boundingBox();
         expect(tabBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
