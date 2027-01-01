@@ -342,3 +342,63 @@ describe.each(failures)('내 정보 조회가 $reason일 때', ({ error }) => {
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 });
+
+describe.each(failures)('첫 브라우저 내 정보 조회부터 $reason일 때', ({ error }) => {
+  it.each(['비회원', '관리자'])('%s의 조직 화면과 요청 수가 안정되고 재연결로 복구한다', async (role) => {
+    stubViewportWidth(1440);
+    const admin = role === '관리자';
+    const current = admin ? viewer : { id: 'second', name: '두리' };
+    const article = admin ? post : createPostListItem({ organization, title: '공개 글' });
+    const me = jest.fn(async (): Promise<{ data: typeof viewer }> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      throw error;
+    });
+    jest.mocked(customFetch).mockImplementation(async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path === '/api/users/me') return options?.cookieHeader ? { data: current } : me();
+      if (path.endsWith('/posts')) return { data: { content: [article], nextCursor: null } };
+      if (path.endsWith(organization.id)) return { data: admin ? managed : organization };
+      if (path === '/api/notifications/unread-count') return { data: { unreadCount: 0 } };
+      return { data: [] };
+    });
+    jest.mocked(usePathname).mockReturnValue(address);
+    const { seen, observe } = observeOrganization();
+    const first = await serverPage();
+    render(
+      <ReactQueryProvider>
+        <TooltipProvider>
+          <ModalProvider>
+            <AppShell>
+              <Profiler id="조직" onRender={observe}>
+                {first}
+              </Profiler>
+            </AppShell>
+          </ModalProvider>
+        </TooltipProvider>
+      </ReactQueryProvider>,
+    );
+
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 12)));
+    };
+    await settle();
+    const heading = screen.queryByRole('heading', { name: organization.name });
+    const count = me.mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    await settle();
+    expect(me).toHaveBeenCalledTimes(count);
+    expect(client.getQueryState(getMeQueryKey())?.error).toBe(error);
+    expect(heading).toBeVisible();
+    expect(screen.getByRole('heading', { name: organization.name })).toBe(heading);
+    expect(!!screen.queryByTestId('organization-viewer-role')).toBe(admin);
+    expect(screen.getByText(article.title)).toBeVisible();
+
+    me.mockResolvedValue({ data: current });
+    fireEvent(window, new Event('offline'));
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(client.getQueryData(getMeQueryKey())).toEqual({ data: current }));
+    expect(screen.getByText(article.title)).toBeVisible();
+    if (!admin) expect([...seen]).toEqual([]);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+});
