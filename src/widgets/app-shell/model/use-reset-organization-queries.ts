@@ -11,7 +11,7 @@ import { organizationContentQueryFilters } from '@/shared/api/refresh-cached-lis
 const VIEWER_QUERY_KEY = ['organization-viewer-id'] as const;
 
 export const useOrganizationViewer = (serverViewerId?: string | null) => {
-  const { data: me, error, isSuccess, isFetched, isPending } = useGetMe();
+  const { data: me, error, isSuccess, isFetched, isPending, isFetchedAfterMount } = useGetMe();
   const { data: previousViewerId } = useQuery<string | null>({
     queryKey: VIEWER_QUERY_KEY,
     queryFn: skipToken,
@@ -22,7 +22,8 @@ export const useOrganizationViewer = (serverViewerId?: string | null) => {
   const isLoggedOut = error instanceof ApiError && error.httpStatus === 401;
   const viewerId = isLoggedOut ? null : isSuccess ? (me?.id ?? null) : previousViewerId;
 
-  const isCheckingAgain = !!previousViewerId && isFetched && isPending;
+  // 마운트 후 첫 결과를 받았다면 재조회 중에도 하위 화면의 구독을 유지한다.
+  const isCheckingAgain = !!previousViewerId && isFetched && isPending && !isFetchedAfterMount;
 
   return {
     viewerId,
