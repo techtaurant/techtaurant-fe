@@ -28,7 +28,7 @@ import { AppShell } from '@/widgets/app-shell/ui/app-shell';
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }));
 
 const me = { id: 'me', name: '하나' };

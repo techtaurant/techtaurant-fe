@@ -17,7 +17,7 @@ import { AppShell } from '@/widgets/app-shell';
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
 }));
 
 const organization = createOrganization();
