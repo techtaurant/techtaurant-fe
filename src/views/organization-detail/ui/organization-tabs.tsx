@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 
+import { OrganizationJoinRequestList } from '@/features/organization-join-request';
+import type { OrganizationResponse } from '@/shared/api/generated';
 import { getOrganizationPath } from '@/shared/config/navigation';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { OrganizationMemberList } from '@/views/organization-detail/ui/organization-member-list';
@@ -13,17 +15,21 @@ const TAB_LIST_LABEL = '조직 화면';
 const POSTS_TAB = { value: 'posts', label: '글' };
 const SERIES_TAB = { value: 'series', label: '시리즈' };
 const MEMBERS_TAB = { value: 'members', label: '멤버' };
-const VISIBLE_TABS = [POSTS_TAB, SERIES_TAB, MEMBERS_TAB];
+const REQUESTS_TAB = { value: 'requests', label: '가입 요청' };
+const PUBLIC_TABS = [POSTS_TAB, SERIES_TAB, MEMBERS_TAB];
+const ADMIN_TABS = [...PUBLIC_TABS, REQUESTS_TAB];
 
 type Props = {
   organizationId: string;
   isOrganizationPending?: boolean;
+  adminOrganization?: OrganizationResponse;
 };
 
-export function OrganizationTabs({ organizationId, isOrganizationPending }: Props) {
+export function OrganizationTabs({ organizationId, isOrganizationPending, adminOrganization }: Props) {
   const router = useRouter();
   const requestedTabValue = useSearchParams().get('tab');
-  const selectedTab = VISIBLE_TABS.find((tab) => tab.value === requestedTabValue) ?? POSTS_TAB;
+  const tabs = adminOrganization ? ADMIN_TABS : PUBLIC_TABS;
+  const selectedTab = tabs.find((tab) => tab.value === requestedTabValue) ?? POSTS_TAB;
 
   const moveToTab = (tabValue: string) => {
     const organizationPath = getOrganizationPath(organizationId);
@@ -33,7 +39,7 @@ export function OrganizationTabs({ organizationId, isOrganizationPending }: Prop
 
   return (
     <Tabs hidden={isOrganizationPending} value={selectedTab.value} onValueChange={moveToTab}>
-      <OwnerTabList label={TAB_LIST_LABEL} tabs={VISIBLE_TABS} />
+      <OwnerTabList label={TAB_LIST_LABEL} tabs={tabs} />
       <TabsContent value={POSTS_TAB.value}>
         <OrganizationPostList organizationId={organizationId} isOrganizationPending={isOrganizationPending} />
       </TabsContent>
@@ -47,6 +53,13 @@ export function OrganizationTabs({ organizationId, isOrganizationPending }: Prop
           <OrganizationMemberList organizationId={organizationId} />
         </div>
       </TabsContent>
+      {adminOrganization && (
+        <TabsContent value={REQUESTS_TAB.value}>
+          <div className="p-4">
+            <OrganizationJoinRequestList organization={adminOrganization} />
+          </div>
+        </TabsContent>
+      )}
     </Tabs>
   );
 }

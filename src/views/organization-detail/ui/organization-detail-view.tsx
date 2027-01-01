@@ -1,9 +1,14 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import { getOrganizationQueryKey, useGetMyOrganizationInvites, useGetOrganization } from '@/entities/organization';
+import {
+  getOrganizationQueryKey,
+  getOrganizationViewerQueryKey,
+  useGetMyOrganizationInvites,
+  useGetOrganization,
+} from '@/entities/organization';
 import { OrganizationInviteBanner } from '@/features/organization-invite';
 import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
@@ -22,8 +27,14 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const { data: organization, isPending, refetch } = useGetOrganization(organizationId);
 
   const client = useQueryClient();
-  const { viewerId, hasCheckedLogin, isChangingViewer } = useOrganizationViewer();
-  const previousViewerId = useRef<string | null | undefined>(undefined);
+  const { viewerId, hasCheckedLogin, isChangingViewer, isCheckingLogin, isViewerUnknown } = useOrganizationViewer();
+  const { data: previousViewer } = useQuery<string | null>({
+    queryKey: getOrganizationViewerQueryKey(organizationId),
+    queryFn: skipToken,
+  });
+  const viewerChanged = previousViewer !== undefined && viewerId !== undefined && previousViewer !== viewerId;
+  const checkingViewer = isCheckingLogin && organization?.viewerRole === 'ADMIN';
+  const canManage = !isViewerUnknown && !checkingViewer && viewerId && organization?.viewerRole === 'ADMIN';
 
   const invites = useGetMyOrganizationInvites(viewerId ?? null);
   const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
@@ -42,15 +53,16 @@ export function OrganizationDetailView({ organizationId }: Props) {
     }
   }, [invite]);
 
-  // 조직 조회 키에는 계정이 없어 이전 계정의 역할과 가입 요청까지 남는다.
   useEffect(() => {
-    if (!hasCheckedLogin) return;
-    if (previousViewerId.current !== undefined && previousViewerId.current !== viewerId) {
-      void client.resetQueries({ queryKey: getOrganizationQueryKey(organizationId) });
+    if (!hasCheckedLogin || viewerId === undefined || previousViewer === viewerId) return;
+    if (viewerChanged) {
+      void client.resetQueries({ queryKey: getOrganizationQueryKey(organizationId), exact: true });
     }
-    previousViewerId.current = viewerId;
-  }, [client, organizationId, viewerId, hasCheckedLogin]);
+    client.setQueryData(getOrganizationViewerQueryKey(organizationId), viewerId);
+  }, [client, organizationId, viewerId, hasCheckedLogin, previousViewer, viewerChanged]);
 
+  // 효과가 실행되기 전에 이전 관리자 역할로 탭이 열리면 새 계정으로 목록 조회가 나간다.
+  if (viewerChanged || (checkingViewer && previousViewer !== undefined)) return <OrganizationDetailSkeleton />;
   if (!organization && !isPending) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={refetch} />;
 
   return (
@@ -74,7 +86,11 @@ export function OrganizationDetailView({ organizationId }: Props) {
           </div>
         )}
         {!isChangingViewer && (
-          <OrganizationTabs organizationId={organizationId} isOrganizationPending={!organization} />
+          <OrganizationTabs
+            organizationId={organizationId}
+            isOrganizationPending={!organization}
+            adminOrganization={canManage ? organization : undefined}
+          />
         )}
       </PageColumn>
     </div>

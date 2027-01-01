@@ -12,7 +12,7 @@ import { organizationContentQueryFilters } from '@/shared/api/refresh-cached-lis
 const VIEWER_QUERY_KEY = ['organization-viewer-id'] as const;
 
 export const useOrganizationViewer = (serverViewerId?: string | null) => {
-  const { data: me, error, isSuccess, isFetched, isPending, isFetchedAfterMount } = useGetMe();
+  const { data: me, error, isSuccess, isFetched, isPending, isFetching, isFetchedAfterMount } = useGetMe();
   const { data: previousViewerId } = useQuery<string | null>({
     queryKey: VIEWER_QUERY_KEY,
     queryFn: skipToken,
@@ -29,6 +29,8 @@ export const useOrganizationViewer = (serverViewerId?: string | null) => {
   return {
     viewerId,
     hasCheckedLogin: isFetched,
+    isCheckingLogin: isFetching && !isFetchedAfterMount,
+    isViewerUnknown: !!error && !isLoggedOut && previousViewerId !== null,
     isChangingViewer: isCheckingAgain || (previousViewerId !== undefined && previousViewerId !== viewerId),
   };
 };

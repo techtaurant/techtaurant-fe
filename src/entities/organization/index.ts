@@ -11,6 +11,7 @@ export {
 export {
   fetchOrganization,
   getOrganizationQueryKey,
+  getOrganizationViewerQueryKey,
   useGetOrganization,
 } from '@/entities/organization/api/use-get-organization';
 export {
