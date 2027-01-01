@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
@@ -67,6 +67,34 @@ describe('조직 글 목록', () => {
     expect(await screen.findByText('글을 불러오지 못했어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
     expect(screen.queryByText('아직 발행한 글이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('첫 쪽을 Enter로 다시 읽으면 한 번만 요청하고 기다리는 동안과 또 실패한 뒤에도 초점이 남는다', async () => {
+    // Given
+    const user = userEvent.setup();
+    const retry = Promise.withResolvers<Response>();
+    fetchMock.mockResolvedValueOnce(respondWithFailure()).mockReturnValueOnce(retry.promise);
+    renderPostList();
+    expect(screen.getByRole('status', { name: '글을 불러오는 중' })).toBeVisible();
+    const button = await screen.findByRole('button', { name: '다시 시도' });
+    await user.tab();
+    expect(button).toHaveFocus();
+
+    // When
+    await user.keyboard('{Enter}{Enter}');
+    const focused = () => button === document.activeElement;
+    const during = { focused: focused(), disabled: button.getAttribute('aria-disabled') };
+    expect(getRequestedCursors()).toEqual([null, null]);
+    await act(async () => retry.resolve(respondWithFailure()));
+
+    // Then
+    const after = await screen.findByRole('button', { name: '다시 시도' });
+    await waitFor(() => expect(after).not.toHaveAttribute('aria-disabled', 'true'));
+    expect([during, focused()]).toEqual([{ focused: true, disabled: 'true' }, true]);
+    expect(after).toBe(button);
+    expect(button).toBeVisible();
+    expect(button).toBeEnabled();
+    expect(getRequestedCursors()).toEqual([null, null]);
   });
 
   it('목록의 끝에 닿으면 다음 쪽을 한 번만 불러 앞의 글 아래에 붙인다', async () => {
