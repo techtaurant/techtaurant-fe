@@ -77,6 +77,26 @@ describe('조직 시리즈 목록', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('회차 재시도 중에는 한 번만 요청하고 다시 실패해도 같은 버튼에 초점이 남는다', async () => {
+    const user = userEvent.setup();
+    const retry = Promise.withResolvers<Response>();
+    fetchMock.mockResolvedValueOnce(respondWith([createSeriesListItem({ title: '운영 DB 일지' })]));
+    fetchMock.mockResolvedValueOnce(respondWithFailure()).mockReturnValueOnce(retry.promise);
+    renderSeriesList();
+    await user.click(await findTile('운영 DB 일지'));
+    const button = await screen.findByRole('button', { name: '다시 시도' });
+    button.focus();
+    await user.keyboard('{Enter}{Enter}');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => retry.resolve(respondWithFailure()));
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('시리즈의 제목과 글 수를 받은 순서대로 보인다', async () => {
     fetchMock.mockResolvedValue(
       respondWith([
