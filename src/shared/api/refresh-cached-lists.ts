@@ -6,8 +6,10 @@ import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 // 검색의 전체 탭 묶음에는 글, 사람, 조직이 함께 담긴다.
 const SEARCH_SUMMARY_URL_PATTERN = /\/open-api\/search$/;
 
+const SERIES_DETAIL_URL_PATTERN = /\/open-api\/series\/[^/]+$/;
+
 // 여러 글을 담은 응답의 주소다. /posts로 끝나는 공개 API는 새로 생겨도 저절로 들어오고, 주소가 다른 것은 여기에 더한다.
-const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, /\/open-api\/series\/[^/]+$/, SEARCH_SUMMARY_URL_PATTERN];
+const POST_LIST_URL_PATTERNS = [/\/open-api\/(.+\/)?posts$/, SERIES_DETAIL_URL_PATTERN, SEARCH_SUMMARY_URL_PATTERN];
 
 // 사람을 찾은 결과를 담은 응답의 주소다. 줄에 이름, 소개, 사진, 팔로워 수가 보인다.
 const SEARCH_USER_LIST_URL_PATTERNS = [/\/open-api\/search\/users$/, SEARCH_SUMMARY_URL_PATTERN];
@@ -31,7 +33,10 @@ const createUrlQueryFilters = (urlPatterns: RegExp[]) => ({
 
 export const postListQueryFilters = createUrlQueryFilters(POST_LIST_URL_PATTERNS);
 
-export const organizationContentQueryFilters = createUrlQueryFilters([/\/open-api\/organizations\/[^/]+(?:\/posts)?$/]);
+export const organizationContentQueryFilters = createUrlQueryFilters([
+  /\/open-api\/organizations\/[^/]+(?:\/(?:posts|series))?$/,
+  SERIES_DETAIL_URL_PATTERN,
+]);
 
 // 글이 생기거나 사라지거나 제목과 글쓴이가 바뀌면 부른다. 추천이나 조회처럼 수만 바뀌는 일에는 쓰지 않는다.
 export const refreshCachedPostLists = (queryClient: QueryClient) => {
