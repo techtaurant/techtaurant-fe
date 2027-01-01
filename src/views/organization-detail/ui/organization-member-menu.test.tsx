@@ -27,6 +27,7 @@ jest.mock('next/navigation', () => ({
 }));
 const originalFetch = global.fetch;
 const promote = '관리자로 바꾸기';
+const remove = '내보내기';
 const demote = '멤버로 바꾸기';
 const button = (name: string) => screen.getByRole('button', { name });
 const team = [lastAdmin[0], otherAdmin, createOrganizationMember('두리', 'MEMBER')];
@@ -127,7 +128,7 @@ it('내 강등만 확인하고 관리 도구가 사라져도 멤버 탭에 머�
   expect(members).toHaveBeenCalled();
 });
 
-it.each([demote, '차단'])('%s 뒤에는 멤버와 후보, 조직을 다시 읽는다', async (action) => {
+it.each([remove, demote, '차단'])('%s 뒤에는 멤버와 후보, 조직을 다시 읽는다', async (action) => {
   const { client, search, change, read, members } = setup();
   await userEvent.type(await screen.findByRole('combobox'), 's');
   await waitFor(() => expect(search).toHaveBeenCalled());
@@ -135,7 +136,30 @@ it.each([demote, '차단'])('%s 뒤에는 멤버와 후보, 조직을 다시 읽
   members.mockClear();
   search.mockClear();
   if (action === '차단') await act(() => refreshCachedBlockFilteredLists(client));
-  else {
+  else if (action === remove) {
+    await choose('other', remove);
+    const dialog = await screen.findByRole('alertdialog', { name: 'other 님을 조직에서 내보낼까요?' });
+    expect(dialog).toHaveAccessibleDescription('other 님이 쓴 조직 글은 조직에 남아요.');
+    expect(change).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(change).not.toHaveBeenCalled();
+    await choose('other', remove);
+    const response = Promise.withResolvers<Response>();
+    change.mockReturnValue(response.promise);
+    members.mockResolvedValue(listReply(team.filter(({ user }) => user.id !== 'other')));
+    await userEvent.click(await screen.findByRole('button', { name: remove }));
+    expect(change.mock.calls).toEqual([['DELETE', 'other', null]]);
+    expect(button(remove)).toBeDisabled();
+    expect(button('취소')).toBeDisabled();
+    await userEvent.click(button(remove));
+    expect(change).toHaveBeenCalledTimes(1);
+    response.resolve(reply(204));
+    expect(await screen.findByText('other 님을 내보냈어요')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('link', { name: /other/ })).toBeNull());
+    expect(screen.getByRole('link', { name: /두리/ })).toBeVisible();
+  } else {
     await choose('other', demote);
     expect(await screen.findByText('other 님을 멤버로 바꿨어요')).toBeVisible();
     expect(change.mock.calls).toEqual([['PATCH', 'other', { role: 'MEMBER' }]]);
@@ -145,63 +169,71 @@ it.each([demote, '차단'])('%s 뒤에는 멤버와 후보, 조직을 다시 읽
   expect(members).toHaveBeenCalled();
 });
 
-describe('역할 변경 실패', () => {
+describe.each([demote, remove])('%s 실패', (action) => {
   it.each([
     [409, 9005, '마지막 관리자는 바꾸거나 내보낼 수 없어요'],
     [404, 9004, '이미 조직을 나간 사람이에요'],
     [403, 9003, '조직 관리자만 할 수 있어요'],
-    [500, 998, '역할을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'],
+    [500, 998, (action === remove ? '내보내지' : '역할을 바꾸지') + ' 못했어요. 잠시 후 다시 시도해 주세요.'],
   ] as const)('%i/%i 안내와 갱신', async (status, code, message) => {
     const { read, members, change } = setup();
     change.mockResolvedValue(reply(status, code));
     if (status === 403) read.mockResolvedValue(reply(200, 200, member));
     await screen.findByRole('button', { name: 'other 님 관리' });
     members.mockClear();
-    await choose('other', demote);
+    await choose('other', action);
+    if (action === remove) await userEvent.click(await screen.findByRole('button', { name: remove }));
     expect(await screen.findByText(message)).toBeVisible();
+    if (action === remove) await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     if (status === 409 || status === 404) expect(members).toHaveBeenCalled();
     if (status === 403 || status === 409) expect(read).toHaveBeenCalled();
     if (status === 403) await noTools();
   });
 });
 
-it.each(['계정 전환', '로그아웃', 401, 500])('%s 때 열린 강등 창을 닫고 이전 권한을 쓰지 않는다', async (event) => {
-  const { client, read, change } = setup();
-  await choose(viewerId, demote);
-  await screen.findByRole('alertdialog');
-  const queryKey = getMeQueryKey();
-  read.mockResolvedValue(reply(200, 200, member));
-  if (typeof event === 'number')
-    await client.prefetchQuery({
-      queryKey,
-      staleTime: 0,
-      queryFn: () => Promise.reject(new ApiError({ httpStatus: event })),
-    });
-  else client.setQueryData(queryKey, { data: event === '로그아웃' ? null : { id: '두리' } });
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  if (event === 500) expect(read).not.toHaveBeenCalled();
-  else await waitFor(() => expect(read).toHaveBeenCalled());
-  await noTools();
-  if (event === 500) {
-    expect(screen.queryByRole('link', { name: '조직 수정' })).toBeNull();
-    expect(screen.getByRole('list', { name: '조직 멤버' })).toBeVisible();
-  }
-  if (event !== '계정 전환') expect(screen.queryByText('나')).toBeNull();
-  expect(change).not.toHaveBeenCalled();
-});
+describe.each(['역할 변경', remove])('%s 도중 계정 변경', (action) => {
+  it.each(['계정 전환', '로그아웃', 401, 500])('%s 때 열린 확인 창을 닫고 이전 권한을 쓰지 않는다', async (event) => {
+    const { client, read, change } = setup();
+    if (action === remove) await choose('두리', remove);
+    else await choose(viewerId, demote);
+    await screen.findByRole('alertdialog');
+    const queryKey = getMeQueryKey();
+    read.mockResolvedValue(reply(200, 200, member));
+    if (typeof event === 'number')
+      await client.prefetchQuery({
+        queryKey,
+        staleTime: 0,
+        queryFn: () => Promise.reject(new ApiError({ httpStatus: event })),
+      });
+    else client.setQueryData(queryKey, { data: event === '로그아웃' ? null : { id: '두리' } });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    if (event === 500) expect(read).not.toHaveBeenCalled();
+    else await waitFor(() => expect(read).toHaveBeenCalled());
+    await noTools();
+    if (event === 500) {
+      expect(screen.queryByRole('link', { name: '조직 수정' })).toBeNull();
+      expect(screen.getByRole('list', { name: '조직 멤버' })).toBeVisible();
+    }
+    if (event !== '계정 전환') expect(screen.queryByText('나')).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+  });
 
-it('앞 계정의 늦은 응답은 새 계정에 알리거나 관리 도구를 되살리지 않는다', async () => {
-  const { client, change, read } = setup();
-  const late = Promise.withResolvers<Response>();
-  change.mockReturnValue(late.promise);
-  await choose('두리', promote);
-  read.mockResolvedValue(reply(200, 200, member));
-  client.setQueryData(getMeQueryKey(), { data: { id: '다른계정' } });
-  await waitFor(() => expect(screen.getByTestId('organization-viewer-role')).toHaveTextContent('내 역할 멤버'));
-  late.resolve(reply(200));
-  await waitFor(() => expect(client.isMutating()).toBe(0));
-  expect(screen.queryByText('두리 님을 관리자로 바꿨어요')).toBeNull();
-  await noTools();
+  it('앞 계정의 늦은 응답은 새 계정에 알리거나 관리 도구를 되살리지 않는다', async () => {
+    const { client, change, read } = setup();
+    const late = Promise.withResolvers<Response>();
+    change.mockReturnValue(late.promise);
+    await choose('두리', action === remove ? remove : promote);
+    if (action === remove) await userEvent.click(await screen.findByRole('button', { name: remove }));
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    read.mockResolvedValue(reply(200, 200, member));
+    client.setQueryData(getMeQueryKey(), { data: { id: '다른계정' } });
+    await waitFor(() => expect(screen.getByTestId('organization-viewer-role')).toHaveTextContent('내 역할 멤버'));
+    late.resolve(reply(action === remove ? 204 : 200));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.queryByText('두리 님을 관리자로 바꿨어요')).toBeNull();
+    expect(screen.queryByText('두리 님을 내보냈어요')).toBeNull();
+    await noTools();
+  });
 });
 
 it('내 정보를 처음부터 확인하지 못하면 공개 목록만 보이고 이전 관리자 권한을 쓰지 않는다', async () => {
