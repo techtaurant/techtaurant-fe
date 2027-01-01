@@ -97,4 +97,41 @@ describe('카테고리 목록', () => {
 
     expect(getSelectedLink().getBoundingClientRect().top).toBe(20);
   });
+
+  const branches = [
+    createCategory({ id: 'plain', name: 'PostgreSQL', path: 'PostgreSQL', postCount: 1 }),
+    createCategory({ id: 'space', name: 'PostgreSQL ', path: 'PostgreSQL ', postCount: 2 }),
+    createCategory({ id: 'ops', name: '운영', path: 'PostgreSQL/운영', parentId: 'plain', postCount: 1 }),
+    createCategory({ id: 'perf', name: '성능', path: 'PostgreSQL /성능', parentId: 'space', postCount: 2 }),
+  ];
+  const category = (link: HTMLElement) => new URL((link as HTMLAnchorElement).href).searchParams.get('category');
+
+  it.each([
+    ['PostgreSQL', '운영', '성능'],
+    ['PostgreSQL ', '성능', '운영'],
+    ['PostgreSQL/운영', '운영', '성능'],
+    ['PostgreSQL /성능', '성능', '운영'],
+  ])('원본 경로 "%s"만 선택하고 그 부모 아래만 펼친다', (path, child, other) => {
+    openAt(branches, path);
+    expect(category(getSelectedLink())).toBe(path);
+    const link = (name: string) => screen.getByRole('link', { name });
+    expect(category(link('PostgreSQL, 글 1개'))).toBe('PostgreSQL');
+    expect(category(link('PostgreSQL, 글 2개'))).toBe('PostgreSQL ');
+    expect(category(screen.getByRole('link', { name: new RegExp(child) }))).toBe(
+      child === '운영' ? 'PostgreSQL/운영' : 'PostgreSQL /성능',
+    );
+    expect(screen.queryByRole('link', { name: new RegExp(other) })).not.toBeInTheDocument();
+  });
+
+  it('공백을 빼야만 일치하는 부모가 여럿이면 어느 줄도 선택하거나 펼치지 않는다', () => {
+    openAt(branches, ' PostgreSQL');
+    expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
+    expect(getLinkNames()).toHaveLength(3);
+  });
+
+  it('호환 주소로 찾은 하위 경로도 실제 부모 아래에서만 펼친다', () => {
+    openAt(branches, 'PostgreSQL/성능');
+    expect(getSelectedLink()).toHaveAccessibleName('성능, 글 2개');
+    expect(screen.queryByText('운영')).not.toBeInTheDocument();
+  });
 });

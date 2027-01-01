@@ -13,4 +13,10 @@ describe('카테고리 경로 나누기', () => {
     expect(splitCategoryPath('')).toEqual([]);
     expect(getCategoryAncestorPaths('')).toEqual([]);
   });
+
+  it('표시 이름만 다듬고 링크의 각 단계에는 원본 공백을 남긴다', () => {
+    const path = 'PostgreSQL / 성능';
+    expect(splitCategoryPath(path)).toEqual(['PostgreSQL', '성능']);
+    expect(getCategoryAncestorPaths(path)).toEqual(['PostgreSQL ', 'PostgreSQL / 성능']);
+  });
 });

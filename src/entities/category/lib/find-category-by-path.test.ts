@@ -16,4 +16,12 @@ describe('경로로 카테고리 찾기', () => {
     expect(findCategoryByPath(categories, 'java2')).toBeUndefined();
     expect(findCategoryByPath(categories, 'kotlin')).toBeUndefined();
   });
+
+  it('공백을 뺀 경로가 같아도 원본이 일치해야 고르고, 여러 후보 중 임의로 고르지 않는다', () => {
+    const first = createCategory({ id: 'a', path: 'java/spring' });
+    const second = createCategory({ id: 'b', path: 'java / spring' });
+    expect(findCategoryByPath([first, second], second.path)).toEqual(second);
+    expect(findCategoryByPath([second, first], first.path)).toEqual(first);
+    expect(findCategoryByPath([first, second], 'java/ spring')).toBeUndefined();
+  });
 });
