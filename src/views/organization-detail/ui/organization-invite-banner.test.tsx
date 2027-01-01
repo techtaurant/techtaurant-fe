@@ -11,6 +11,11 @@ import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 import { OrganizationDetailView } from '@/views/organization-detail/ui/organization-detail-view';
 
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const originalFetch = global.fetch;
 const organization = createOrganization({ isAcceptingJoinRequests: false });
 const banner = () => screen.queryByRole('region', { name: '조직 초대' });

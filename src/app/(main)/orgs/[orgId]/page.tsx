@@ -12,6 +12,7 @@ import {
   buildOrganizationDetailMetadata,
   OrganizationDetailView,
   OrganizationHydrationBoundary,
+  parseOrganizationTab,
 } from '@/views/organization-detail';
 
 export const dynamic = 'force-dynamic';
@@ -36,10 +37,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { orgId } = await params;
   if (!isUuid(orgId)) notFound();
 
+  const isPostsTab = parseOrganizationTab(await searchParams) !== 'series';
   const queryClient = new QueryClient();
   const cookieHeader = (await cookies()).toString();
   const organizationRequest = { organizationId: orgId, options: { cache: 'no-store', cookieHeader } as const };
@@ -49,7 +51,7 @@ export default async function Page({ params }: Props) {
       .then(({ data }) => data?.id)
       .catch((error: unknown) => (error instanceof ApiError && error.httpStatus === 401 ? null : undefined)),
     fetchOrganization(queryClient, organizationRequest),
-    prefetchGetOrganizationPostList(queryClient, organizationRequest),
+    isPostsTab && prefetchGetOrganizationPostList(queryClient, organizationRequest),
   ]);
 
   return (

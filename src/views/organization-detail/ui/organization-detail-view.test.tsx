@@ -10,6 +10,11 @@ import { OrganizationDetailView } from '@/views/organization-detail/ui/organizat
 
 const ORGANIZATION_ID = '01a2bde1-eca1-7b2e-90d1-22150c7d3917';
 
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const originalFetch = global.fetch;
 
 const respondWithFailure = async () =>

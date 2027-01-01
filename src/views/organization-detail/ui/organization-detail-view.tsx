@@ -9,7 +9,7 @@ import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { OrganizationDetailSkeleton } from '@/views/organization-detail/ui/organization-detail-skeleton';
 import { OrganizationHeader } from '@/views/organization-detail/ui/organization-header';
-import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
+import { OrganizationTabs } from '@/views/organization-detail/ui/organization-tabs';
 import { useOrganizationViewer } from '@/widgets/app-shell';
 
 const LOAD_ERROR_TITLE = '조직을 불러오지 못했어요.';
@@ -74,7 +74,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
           </div>
         )}
         {!isChangingViewer && (
-          <OrganizationPostList organizationId={organizationId} isOrganizationPending={!organization} />
+          <OrganizationTabs organizationId={organizationId} isOrganizationPending={!organization} />
         )}
       </PageColumn>
     </div>
