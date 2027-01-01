@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
-import { loginAsMember } from './common/member';
+import { getMyUserId, loginAsMember } from './common/member';
 import { createOrganization } from './common/organization';
 import { publishPost } from './common/post';
 import { createUniqueName } from './common/unique-name';
@@ -58,12 +58,23 @@ test.describe('글 썸네일', () => {
   });
 });
 
+const postListScreens = [
+  {
+    screenName: '프로필 글 탭',
+    getPath: ({ userId }: { userId: string }) => `/users/${userId}?tab=posts`,
+  },
+  {
+    screenName: '조직 글 탭',
+    getPath: ({ organizationId }: { organizationId: string }) => `/orgs/${organizationId}`,
+  },
+].flatMap((screen) => [
+  { ...screen, viewport: { width: 390, height: 844 } },
+  { ...screen, viewport: { width: 1440, height: 900 } },
+]);
+
 test.describe('글 목록 썸네일', () => {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    test(`${viewport.width}px 조직 글 탭: 글 행 왼쪽에 글 화면 썸네일과 같은 소유자 글자의 썸네일이 글 블록과 같은 높이로 있고, 누르면 그 글로 간다`, async ({
+  for (const { screenName, getPath, viewport } of postListScreens) {
+    test(`${viewport.width}px ${screenName}: 글 행 왼쪽에 글 화면 썸네일과 같은 소유자 글자의 썸네일이 글 블록과 같은 높이로 있고, 누르면 그 글로 간다`, async ({
       context,
       page,
     }) => {
@@ -78,7 +89,7 @@ test.describe('글 목록 썸네일', () => {
         organizationId,
         categoryPath: 'PostgreSQL/성능',
       });
-      await page.goto(`/orgs/${organizationId}`);
+      await page.goto(getPath({ userId: await getMyUserId(context), organizationId }));
 
       const postLink = page.getByRole('link', { name: `블로그 글 ${title}` });
       const postRow = page.getByRole('article').filter({ has: postLink });
