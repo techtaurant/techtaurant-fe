@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { dehydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notFound, useSearchParams } from 'next/navigation';
@@ -22,13 +22,14 @@ import { getGetOrganizationPostsApiInfiniteQueryKey, getGetSeriesDetailApiQueryK
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { ModalProvider } from '@/shared/ui/modal';
 import { toast, Toaster } from '@/shared/ui/toast';
-import { UserDetailView } from '@/views/user-detail/ui/user-detail-view';
+import { UserDetailView, UserHydrationBoundary } from '@/views/user-detail/ui/user-detail-view';
+import { OrganizationQueryReset } from '@/widgets/app-shell';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, refresh: jest.fn() }),
   usePathname: () => '/users/author-id',
   useSearchParams: jest.fn(),
   notFound: jest.fn(),
@@ -314,6 +315,31 @@ describe('프로필에서 차단과 차단 해제', () => {
   afterEach(() => {
     global.fetch = originalFetch;
     act(() => void toast.dismiss());
+  });
+
+  it.each(['다른 사람', null])('조회자가 %s로 바뀌면 이전 서버 응답의 비공개 글이 남지 않는다', async (id) => {
+    const client = createQueryClient();
+    isBanned = false;
+    client.setQueryData(getMeQueryKey(), { data: { id: 'author-id' } });
+    const server = createQueryClientWithProfile(1);
+    const key = [...getPostListQueryKey(), 'user', 'author-id', { publishTarget: 'PERSONAL' }];
+    const content = [createPostListItem({ title: '나만 읽는 글', status: 'PRIVATE' })];
+    server.setQueryData(key, { pages: [{ data: { content } }], pageParams: [undefined] });
+    render(
+      <QueryClientProvider client={client}>
+        <OrganizationQueryReset />
+        <UserHydrationBoundary serverViewerId="author-id" state={dehydrate(server)}>
+          <UserDetailView userId="author-id" />
+        </UserHydrationBoundary>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('나만 읽는 글')).toBeVisible();
+    act(() => {
+      client.setQueryData(getMeQueryKey(), { data: id ? { id } : null });
+    });
+    await screen.findByText('아직 블로그 글이 없어요');
+    expect(screen.queryByText('나만 읽는 글')).not.toBeInTheDocument();
+    expect(client.getQueryData(key)).toBeUndefined();
   });
 
   const openProfile = async () => {
