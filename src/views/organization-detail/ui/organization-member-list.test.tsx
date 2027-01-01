@@ -1,10 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
+import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { createOrganizationMember } from '@/entities/organization/testing/create-organization-member';
 import { getMeQueryKey } from '@/entities/user';
-import { reply } from '@/features/organization-join-request/testing/mock-join-request';
+import { mockJoinRequest, reply } from '@/features/organization-join-request/testing/mock-join-request';
+import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { listReply } from '@/views/organization-detail/testing/mock-organization-membership';
+import { OrganizationDetailView } from '@/views/organization-detail/ui/organization-detail-view';
 import { OrganizationMemberList } from '@/views/organization-detail/ui/organization-member-list';
 
 const originalFetch = global.fetch;
@@ -28,11 +32,11 @@ function renderMembers(viewerId: string | null, response = Promise.resolve(listR
   );
 }
 
-describe('조직 멤버 목록', () => {
-  afterEach(() => {
-    global.fetch = originalFetch;
-  });
+afterEach(() => {
+  global.fetch = originalFetch;
+});
 
+describe('조직 멤버 목록', () => {
   it('관리자가 먼저 나오고 같은 역할의 멤버는 가입한 순서 그대로다', async () => {
     renderMembers(null);
 
@@ -83,4 +87,47 @@ describe('조직 멤버 목록', () => {
     expect(await screen.findByText('멤버를 불러오지 못했어요.')).toBeVisible();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
   });
+});
+
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({}),
+  useSearchParams: () => new URLSearchParams('tab=members'),
+}));
+
+function detail(viewerRole: 'ADMIN' | 'MEMBER' | null, others = members) {
+  stubViewportWidth(390);
+  const org = createOrganization({ viewerRole });
+  const { client } = mockJoinRequest(org);
+  client.setQueryData(getMeQueryKey(), { data: { id: viewerRole === 'ADMIN' ? 'admin' : 'ace' } });
+  global.fetch = async (url) => listReply(String(url).endsWith('/members') ? others : []);
+  render(
+    <QueryClientProvider client={client}>
+      <OrganizationDetailView organizationId={org.id} />
+    </QueryClientProvider>,
+  );
+}
+
+it.each(['ADMIN', 'MEMBER', null] as const)(
+  '조직 역할 %s에서 관리자만 링크 밖에 관리 버튼이 있고 마지막 관리자는 자신을 관리하지 않는다',
+  async (role) => {
+    detail(role);
+    const link = await screen.findByRole('link', { name: /zoo/ });
+    const button = screen.queryByRole('button', { name: 'zoo 님 관리' });
+    if (role === 'ADMIN') {
+      expect(button).toBeVisible();
+      expect(link).not.toContainElement(button);
+      expect(screen.queryByRole('button', { name: '하나 님 관리' })).toBeNull();
+    } else expect(screen.queryByRole('button', { name: /님 관리$/ })).toBeNull();
+  },
+);
+
+it('관리자가 둘이면 내 역할과 다른 관리자의 역할을 모두 낮출 수 있다', async () => {
+  detail('ADMIN', [admin, createOrganizationMember('둘', 'ADMIN')]);
+  const user = userEvent.setup();
+  for (const name of ['하나', '둘']) {
+    await user.click(await screen.findByRole('button', { name: name + ' 님 관리' }));
+    await screen.findByRole('menuitem', { name: '멤버로 바꾸기' });
+    if (name === '하나') expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    await user.keyboard('{Escape}');
+  }
 });

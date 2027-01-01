@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+import { waitForAppReady } from './common/app-ready';
 import { loginAsMember } from './common/member';
-import { createOrganization } from './common/organization';
+import { addOrganizationMember, createOrganization } from './common/organization';
 import { createUniqueName } from './common/unique-name';
 
 test('로그인하지 않고 만들기 주소를 열면 로그인 안내만 보인다', async ({ page }) => {
@@ -14,6 +15,38 @@ test('로그인하지 않고 만들기 주소를 열면 로그인 안내만 보�
 for (const width of [1440, 390]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 844 } });
+
+    test('다른 멤버를 관리자로 바꾸면 처음 만든 사람도 나갈 수 있다', async ({ browser, context, page }) => {
+      await loginAsMember(context, createUniqueName('관리자'));
+      const id = await createOrganization(context, { name: createUniqueName('길드') });
+      const member = await browser.newContext();
+      const name = createUniqueName('두리');
+      try {
+        await loginAsMember(member, name);
+        await addOrganizationMember(context, member, id);
+      } finally {
+        await member.close();
+      }
+      await page.goto(`/orgs/${id}?tab=members`);
+      await waitForAppReady(page);
+      const leave = page.getByRole('button', { name: '나가기', exact: true });
+      const row = page.getByRole('list', { name: '조직 멤버' }).getByRole('listitem').filter({ hasText: name });
+      const role = row.getByTestId('organization-member-role');
+      await expect(role).toHaveText('역할 멤버');
+      await expect(leave).toBeDisabled();
+      await expect(page.getByText(/마지막 관리자라/)).toBeVisible();
+      const manage = row.getByRole('button', { name: name + ' 님 관리' });
+      await expect(manage).toBeVisible();
+      expect((await manage.boundingBox())?.width).toBe(width < 768 ? 44 : 40);
+      await manage.press('Enter');
+      await page.getByRole('menuitem', { name: '관리자로 바꾸기' }).press('Enter');
+      await expect(role).toHaveText('역할 관리자');
+      await expect(leave).toBeEnabled();
+      await page.reload();
+      await waitForAppReady(page);
+      await expect(role).toHaveText('역할 관리자');
+      await expect(leave).toBeEnabled();
+    });
 
     test('관리자가 가입 요청 받기를 끄면 조직 화면이 초대로만 가입으로 바뀐다', async ({ page, context }) => {
       // Given
