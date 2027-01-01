@@ -27,11 +27,6 @@
       "count": 2
     }
   },
-  "src/features/post-detail-interactions/ui/post-detail-owner-menu.tsx": {
-    "shadcn/no-restyle": {
-      "count": 9
-    }
-  },
   "src/features/post-detail-interactions/ui/post-detail-read-toggle-button.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 4
@@ -94,19 +89,6 @@
     },
     "shadcn/no-restyle": {
       "count": 1
-    }
-  },
-  "src/views/post-detail/ui/post-detail-article-header.tsx": {
-    "design-system/type-scale": {
-      "count": 1
-    }
-  },
-  "src/views/post-detail/ui/post-detail-header-actions.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
-      "count": 20
     }
   },
   "src/views/post-detail/ui/post-detail-toc-list.tsx": {
@@ -195,17 +177,6 @@
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
-    }
-  },
-  "src/views/user-detail/ui/user-detail-view.tsx": {
-    "design-system/page-layout": {
-      "count": 2
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
-      "count": 5
     }
   },
   "src/widgets/post-list-sidebar/ui/post-list-sidebar.tsx": {
