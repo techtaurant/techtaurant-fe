@@ -19,15 +19,20 @@ export const getPostListQueryKey = (params?: PostListApiParams) => {
   return getGetPostsApiInfiniteQueryKey(params);
 };
 
-export const useGetPostList = ({ enabled = true, options, params }: Params) => {
+type ListParams = Params & { viewerId?: string | null };
+
+export const useGetPostList = ({ enabled = true, options, params, viewerId }: ListParams) => {
+  const key = getPostListQueryKey(params);
   return useGetPostsApiInfinite(params, {
     request: options,
     query: {
-      enabled,
+      enabled: enabled && viewerId !== null,
       getNextPageParam: (lastPage) => lastPage.data?.nextCursor ?? undefined,
       initialPageParam: undefined as string | undefined,
-      placeholderData: keepPreviousData,
-      queryKey: getPostListQueryKey(params),
+      // 기존 목록은 서버에서 미리 채운 키를 그대로 쓰고 선택기는 계정마다 구분한다.
+      queryKey: viewerId === undefined ? key : [...key, viewerId],
+      placeholderData: viewerId === undefined ? keepPreviousData : undefined,
+      ...(viewerId !== undefined && { staleTime: 0 }),
       select: (data) => data.pages.flatMap(({ data }) => data?.content ?? []),
     },
   });

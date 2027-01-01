@@ -39,7 +39,9 @@ export const organizationContentQueryFilters = createUrlQueryFilters([
 ]);
 
 // 글이 생기거나 사라지거나 제목과 글쓴이가 바뀌면 부른다. 추천이나 조회처럼 수만 바뀌는 일에는 쓰지 않는다.
-export const refreshCachedPostLists = (queryClient: QueryClient) => {
+export const refreshCachedPostLists = async (queryClient: QueryClient) => {
+  // 첫 응답 전에는 무효화만 하면 변경 전 요청의 결과를 그대로 받는다.
+  await queryClient.cancelQueries(postListQueryFilters);
   return queryClient.invalidateQueries(postListQueryFilters);
 };
 
@@ -59,8 +61,9 @@ export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) =
 };
 
 // 차단하거나 차단을 풀면 부른다.
-export const refreshCachedBlockFilteredLists = (queryClient: QueryClient) => {
+export const refreshCachedBlockFilteredLists = async (queryClient: QueryClient) => {
   void refetchWithNewRequest(queryClient, getGetMyRoomsApiQueryKey());
+  await queryClient.cancelQueries(postListQueryFilters);
   return queryClient.invalidateQueries(createUrlQueryFilters(BLOCK_FILTERED_URL_PATTERNS));
 };
 
