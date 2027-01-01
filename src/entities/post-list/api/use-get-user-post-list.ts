@@ -7,6 +7,7 @@ import { prefetchGetPostsByUserIdApiInfiniteQuery, useGetPostsByUserIdApiInfinit
 
 type UserPostListParams = {
   publishTarget: GetPostsByUserIdApiPublishTarget;
+  categoryId?: string;
 };
 
 type Params = {

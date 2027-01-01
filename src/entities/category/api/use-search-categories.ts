@@ -1,4 +1,7 @@
-import { useSearchCategoriesApi } from '@/shared/api/generated';
+import type { QueryClient } from '@tanstack/react-query';
+
+import type { CustomFetchInit } from '@/shared/api/custom-fetch';
+import { prefetchSearchCategoriesApiQuery, useSearchCategoriesApi } from '@/shared/api/generated';
 
 type Params = {
   enabled?: boolean;
@@ -18,3 +21,6 @@ export const useSearchCategories = ({ enabled = true, path, userId = '' }: Param
     },
   );
 };
+
+export const prefetchSearchCategories = (queryClient: QueryClient, userId: string, options?: CustomFetchInit) =>
+  prefetchSearchCategoriesApiQuery(queryClient, userId, { path: '' }, { request: options });

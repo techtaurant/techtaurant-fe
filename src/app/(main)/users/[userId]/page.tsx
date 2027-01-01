@@ -3,12 +3,14 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 
+import { CATEGORY_SEARCH_PARAM, prefetchSearchCategories } from '@/entities/category';
 import { prefetchUserOrganizations } from '@/entities/organization';
 import { parsePostListFilters, prefetchGetUserPostList } from '@/entities/post-list';
 import { fetchUserProfile } from '@/entities/user';
 import { ApiError } from '@/shared/api/api-error';
 import { getMeApi, getUserProfileApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
+import { getSearchParamValue } from '@/shared/lib/search-params';
 import { buildUserDetailMetadata, UserDetailView, UserHydrationBoundary } from '@/views/user-detail';
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +41,9 @@ export default async function Page({ params, searchParams }: Props) {
   const { userId } = await params;
   if (!isUuid(userId)) notFound();
 
-  const { categoryId } = parsePostListFilters(await searchParams);
+  const query = await searchParams;
+  const { categoryId } = parsePostListFilters(query);
+  const category = getSearchParamValue(query, CATEGORY_SEARCH_PARAM);
   const options = { cache: 'no-store', cookieHeader: (await cookies()).toString() } as const;
 
   const [profileResponse, serverViewerId] = await Promise.all([
@@ -54,9 +58,12 @@ export default async function Page({ params, searchParams }: Props) {
   const hasPosts = !!profile && profile.personalPostCount + profile.organizationPostCount > 0;
 
   // 차단한 사람의 빈 목록을 담아 보내면, 차단을 풀어도 글이 없는 것으로 보인다.
-  if (hasPosts && !profile.isBanned && !categoryId) {
+  if (hasPosts && !profile.isBanned) {
     const publishTarget = profile.personalPostCount > 0 ? 'PERSONAL' : 'ORGANIZATION';
-    await prefetchGetUserPostList(queryClient, { userId, params: { publishTarget }, options });
+    await Promise.all([
+      profile.personalPostCount > 0 && prefetchSearchCategories(queryClient, userId, options),
+      !category && !categoryId && prefetchGetUserPostList(queryClient, { userId, params: { publishTarget }, options }),
+    ]);
   }
 
   return (
