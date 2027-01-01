@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { getPostListQueryKey } from '@/entities/post-list';
@@ -147,6 +147,57 @@ describe('프로필의 블로그 탭', () => {
     expect(await findPost('첫 글')).toBeInTheDocument();
     expect(screen.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
   });
+
+  it.each([
+    { section: PERSONAL_SECTION, personalPostCount: 1, organizationPostCount: 0, page: FIRST_PERSONAL_PAGE },
+    { section: '조직으로 발행한 글 1', personalPostCount: 0, organizationPostCount: 1, page: FIRST_ORGANIZATION_PAGE },
+    { section: '조직으로 발행한 글 1', personalPostCount: 2, organizationPostCount: 1, page: FIRST_ORGANIZATION_PAGE },
+  ])(
+    '$section 첫 쪽을 Enter로 다시 읽을 때 중복 요청 없이 재실패 뒤에도 초점을 유지한다 (개인 글 $personalPostCount개)',
+    async ({ section, personalPostCount, organizationPostCount, page }) => {
+      const user = userEvent.setup();
+      const first = Promise.withResolvers<Response>();
+      const retry = Promise.withResolvers<Response>();
+      const readPage = jest
+        .fn(() => Promise.resolve(respondWithPosts(['다시 읽은 글'])))
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(retry.promise);
+      respondTo({
+        [FIRST_PERSONAL_PAGE]: () => respondWithPosts(['첫 글'], 'cursor-2'),
+        [NEXT_PERSONAL_PAGE]: () => respondWithPosts(['둘째 글']),
+        [page]: readPage,
+      });
+      const { reachListEnd } = renderPostTab({ personalPostCount, organizationPostCount });
+      if (personalPostCount && organizationPostCount) {
+        await findPost('첫 글');
+        expect(readPage).not.toHaveBeenCalled();
+        await reachListEnd();
+        await findPost('둘째 글');
+      }
+      const region = within(await screen.findByRole('region', { name: section }));
+      expect(region.getByRole('status', { name: '글을 불러오는 중' })).toBeVisible();
+      await act(async () => first.resolve(respondWithFailure()));
+      const button = await region.findByRole('button', { name: '다시 시도' });
+      button.focus();
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+      await user.keyboard('{Enter}');
+      expect(button).toBeVisible();
+      expect(button).toHaveFocus();
+      expect(readPage).toHaveBeenCalledTimes(2);
+
+      await act(async () => retry.resolve(respondWithFailure()));
+      await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
+      expect(region.getByRole('button', { name: '다시 시도' })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(readPage).toHaveBeenCalledTimes(2);
+      await user.keyboard('{Enter}');
+      expect(await region.findByRole('link', { name: '블로그 글 다시 읽은 글' })).toBeVisible();
+      expect(readPage).toHaveBeenCalledTimes(3);
+      expect(region.queryByText(LOAD_ERROR_TITLE)).not.toBeInTheDocument();
+    },
+  );
 
   it('다음 쪽을 읽지 못하면 앞의 글을 남기고, "다시 시도"를 누를 때만 다시 부르며 연달아 눌러도 한 번만 부른다', async () => {
     const user = userEvent.setup();
