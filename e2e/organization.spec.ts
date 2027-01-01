@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { waitForAppReady } from './common/app-ready';
 import { followOrganization } from './common/follow';
 import { loginAsMember } from './common/member';
 import { createOrganization } from './common/organization';
+import { publishPost } from './common/post';
+import { createSeries } from './common/series';
 import { createUniqueName } from './common/unique-name';
 
 // 다크 기본 테마의 본문 글자 #FFFFFF
@@ -100,9 +102,128 @@ for (const viewport of viewports) {
   });
 }
 
+// 글을 쓴 순서와 시리즈에 담은 순서를 다르게 해, 회차가 담은 순서대로 나오는지 본다.
+async function createOrganizationSeries(context: BrowserContext) {
+  const creatorName = createUniqueName('김디비');
+  await loginAsMember(context, creatorName);
+  const organizationId = await createOrganization(context, { name: createUniqueName('길드') });
+  const tags = [createUniqueName('태그')];
+  const publishEpisode = async (label: string) => {
+    const title = createUniqueName(label);
+    return { title, postId: await publishPost(context, { title, content: '본문', tags, organizationId }) };
+  };
+  const thirdEpisode = await publishEpisode('레플리카 승격 연습 기록');
+  const firstEpisode = await publishEpisode('커넥션 풀이 새벽마다 바닥난 이유');
+  const secondEpisode = await publishEpisode('autovacuum이 밤마다 멈춘 이유');
+  const episodes = [firstEpisode, secondEpisode, thirdEpisode];
+  const seriesTitle = createUniqueName('운영 DB 일지');
+  await createSeries(context, { title: seriesTitle, postIds: episodes.map(({ postId }) => postId), organizationId });
+  return { creatorName, organizationId, seriesTitle, episodes };
+}
+
+function getSeriesTile(page: Page, seriesTitle: string) {
+  return page.getByRole('list', { name: '조직 시리즈' }).getByRole('button', { name: seriesTitle });
+}
+
+function getEpisodeItems(page: Page, seriesTitle: string) {
+  return page
+    .getByRole('region', { name: seriesTitle })
+    .getByRole('list', { name: `${seriesTitle} 회차` })
+    .getByRole('listitem');
+}
+
 for (const viewport of viewports) {
   test.describe(`조직 시리즈 탭 (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('시리즈 탭에서 정사각 hue 타일을 누르면 시드 순서의 회차 목록이 펼쳐지고, 발행 회차는 글 화면으로 간다', async ({
+      context,
+      page,
+    }) => {
+      const { creatorName, organizationId, seriesTitle, episodes } = await createOrganizationSeries(context);
+      await page.goto(`/orgs/${organizationId}`);
+      await waitForAppReady(page);
+      await page.getByRole('tab', { name: '시리즈' }).click();
+      await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('series');
+
+      const seriesTile = getSeriesTile(page, seriesTitle);
+      await expect(seriesTile).toContainText('3편');
+      await expect(seriesTile).toHaveAttribute('aria-expanded', 'false');
+      const coverBox = await seriesTile.locator('.aspect-square').boundingBox();
+      expect(coverBox?.width).toBeGreaterThan(0);
+      expect(Math.abs((coverBox?.width ?? 0) - (coverBox?.height ?? -1))).toBeLessThanOrEqual(1);
+
+      await seriesTile.click();
+
+      await expect(seriesTile).toHaveAttribute('aria-expanded', 'true');
+      const seriesPanel = page.getByRole('region', { name: seriesTitle });
+      await expect(seriesPanel).toContainText(`${creatorName} 님이 만든 시리즈 · 3편`);
+      await expect(getEpisodeItems(page, seriesTitle)).toHaveCount(episodes.length);
+      for (const [episodeIndex, { title }] of episodes.entries()) {
+        await expect(getEpisodeItems(page, seriesTitle).nth(episodeIndex)).toContainText(`${episodeIndex + 1}${title}`);
+      }
+
+      const [, secondEpisode] = episodes;
+      const episodeLink = seriesPanel.getByRole('link', { name: secondEpisode.title });
+      await expect(episodeLink).toHaveAttribute('href', `/posts/${secondEpisode.postId}`);
+      await episodeLink.click();
+      await expect(page).toHaveURL(`/posts/${secondEpisode.postId}`);
+      await expect(page.getByRole('heading', { level: 1, name: secondEpisode.title })).toBeVisible();
+    });
+
+    test('키보드로 타일을 펼치고 접으며 aria-expanded가 따라 바뀐다', async ({ context, page }) => {
+      const { organizationId, seriesTitle } = await createOrganizationSeries(context);
+      await page.goto(`/orgs/${organizationId}?tab=series`);
+      await waitForAppReady(page);
+
+      const seriesTile = getSeriesTile(page, seriesTitle);
+      await seriesTile.focus();
+      await page.keyboard.press('Enter');
+      await expect(seriesTile).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('region', { name: seriesTitle })).toBeVisible();
+
+      await page.keyboard.press('Space');
+      await expect(seriesTile).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByRole('region', { name: seriesTitle })).toHaveCount(0);
+    });
+
+    test('타일과 회차 줄은 터치 영역 44px 이상이고, 마지막 회차가 하단 탭에 가리지 않으며, 그린 채움과 가로 스크롤이 없다', async ({
+      context,
+      page,
+    }) => {
+      const { organizationId, seriesTitle, episodes } = await createOrganizationSeries(context);
+      await page.goto(`/orgs/${organizationId}?tab=series`);
+      await waitForAppReady(page);
+      const seriesTile = getSeriesTile(page, seriesTitle);
+      await seriesTile.click();
+      await expect(getEpisodeItems(page, seriesTitle)).toHaveCount(episodes.length);
+
+      const tileBox = await seriesTile.boundingBox();
+      expect(tileBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+      for (const episodeItem of await getEpisodeItems(page, seriesTitle).all()) {
+        const episodeBox = await episodeItem.boundingBox();
+        expect(episodeBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+      }
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const lastEpisodeBox = await getEpisodeItems(page, seriesTitle).last().boundingBox();
+      if (viewport.width < 768) {
+        const tabBarBox = await page.getByRole('navigation', { name: '하단 메뉴' }).boundingBox();
+        expect((lastEpisodeBox?.y ?? 0) + (lastEpisodeBox?.height ?? 0)).toBeLessThanOrEqual(tabBarBox?.y ?? 0);
+      }
+
+      // 머리의 가입 요청 버튼은 화면의 주 행동이라 그린이므로 탭 내용 안에서만 센다.
+      const greenFilledCount = await page.evaluate(
+        (green) =>
+          [...document.querySelectorAll('[role="tabpanel"] *')].filter(
+            (element) => getComputedStyle(element).backgroundColor === green,
+          ).length,
+        BRAND_GREEN,
+      );
+      expect(greenFilledCount).toBe(0);
+      const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalScroll).toBe(false);
+    });
 
     test('시리즈가 없는 조직은 빈 상태를 보인다', async ({ context, page }) => {
       await loginAsMember(context, createUniqueName('김디비'));
