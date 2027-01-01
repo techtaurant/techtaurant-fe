@@ -89,9 +89,12 @@ function PostListInCategory({
   };
 
   if (isOrganizationPending) return null;
-  // 앞의 목록이 비어 있었으면 남겨 둘 글이 없다. 새 글이 오기 전에 글이 없다고 안내하지 않는다.
-  if (isPlaceholderData ? posts?.length === 0 : !isFetched) return <OwnerPostsSkeleton />;
-  if (!posts) return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
+  // 첫 실패 뒤 다시 요청하면 이전 카테고리의 글이 임시 데이터로 돌아온다.
+  const isRetrying = isPlaceholderData && isFetched;
+  if (isRetrying || (!posts && isFetched)) {
+    return <LoadErrorState title={LOAD_ERROR_TITLE} onRetry={() => refetch()} retryDisabled={isFetching} />;
+  }
+  if (!posts || (isPlaceholderData && posts.length === 0)) return <OwnerPostsSkeleton />;
   if (posts.length === 0) return emptyState;
 
   return (
