@@ -16,12 +16,19 @@ const PROFILE_API_PATH = `/open-api/users/${USER_ID}`;
 
 // 실제 notFound처럼 오류를 던져 렌더링을 멈춘다.
 jest.mock('next/navigation', () => ({
+  redirect: (href: string) => {
+    throw new Error(`임시 이동 ${href}`);
+  },
   notFound: jest.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
   }),
 }));
 jest.mock('next/headers', () => ({ cookies: async () => 'accessToken=expired' }));
-jest.mock('@/views/user-detail', () => ({ buildUserDetailMetadata: () => ({}), UserDetailView: () => null }));
+jest.mock('@/views/user-detail', () => ({
+  ...jest.requireActual('@/views/user-detail/lib/get-category-id-redirect-path'),
+  buildUserDetailMetadata: () => ({}),
+  UserDetailView: () => null,
+}));
 
 describe('/users/[userId] 페이지', () => {
   const fetchMock = jest.spyOn(global, 'fetch');
@@ -75,6 +82,18 @@ describe('/users/[userId] 페이지', () => {
     expect(notFound).toHaveBeenCalledTimes(1);
   });
 
+  it.each([200, 500])('옛 주소는 쿠키 없이 분류를 읽고 임시 이동한다 (응답 %i)', async (status) => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ data: [{ id: 'db', path: 'java / spring' }] }, { status }),
+    );
+    const path = status === 200 ? '?tab=posts&category=java%20%2F%20spring' : '';
+    await expect(Page({ ...props, searchParams: Promise.resolve({ categoryId: 'db' }) })).rejects.toThrow(
+      `임시 이동 /users/${USER_ID}${path}`,
+    );
+    expect(getRequestedPaths()).toEqual([`${PROFILE_API_PATH}/categories`]);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('Cookie')).toBe(false);
+  });
+
   it.each([{}, { category: 'java ' }])(
     '개인 글이 있으면 쿠키를 보내 카테고리를 미리 읽는다 (%j)',
     async (searchParams) => {
@@ -113,7 +132,7 @@ describe('/users/[userId] 페이지', () => {
   it.each([
     { situation: '글이 없으면', profile: {}, searchParams: {} },
     { situation: '차단한 사람이면', profile: { isBanned: true, personalPostCount: 1 }, searchParams: {} },
-    { situation: '카테고리를 골랐으면', profile: { personalPostCount: 1 }, searchParams: { categoryId: 'c1' } },
+    { situation: '카테고리를 골랐으면', profile: { personalPostCount: 1 }, searchParams: { category: 'java' } },
   ])('$situation 글을 미리 읽지 않는다', async ({ profile, searchParams }) => {
     respondToProfile(200, { status: 200, data: createUserProfile(profile), message: '' });
 

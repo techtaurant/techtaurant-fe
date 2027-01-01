@@ -11,7 +11,7 @@ describe('buildUserDetailMetadata', () => {
     });
   });
 
-  it.each([{ tab: 'messages' }, { categoryId: 'c1' }])(
+  it.each([{ tab: 'messages' }, { category: 'java' }])(
     '전체 글을 보이는 블로그 탭이 아닌 URL이면 작성자 제목을 유지하고 noindex, follow를 내며 canonical은 두지 않는다 (%j)',
     (searchParams) => {
       expect(buildUserDetailMetadata(PROFILE, searchParams)).toEqual({

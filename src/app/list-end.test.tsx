@@ -2,25 +2,31 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { createCategory } from '@/entities/category/testing/create-category';
 import { createPostListItem } from '@/entities/post-list/testing/create-post-list-item';
 import { createRoom } from '@/entities/room/testing/create-room';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
 import { createUserProfile } from '@/entities/user/testing/create-user-profile';
+import { getSearchCategoriesApiQueryKey } from '@/shared/api/generated';
 import { PostListView } from '@/views/post-list/ui/post-list-view';
 import { PostWriteDraftListView } from '@/views/post-write/ui/post-write-draft-list-view';
 import { RoomListResults } from '@/views/room-list/ui/room-list-results';
 import { SearchPostResults } from '@/views/search/ui/search-post-results';
-import { UserPostList } from '@/views/user-detail/ui/user-post-list';
 import { UserPostTab } from '@/views/user-detail/ui/user-post-tab';
 
+let mockSearch = '';
+// 스크롤 상자가 쓰는 애니메이션 조회는 jsdom에 없다.
+Element.prototype.getAnimations ??= () => [];
+
 jest.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockSearch),
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
   usePathname: () => '/',
 }));
 
 type List = {
   name: string;
+  category?: string;
   path: string;
   screen: ReactNode;
   createRow: (id: string) => unknown;
@@ -41,9 +47,10 @@ const LISTS: List[] = [
     createRow: (id) => createPostListItem({ id }),
   },
   {
-    name: '프로필의 글 목록',
-    path: '/open-api/posts',
-    screen: <UserPostList userId="user-id" />,
+    name: '프로필의 카테고리 글 목록',
+    category: 'java',
+    path: '/open-api/users/user-id/posts',
+    screen: <UserPostTab profile={createUserProfile({ id: 'user-id', personalPostCount: 3 })} />,
     createRow: (id) => createPostListItem({ id }),
   },
   {
@@ -103,6 +110,8 @@ const respondWithPages = (
   respondToPage?: (cursor: string | null) => Promise<Response>,
 ) =>
   fetchMock.mockImplementation(async (url) => {
+    if (list.category && getPath(url).endsWith('/categories'))
+      return createResponse([createCategory({ id: list.category, postCount: 3 })]);
     if (getPath(url) !== list.path) return createResponse([]);
 
     return respondToPage?.(getCursor(url)) ?? createPage(list, getCursor(url), pageCount);
@@ -149,10 +158,21 @@ const watchListEnd = () => {
 const passTime = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 const openList = async (list: List) => {
+  mockSearch = list.category ? `category=${list.category}` : '';
   const listEnd = watchListEnd();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0, staleTime: 60_000 } } });
+  if (list.category) {
+    queryClient.setQueryData(getSearchCategoriesApiQueryKey('user-id', { path: '' }), {
+      data: [createCategory({ id: list.category, postCount: 3 })],
+    });
+  }
   render(<QueryClientProvider client={queryClient}>{list.screen}</QueryClientProvider>);
   await passTime(0);
+  if (list.category) {
+    expect(
+      fetchMock.mock.calls.some(([url]) => new URL(String(url)).searchParams.get('categoryId') === list.category),
+    ).toBe(true);
+  }
 
   return { queryClient, ...listEnd };
 };
