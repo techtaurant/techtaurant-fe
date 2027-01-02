@@ -20,8 +20,8 @@ export const useGetLinkDetail = (linkId: string) => {
   });
 
   const refreshPreview = useEffectEvent(() => {
-    if (detail.isFetching || detail.isError) return;
-    if (detail.data?.previewStatus !== 'PENDING') return false;
+    if (detail.isFetching || !detail.data) return;
+    if (detail.data.previewStatus !== 'PENDING') return false;
     void detail.refetch({ cancelRefetch: false });
   });
 
