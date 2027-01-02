@@ -3,7 +3,7 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { getGetMyRoomsApiQueryKey } from '@/shared/api/generated';
 import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
 
-// 검색의 전체 탭 묶음에는 글, 사람, 조직이 함께 담긴다.
+// 검색의 전체 탭 묶음에는 글, 링크, 방, 조직, 사람이 함께 담긴다.
 const SEARCH_SUMMARY_URL_PATTERN = /\/open-api\/search$/;
 
 const SERIES_DETAIL_URL_PATTERN = /\/open-api\/series\/[^/]+$/;
@@ -76,6 +76,14 @@ export const refreshCachedFollowLists = (queryClient: QueryClient) => {
 // 조직의 이름, 소개, 로고, 멤버 수, 팔로워 수가 바뀌면 부른다.
 export const refreshCachedSearchOrganizationLists = (queryClient: QueryClient) => {
   return queryClient.invalidateQueries(createUrlQueryFilters(SEARCH_ORGANIZATION_LIST_URL_PATTERNS));
+};
+
+// 방에 참여하거나 나가면 전체 탭과 방 탭 모두 새 멤버 수를 읽어야 한다.
+const searchRoomFilters = createUrlQueryFilters([/\/open-api\/search\/rooms$/, SEARCH_SUMMARY_URL_PATTERN]);
+
+export const refreshCachedSearchRoomLists = async (queryClient: QueryClient) => {
+  await queryClient.cancelQueries(searchRoomFilters);
+  return queryClient.invalidateQueries(searchRoomFilters);
 };
 
 // 차단하거나 차단을 풀면 부른다.

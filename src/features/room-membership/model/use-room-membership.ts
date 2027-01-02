@@ -20,6 +20,7 @@ import {
   unmuteRoomApi,
 } from '@/shared/api/generated';
 import { refetchWithNewRequest } from '@/shared/api/refetch-with-new-request';
+import { refreshCachedSearchRoomLists } from '@/shared/api/refresh-cached-lists';
 import { toast } from '@/shared/ui/toast';
 
 const JOINED_MESSAGE = '방에 참여했어요';
@@ -92,7 +93,10 @@ export const useRoomMembership = (roomId: string) => {
 
       return { previousMemberCount };
     },
-    onSuccess: (_response, isJoined) => handleSuccess(isJoined ? JOINED_MESSAGE : LEFT_MESSAGE),
+    onSuccess: (_response, isJoined) => {
+      handleSuccess(isJoined ? JOINED_MESSAGE : LEFT_MESSAGE);
+      void refreshCachedSearchRoomLists(queryClient);
+    },
     // 그사이 바뀐 방의 다른 값을 덮지 않게 참여 상태와 참여 수만 되돌린다.
     onError: (_error, isJoined, context) => {
       patchViewerState({ isJoined: !isJoined });
