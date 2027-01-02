@@ -37,6 +37,7 @@ describe('조직 화면의 탭', () => {
   it.each([
     { search: '', tabName: '글' },
     { search: 'tab=series', tabName: '시리즈' },
+    { search: 'tab=members', tabName: '멤버' },
     { search: 'tab=unknown', tabName: '글' },
   ])('주소의 값이 "$search"이면 "$tabName" 탭이 골라져 있다', ({ search, tabName }) => {
     mockSearch = search;

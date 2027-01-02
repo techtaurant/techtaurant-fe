@@ -32,19 +32,20 @@ async function createOrganizationAsAnotherMember(browser: Browser, name: string)
   return organizationId;
 }
 
-async function openInvitedOrganization(browser: Browser, context: BrowserContext, page: Page) {
+async function openInvitedOrganization(browser: Browser, context: BrowserContext, page: Page, search = '') {
   const admin = await browser.newContext();
   const inviter = createUniqueName('코틀린김');
   const name = createUniqueName('코틀린 서울');
   try {
     await loginAsMember(admin, inviter);
-    await loginAsMember(context, createUniqueName('이독자'));
+    const reader = createUniqueName('이독자');
+    await loginAsMember(context, reader);
     const id = await createOrganization(admin, { name, isAcceptingJoinRequests: false });
     await inviteOrganizationMember(admin, context, id);
-    await page.goto(`/orgs/${id}`);
+    await page.goto(`/orgs/${id}${search}`);
     await waitForAppReady(page);
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-    return { name, inviter };
+    return { name, inviter, reader };
   } finally {
     await admin.close();
   }
@@ -133,7 +134,7 @@ for (const viewport of viewports) {
       context,
       page,
     }) => {
-      const { name, inviter } = await openInvitedOrganization(browser, context, page);
+      const { name, inviter, reader } = await openInvitedOrganization(browser, context, page, '?tab=members');
 
       const inviteBanner = page.getByRole('region', { name: '조직 초대' });
       await expect(inviteBanner).toContainText(`${inviter}님이 이 조직에 초대했어요 · 방금 전`);
@@ -158,6 +159,10 @@ for (const viewport of viewports) {
       await waitForAppReady(page);
       await expect(page.getByTestId('organization-viewer-role')).toHaveText('내 역할 멤버');
 
+      const members = page.getByRole('list', { name: '조직 멤버' });
+      const myLink = members.getByRole('link', { name: new RegExp(reader) });
+      await expect(myLink).toBeVisible();
+
       await page.getByRole('button', { name: '나가기' }).click();
       const leaveDialog = page.getByRole('alertdialog', { name: `${name}에서 나갈까요?` });
       await expect(leaveDialog).toBeVisible();
@@ -170,6 +175,8 @@ for (const viewport of viewports) {
       await page.reload();
       await waitForAppReady(page);
       await expect(page.getByTestId('organization-viewer-role')).toHaveCount(0);
+      await expect(members.getByRole('link', { name: new RegExp(inviter) })).toBeVisible();
+      await expect(myLink).toHaveCount(0);
       await expect(page.getByRole('button', { name: '초대로만 가입' })).toBeDisabled();
     });
 

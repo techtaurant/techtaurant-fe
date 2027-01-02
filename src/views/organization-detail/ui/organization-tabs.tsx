@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 import { getOrganizationPath } from '@/shared/config/navigation';
 import { Tabs, TabsContent } from '@/shared/ui/tabs';
+import { OrganizationMemberList } from '@/views/organization-detail/ui/organization-member-list';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 import { OrganizationSeriesList } from '@/views/organization-detail/ui/organization-series-list';
 import { OwnerTabList } from '@/widgets/owner-page';
@@ -11,7 +12,8 @@ import { OwnerTabList } from '@/widgets/owner-page';
 const TAB_LIST_LABEL = '조직 화면';
 const POSTS_TAB = { value: 'posts', label: '글' };
 const SERIES_TAB = { value: 'series', label: '시리즈' };
-const VISIBLE_TABS = [POSTS_TAB, SERIES_TAB];
+const MEMBERS_TAB = { value: 'members', label: '멤버' };
+const VISIBLE_TABS = [POSTS_TAB, SERIES_TAB, MEMBERS_TAB];
 
 type Props = {
   organizationId: string;
@@ -38,6 +40,11 @@ export function OrganizationTabs({ organizationId, isOrganizationPending }: Prop
       <TabsContent value={SERIES_TAB.value}>
         <div className="p-4">
           <OrganizationSeriesList organizationId={organizationId} />
+        </div>
+      </TabsContent>
+      <TabsContent value={MEMBERS_TAB.value}>
+        <div className="p-4">
+          <OrganizationMemberList organizationId={organizationId} />
         </div>
       </TabsContent>
     </Tabs>

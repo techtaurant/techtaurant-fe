@@ -1,9 +1,10 @@
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
+import { requestApi } from './common/api';
 import { waitForAppReady } from './common/app-ready';
 import { followOrganization } from './common/follow';
 import { getMyUserId, loginAsMember } from './common/member';
-import { createOrganization } from './common/organization';
+import { addOrganizationMember, createOrganization } from './common/organization';
 import { publishPost } from './common/post';
 import { createSeries } from './common/series';
 import { createUniqueName } from './common/unique-name';
@@ -221,6 +222,22 @@ for (const viewport of viewports) {
       await expect(getPostTitles(page)).toHaveText([asyncIoPost.title, vacuumPost.title]);
     });
 
+    test('탭을 누르면 ?tab=이 바뀌고, ?tab= 딥링크로 그 탭이 열린다', async ({ context, page }) => {
+      const { organizationId } = await createOrganizationPosts(context);
+      await page.goto(`/orgs/${organizationId}?tab=posts&category=PostgreSQL`);
+
+      await waitForAppReady(page);
+      await page.getByRole('tab', { name: '시리즈' }).click();
+
+      await expect(page.getByRole('tab', { name: '시리즈' })).toHaveAttribute('aria-selected', 'true');
+      const searchParams = new URL(page.url()).searchParams;
+      expect(searchParams.get('tab')).toBe('series');
+      expect(searchParams.get('category')).toBeNull();
+
+      await page.goto(`/orgs/${organizationId}?tab=members`);
+      await expect(page.getByRole('tab', { name: '멤버' })).toHaveAttribute('aria-selected', 'true');
+    });
+
     test('글이 없는 조직과 글이 없는 카테고리는 빈 상태를 보인다', async ({ context, page }) => {
       const { organizationId } = await createOrganizationPosts(context);
       const emptyOrganizationId = await createOrganization(context, {
@@ -250,7 +267,7 @@ for (const viewport of viewports) {
       await waitForAppReady(page);
 
       const tabs = page.getByRole('tab');
-      await expect(tabs).toHaveText(['글', '시리즈']);
+      await expect(tabs).toHaveText(['글', '시리즈', '멤버']);
       for (const tab of await tabs.all()) {
         const tabBox = await tab.boundingBox();
         expect(tabBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
@@ -421,6 +438,129 @@ test('조직 글의 첫 쪽은 글 탭으로 열 때만 서버가 HTML에 담아
   expect(seriesTabHtml).toContain(organizationName);
   expect(seriesTabHtml).not.toContain(title);
 });
+
+async function loginForMemberList(context: BrowserContext, label: string) {
+  await loginAsMember(context, createUniqueName(label));
+  return requestApi<{ id: string; name: string; handle: string }>(context, 'GET', '/api/users/me');
+}
+
+async function createMemberList(browser: Browser, adminContext: BrowserContext, labels: string[]) {
+  const admin = await loginForMemberList(adminContext, '김디비');
+  const organizationId = await createOrganization(adminContext, { name: createUniqueName('길드') });
+  const members = [];
+  for (const label of labels) {
+    const memberContext = await browser.newContext();
+    try {
+      members.push(await loginForMemberList(memberContext, label));
+      await addOrganizationMember(adminContext, memberContext, organizationId);
+    } finally {
+      await memberContext.close();
+    }
+  }
+  return { organizationId, admin, members };
+}
+
+async function createPublicMemberList(browser: Browser) {
+  const admin = await browser.newContext();
+  try {
+    return await createMemberList(browser, admin, ['데브옵스 리', '코틀린김']);
+  } finally {
+    await admin.close();
+  }
+}
+
+function getMemberItems(page: Page) {
+  return page.getByRole('list', { name: '조직 멤버' }).getByRole('listitem');
+}
+
+for (const viewport of viewports) {
+  test.describe(`조직 멤버 탭 (${viewport.name})`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('멤버 탭을 누르면 관리자를 먼저, 아바타와 이름, 역할 배지, 핸들로 보이고 줄을 누르면 프로필로 간다', async ({
+      browser,
+      page,
+    }) => {
+      const { organizationId, admin, members } = await createPublicMemberList(browser);
+      await page.goto(`/orgs/${organizationId}`);
+      await waitForAppReady(page);
+      await page.getByRole('tab', { name: '멤버' }).click();
+      await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('members');
+
+      await expect(getMemberItems(page)).toHaveCount(3);
+      await expect(getMemberItems(page).nth(0)).toContainText(`${admin.name}역할 관리자@${admin.handle}`);
+      await expect(getMemberItems(page).nth(1)).toContainText(`${members[0].name}역할 멤버@${members[0].handle}`);
+      await expect(getMemberItems(page).nth(2)).toContainText(`${members[1].name}역할 멤버@${members[1].handle}`);
+
+      const memberLink = getMemberItems(page).nth(1).getByRole('link');
+      await expect(memberLink).toHaveAttribute('href', `/users/${members[0].id}`);
+      await memberLink.click();
+      await expect(page).toHaveURL(`/users/${members[0].id}`);
+    });
+
+    test('관리자 배지만 테두리가 있고, 내 줄은 나 배지와 올린 표면으로 강조된다', async ({
+      browser,
+      context,
+      page,
+    }) => {
+      const { organizationId, admin } = await createMemberList(browser, context, ['데브옵스 리']);
+      await page.goto(`/orgs/${organizationId}?tab=members`);
+      await waitForAppReady(page);
+
+      const roleBadges = page.getByTestId('organization-member-role');
+      await expect(roleBadges).toHaveText(['역할 관리자', '역할 멤버']);
+      const roleBadgeBorders = await roleBadges.evaluateAll((badges) =>
+        badges.map((badge) => getComputedStyle(badge).borderTopColor),
+      );
+      expect(roleBadgeBorders[0]).toBe(FOREGROUND);
+      expect(roleBadgeBorders[1]).toBe('rgba(0, 0, 0, 0)');
+
+      const myLink = getMemberItems(page).nth(0).getByRole('link');
+      const otherLink = getMemberItems(page).nth(1).getByRole('link');
+      await expect(myLink).toContainText(`${admin.name}나역할 관리자`);
+      await expect(myLink.locator('[data-slot="badge"]', { hasText: /^나$/ })).toHaveCount(1);
+      await expect(otherLink.locator('[data-slot="badge"]', { hasText: /^나$/ })).toHaveCount(0);
+      const myBackground = await myLink.evaluate((element) => getComputedStyle(element).backgroundColor);
+      const otherBackground = await otherLink.evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(myBackground).not.toBe(otherBackground);
+      await expect(myLink).toHaveAttribute('href', `/users/${admin.id}`);
+    });
+
+    test('멤버 줄은 터치 영역 44px 이상이고, 마지막 줄이 하단 탭에 가리지 않으며, 그린 채움과 가로 스크롤이 없다', async ({
+      browser,
+      page,
+    }) => {
+      const { organizationId } = await createPublicMemberList(browser);
+      await page.goto(`/orgs/${organizationId}?tab=members`);
+      await waitForAppReady(page);
+
+      await expect(getMemberItems(page)).toHaveCount(3);
+      for (const memberItem of await getMemberItems(page).all()) {
+        const memberBox = await memberItem.getByRole('link').boundingBox();
+        expect(memberBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+      }
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const lastMemberBox = await getMemberItems(page).last().boundingBox();
+      if (viewport.width < 768) {
+        const tabBarBox = await page.getByRole('navigation', { name: '하단 메뉴' }).boundingBox();
+        expect((lastMemberBox?.y ?? 0) + (lastMemberBox?.height ?? 0)).toBeLessThanOrEqual(tabBarBox?.y ?? 0);
+      }
+
+      // 머리의 가입 요청 버튼(S7-04)은 화면의 주 행동이라 그린이므로 탭 내용 안에서만 센다.
+      const greenFilledCount = await page.evaluate(
+        (green) =>
+          [...document.querySelectorAll('[role="tabpanel"] *')].filter(
+            (element) => getComputedStyle(element).backgroundColor === green,
+          ).length,
+        BRAND_GREEN,
+      );
+      expect(greenFilledCount).toBe(0);
+      const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalScroll).toBe(false);
+    });
+  });
+}
 
 async function getBox(locator: Locator) {
   const box = await locator.boundingBox();

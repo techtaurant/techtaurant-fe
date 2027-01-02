@@ -44,7 +44,7 @@ export default async function Page({ params, searchParams }: Props) {
   if (!isUuid(orgId)) notFound();
 
   const organizationSearchParams = await searchParams;
-  const isPostsTab = parseOrganizationTab(organizationSearchParams) !== 'series';
+  const isPostsTab = parseOrganizationTab(organizationSearchParams) === 'posts';
   const isCategorySelected = Boolean(getSearchParamValue(organizationSearchParams, CATEGORY_SEARCH_PARAM));
   const queryClient = new QueryClient();
   const cookieHeader = (await cookies()).toString();
