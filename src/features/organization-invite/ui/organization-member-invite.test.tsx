@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { getOrganizationQueryKey, useGetOrganization } from '@/entities/organization';
+import {
+  getInviteCandidatesQueryKey,
+  getOrganizationQueryKey,
+  useGetOrganization,
+  useGetOrganizationMembers,
+} from '@/entities/organization';
 import { createOrganization } from '@/entities/organization/testing/create-organization';
 import { getMeQueryKey } from '@/entities/user';
 import { OrganizationMemberInvite } from '@/features/organization-invite/ui/organization-member-invite';
@@ -10,6 +15,7 @@ import { ApiError } from '@/shared/api/api-error';
 import type { OrganizationInviteCandidateResponse } from '@/shared/api/generated';
 import { refreshCachedBlockFilteredLists, refreshCachedSearchUserLists } from '@/shared/api/refresh-cached-lists';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
+import { toast, Toaster } from '@/shared/ui/toast';
 
 const admin = createOrganization({ viewerRole: 'ADMIN' });
 const candidate = (name: string, state: OrganizationInviteCandidateResponse['state'] = 'INVITABLE') => ({
@@ -31,17 +37,30 @@ const empty = '이름이나 아이디가 맞는 사람이 없어요.';
 
 function Invite() {
   const { data } = useGetOrganization(admin.id);
+  useGetOrganizationMembers(admin.id, true);
   return data && <OrganizationMemberInvite organization={data} />;
 }
 
-function setup() {
+const invite = { inviteId: 'i', invitee: first.user, invitedAt: '2020-12-24T05:20:00Z' };
+const send = () => screen.getByRole('button', { name: '초대 보내기' });
+const pending = () => screen.queryByRole('list', { name: '보낸 초대' });
+
+function setup(initial = reply([])) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(getMeQueryKey(), { data: { id: 'me' } });
   client.setQueryData(getOrganizationQueryKey(admin.id), { data: admin });
   const search = jest.fn<Promise<Response>, [string | null]>().mockResolvedValue(reply([first]));
   const read = jest.fn(async () => reply(createOrganization({ viewerRole: 'MEMBER' })));
+  const sent = jest.fn(async () => initial);
+  const members = jest.fn(async () => reply([]));
+  const post = jest.fn<Promise<Response>, [unknown]>();
   global.fetch = async (url, init) => {
     const { pathname, searchParams } = new URL(String(url));
+    if (pathname === '/api/organizations/' + admin.id + '/invites') {
+      if (init?.method === 'GET') return sent();
+      if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
+    }
+    if (pathname === '/open-api/organizations/' + admin.id + '/members') return members();
     if (init?.method === 'GET' && pathname === '/api/organizations/' + admin.id + '/invite-candidates') {
       return search(searchParams.get('keyword'));
     }
@@ -52,13 +71,15 @@ function setup() {
     render(
       <QueryClientProvider client={client}>
         <Invite />
+        <Toaster />
       </QueryClientProvider>,
     );
-  return { client, search, read, open, view: open() };
+  return { client, search, sent, members, post, read, open, view: open() };
 }
 
 beforeEach(() => stubViewportWidth(390));
 afterEach(() => {
+  toast.dismiss();
   global.fetch = originalFetch;
   jest.useRealTimers();
 });
@@ -218,4 +239,120 @@ it('후보 조회가 403/9003이면 조직을 다시 읽어 관리자가 아닌 
   await waitFor(() => expect(read).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
   expect(search).toHaveBeenCalledTimes(1);
+});
+
+async function selectPerson() {
+  await userEvent.type(input(), 'solo');
+  await userEvent.click(await screen.findByRole('option'));
+  expect(send()).toBeEnabled();
+}
+
+it.each([
+  ['INVITED', '하나 님에게 초대를 보냈어요'],
+  ['ALREADY_INVITED', '이미 초대한 사람이에요'],
+  ['ALREADY_MEMBER', '이미 멤버예요'],
+])('%s 결과에 맞게 알리고 후보와 관련 목록을 다시 읽는다', async (result, message) => {
+  const { client, post, sent, members } = setup();
+  expect(send()).toBeDisabled();
+  expect(send()).toHaveAccessibleDescription(
+    '이름이나 아이디로 찾아 고른 뒤 초대를 보내요. 이미 멤버이거나 초대·가입 요청이 있는 사람은 목록에 없어요.',
+  );
+  await selectPerson();
+  const other = [...getInviteCandidatesQueryKey(admin.id, { keyword: '하' }), 'me'];
+  client.setQueryData(other, []);
+  sent.mockResolvedValue(reply([invite]));
+  members.mockClear();
+  post.mockResolvedValue(reply([{ inviteeUserId: first.user.id, result }], 201));
+  await userEvent.click(send());
+
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(post.mock.calls).toEqual([[{ inviteeUserIds: [first.user.id], role: 'MEMBER' }]]);
+  await waitFor(() => expect(input()).toHaveValue(''));
+  expect(send()).toBeDisabled();
+  expect(client.getQueryState(other)?.isInvalidated).toBe(true);
+  if (result === 'ALREADY_MEMBER') expect(members).toHaveBeenCalled();
+  else {
+    await waitFor(() => expect(pending()).toHaveTextContent('하나'));
+    expect(pending()).toHaveTextContent('@user-하나 · 12월 24일 14:20에 초대함');
+    expect(pending()).toHaveTextContent('대기 중');
+    expect(sent).toHaveBeenCalledTimes(2);
+  }
+});
+
+it('전송 중 중복으로 보내지 않고 실패하면 고른 사람을 유지한다', async () => {
+  const { post } = setup();
+  const response = Promise.withResolvers<Response>();
+  post.mockReturnValue(response.promise);
+  await selectPerson();
+  await userEvent.click(send());
+  expect(send()).toBeDisabled();
+  await userEvent.click(send());
+  expect(post).toHaveBeenCalledTimes(1);
+  response.resolve(reply(null, 500));
+  expect(await screen.findByText('초대를 보내지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+  expect(input()).toHaveValue('하나');
+  expect(send()).toBeEnabled();
+});
+
+it('보낸 초대만 다시 읽는 동안 초점과 버튼을 유지하고 중복 조회하지 않는다', async () => {
+  const { sent } = setup(reply(null, 500));
+  const response = Promise.withResolvers<Response>();
+  sent.mockReturnValueOnce(response.promise);
+  await screen.findByText('보낸 초대를 불러오지 못했어요.');
+  expect(input()).toBeEnabled();
+  const retry = screen.getByRole('button', { name: '다시 시도' });
+  await userEvent.click(retry);
+  await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'));
+  expect(retry).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(sent).toHaveBeenCalledTimes(2);
+  response.resolve(reply([invite]));
+  await waitFor(() => expect(pending()).toBeVisible());
+});
+
+it('차단과 프로필 수정 뒤 다시 읽고 화면 복귀 때 사라진 초대를 지운다', async () => {
+  const { client, sent, view, open } = setup(reply([invite]));
+  await waitFor(() => expect(pending()).toHaveTextContent('하나'));
+  sent.mockResolvedValue(reply([]));
+  await act(() => refreshCachedBlockFilteredLists(client));
+  await waitFor(() => expect(pending()).toBeNull());
+  sent.mockResolvedValue(reply([{ ...invite, invitee: candidate('두리').user }]));
+  await act(() => refreshCachedSearchUserLists(client));
+  await waitFor(() => expect(pending()).toHaveTextContent('두리'));
+  view.unmount();
+  sent.mockResolvedValue(reply([]));
+  open();
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(4));
+  expect(pending()).toBeNull();
+});
+
+it.each(['계정 전환', '로그아웃', '401'])('%s 뒤에는 보낸 초대를 앞 계정에서 가져오지 않는다', async (reason) => {
+  const { client, sent } = setup(reply([invite]));
+  await waitFor(() => expect(pending()).toHaveTextContent('하나'));
+  const queryKey = getMeQueryKey();
+  const response = Promise.withResolvers<Response>();
+  sent.mockReturnValueOnce(response.promise);
+  if (reason === '401')
+    await client.prefetchQuery({
+      queryKey,
+      staleTime: 0,
+      queryFn: () => Promise.reject(new ApiError({ httpStatus: 401 })),
+    });
+  else client.setQueryData(queryKey, { data: reason === '로그아웃' ? null : { id: 'other' } });
+  await waitFor(() => expect(pending()).toBeNull());
+  if (reason !== '계정 전환') expect(sent).toHaveBeenCalledTimes(1);
+  else await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+  response.resolve(reply([]));
+});
+
+it.each(['조회', '전송'])('보낸 초대 %s 중 403/9003이면 조직을 다시 읽고 도구를 닫는다', async (action) => {
+  const denied = reply(null, 403, 9003);
+  const { read, post } = setup(action === '조회' ? denied : reply([]));
+  if (action === '전송') {
+    post.mockResolvedValue(denied);
+    await selectPerson();
+    await userEvent.click(send());
+  }
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
 });

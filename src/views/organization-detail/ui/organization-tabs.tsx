@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 
+import { OrganizationMemberInvite } from '@/features/organization-invite';
 import { OrganizationJoinRequestList } from '@/features/organization-join-request';
 import type { OrganizationResponse } from '@/shared/api/generated';
 import { getOrganizationPath } from '@/shared/config/navigation';
@@ -49,8 +50,9 @@ export function OrganizationTabs({ organizationId, isOrganizationPending, adminO
         </div>
       </TabsContent>
       <TabsContent value={MEMBERS_TAB.value}>
-        <div className="p-4">
-          <OrganizationMemberList organizationId={organizationId} />
+        <div className="flex flex-col gap-6 p-4">
+          {adminOrganization && <OrganizationMemberInvite organization={adminOrganization} />}
+          <OrganizationMemberList organizationId={organizationId} showCount={!!adminOrganization} />
         </div>
       </TabsContent>
       {adminOrganization && (

@@ -9,6 +9,7 @@ import { getMeQueryKey } from '@/entities/user';
 import { mockJoinRequest, reply } from '@/features/organization-join-request/testing/mock-join-request';
 import { OrganizationJoinRequestList } from '@/features/organization-join-request/ui/organization-join-request-list';
 import { ApiError } from '@/shared/api/api-error';
+import { getGetPendingInvitesApiQueryKey } from '@/shared/api/generated';
 import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
@@ -103,6 +104,14 @@ it('승인 중 그 줄만 잠그고 성공하면 요청과 멤버, 조직을 다
   expect(button('두리 님 가입 요청 승인')).toBeVisible();
   expect(members).toHaveBeenCalled();
   expect(read).toHaveBeenCalled();
+});
+
+it('승인하면 같은 조직에서 보낸 초대도 다시 읽게 한다', async () => {
+  const { client } = setup();
+  const key = [...getGetPendingInvitesApiQueryKey(admin.id), 'me'];
+  client.setQueryData(key, []);
+  fireEvent.click(await screen.findByRole('button', { name: approve }));
+  await waitFor(() => expect(client.getQueryState(key)?.isInvalidated).toBe(true));
 });
 
 it('거절을 취소하면 보내지 않고 확인하면 거절한 뒤 목록을 다시 읽는다', async () => {
