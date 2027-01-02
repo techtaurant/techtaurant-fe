@@ -47,7 +47,7 @@ export function OrganizationHeader({ organization, viewerUnknown, ...inviteState
     >
       {description && <p className="text-base wrap-break-word break-keep">{description}</p>}
       <OrganizationFollowerCount followerCount={followerCount} />
-      {!viewerUnknown && <OrganizationRelationActions organization={organization} {...inviteState} />}
+      <OrganizationRelationActions organization={organization} {...inviteState} />
     </OwnerHeader>
   );
 }

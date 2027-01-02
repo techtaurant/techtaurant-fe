@@ -36,13 +36,11 @@ export function OrganizationDetailView({ organizationId }: Props) {
   const checkingViewer = isCheckingLogin && organization?.viewerRole === 'ADMIN';
   const canManage = !isViewerUnknown && !checkingViewer && viewerId && organization?.viewerRole === 'ADMIN';
 
-  const invites = useGetMyOrganizationInvites(isViewerUnknown ? null : (viewerId ?? null));
+  const invites = useGetMyOrganizationInvites(viewerId ?? null);
   const pending = invites.isSuccess && invites.data.find((item) => item.organizationId === organizationId);
   const invite = !organization?.viewerRole && pending;
   const isLoadingInvites = !organization?.viewerRole && (!hasCheckedLogin || (!!viewerId && !invites.isFetched));
-  // 401로 로그아웃이 확인된 뒤 재조회가 실패해도 비회원 행동은 유지한다.
-  const viewerUnknown = isViewerUnknown && previousViewer !== null;
-  const headerState = { viewerUnknown, hasInvite: !!invite, isLoadingInvites };
+  const headerState = { viewerUnknown: isViewerUnknown, hasInvite: !!invite, isLoadingInvites };
   const column = useRef<HTMLDivElement>(null);
   const focusedInvite = useRef(false);
 
