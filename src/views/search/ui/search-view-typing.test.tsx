@@ -120,7 +120,19 @@ describe('검색 화면에서 이어 쓰기', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     fetchMock.mockReset().mockImplementation(respondWithNoResults);
-    global.fetch = fetchMock;
+    global.fetch = async (input, options) => {
+      const url = typeof input === 'object' && 'url' in input ? input.url : String(input);
+      const method = options?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+      if (method.toUpperCase() === 'GET' && new URL(url, window.location.origin).pathname === '/open-api/rooms') {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ data: { content: [], nextCursor: null } }),
+        } as unknown as Response;
+      }
+      return fetchMock(input, options);
+    };
     window.scrollTo = jest.fn();
   });
 
