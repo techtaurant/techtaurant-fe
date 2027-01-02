@@ -100,6 +100,18 @@ describe('조직 화면', () => {
     expect([during, draft()]).toEqual([message, message]);
   });
 
+  it('내 정보 재조회가 500으로 실패해도 가입 요청 초안과 받은 초대 조회를 유지한다', async () => {
+    const { client, me, invites } = await writeRequest();
+    client.setQueryData(['organization-viewer-id'], 'me');
+    me.mockReset().mockResolvedValue(reply(500));
+    await flush(() => client.refetchQueries({ queryKey: getMeQueryKey() }));
+    expect(client.getQueryState(getMeQueryKey())?.error).toMatchObject({ httpStatus: 500 });
+    expect(screen.getByRole('textbox')).toHaveValue(message);
+    invites.mockClear();
+    await resume();
+    expect(invites).toHaveBeenCalled();
+  });
+
   it('게스트의 첫 401 뒤 가입 요청 버튼이 나타나고 내 정보 조회가 반복되지 않는다', async () => {
     const { client, me, invites } = mockPage(true);
     me.mockResolvedValueOnce(denied);
