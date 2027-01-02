@@ -9,6 +9,7 @@ export const ROOMS_PATH = '/rooms';
 export const ORGANIZATION_CREATE_PATH = '/orgs/new';
 
 export const getPostPath = (postId: string) => `/posts/${postId}`;
+export const getLinkPath = (linkId: string) => `/links/${linkId}`;
 export const getProfilePath = (userId: string) => `/users/${userId}`;
 export const getProfileRepostsPath = (userId: string) => `${getProfilePath(userId)}?tab=reposts`;
 export const getProfileTabPath = (userId: string, tab: string) => `${getProfilePath(userId)}?tab=${tab}`;
