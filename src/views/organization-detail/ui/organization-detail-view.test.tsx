@@ -61,7 +61,7 @@ describe('조직 화면', () => {
     if (guest) client.removeQueries({ queryKey: getMeQueryKey() });
     const api = global.fetch;
     const invites = jest.fn(async (): Promise<Response> => empty);
-    // 세 번째 호출부터 응답을 보류해 결함이 있어도 무한 재조회를 막는다.
+    // 시나리오에서 준비한 응답을 다 쓰면 무한 재조회를 막기 위해 다음 응답은 보류한다.
     const me = jest.fn(() => new Promise<Response>(() => {})).mockResolvedValueOnce(denied);
     global.fetch = async (url, init) => {
       if (String(url).endsWith('/api/users/me/organization-invites')) return invites();
@@ -139,11 +139,20 @@ describe('조직 화면', () => {
     ['계정 전환', '즉시 응답'],
     ['401', '즉시 응답'],
   ])('%s 뒤 가입 요청 창에 이전 사람이 쓴 말이 남지 않는다 (%s)', async (event, timing) => {
-    const { client, read, user } = await writeRequest();
+    const { client, read, user, me } = await writeRequest();
     const response = timing === '응답 보류' ? Promise.withResolvers<Response>() : null;
     if (response) read.mockReturnValueOnce(response.promise);
+    const immediateLogout = event === '401' && !response;
+    if (immediateLogout) me.mockResolvedValueOnce(denied);
     const switchUser = () => client.setQueryData(getMeQueryKey(), { data: { id: 'other' } });
     await flush(event === '401' ? () => client.refetchQueries({ queryKey: getMeQueryKey() }) : switchUser);
+    if (immediateLogout) {
+      // 조직을 다시 읽은 뒤 버튼이 내 정보를 재구독하기 전에도 진행 중인 조회가 잠시 0건이다.
+      await waitFor(() => expect(read).toHaveBeenCalled());
+      await join();
+      await flush();
+      expect(me.mock.calls.length).toBeLessThanOrEqual(2);
+    }
     if (response) await screen.findByRole('status', { name: '조직을 불러오는 중' });
     else await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(read).toHaveBeenCalled();
