@@ -117,7 +117,8 @@ it.each([
 
   fireEvent.click(answer);
 
-  expect(await screen.findByText(message)).toBeVisible();
+  const notice = await screen.findByText(message);
+  await waitFor(() => expect(notice).toBeVisible());
   expect(respond).toHaveBeenCalledWith(`/api/organization-invites/${createInvite().inviteId}/${path}`);
   if (status === 500) {
     expect(banner()).toBeVisible();
