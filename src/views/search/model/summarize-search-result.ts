@@ -1,5 +1,6 @@
 import { FileText, type LucideIcon } from 'lucide-react';
 
+import { formatRoomResultPeople } from '@/entities/room';
 import type {
   SearchExcerptResponse,
   SearchLinkResponse,
@@ -60,7 +61,7 @@ export const summarizeRoomResult = (room: SearchRoomResponse): SearchResultSumma
   href: getRoomPath(room.id),
   title: room.name,
   excerpt: room.excerpt ?? null,
-  metaText: `멤버 ${formatCount(room.memberCount)}명`,
+  metaText: formatRoomResultPeople(room),
   mark: { shape: 'square', imageUrl: null, text: '#', hueNumber: getHueNumber(room.id) },
 });
 

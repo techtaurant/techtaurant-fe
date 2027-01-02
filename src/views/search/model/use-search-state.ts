@@ -1,10 +1,12 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { createContext, startTransition, useEffect, useRef, useState } from 'react';
 
 import { getSearchPath } from '@/shared/config/navigation';
 import { ALL_TAB, parseSearchTab, type SearchTabId } from '@/views/search/model/search-tabs';
+
+export const SearchSuggestedTermContext = createContext<((term: string) => void) | null>(null);
 
 const SEARCH_DELAY_MS = 300;
 
@@ -51,11 +53,13 @@ export const useSearchState = () => {
     window.scrollTo({ top: 0 });
   };
 
-  const clear = () => {
-    setInputValue('');
+  const searchSuggestedTerm = (term: string) => {
+    setInputValue(term);
     clearTimeout(pendingSearchRef.current);
-    writeSearch('', ALL_TAB);
+    writeSearch(term, ALL_TAB);
   };
+
+  const clear = () => searchSuggestedTerm('');
 
   useEffect(() => {
     // 스스로 바꾼 주소까지 입력칸에 되돌려 쓰면 그사이 이어 쓴 글자가 지워지고 조합하던 한글이 깨진다.
@@ -89,5 +93,5 @@ export const useSearchState = () => {
     };
   }, []);
 
-  return { keyword, activeTab, inputValue, changeInput, openTab, clear };
+  return { keyword, activeTab, inputValue, changeInput, openTab, clear, searchSuggestedTerm };
 };
