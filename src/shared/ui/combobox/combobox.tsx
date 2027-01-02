@@ -22,20 +22,28 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
   );
 }
 
-function ComboboxInput({ className, children, disabled, ...props }: ComboboxPrimitive.Input.Props) {
+function ComboboxInput({
+  className,
+  children,
+  disabled,
+  showTrigger = true,
+  ...props
+}: ComboboxPrimitive.Input.Props & { showTrigger?: boolean }) {
   return (
     <InputGroup className={cn('h-12 w-full md:h-10', className)}>
       <ComboboxPrimitive.Input disabled={disabled} render={<InputGroupInput />} {...props} />
-      <InputGroupAddon align="inline-end">
-        <InputGroupButton
-          size="icon-xs"
-          variant="ghost"
-          render={<ComboboxTrigger />}
-          data-slot="input-group-button"
-          disabled={disabled}
-          aria-label="목록 열기"
-        />
-      </InputGroupAddon>
+      {showTrigger && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-xs"
+            variant="ghost"
+            render={<ComboboxTrigger />}
+            data-slot="input-group-button"
+            disabled={disabled}
+            aria-label="목록 열기"
+          />
+        </InputGroupAddon>
+      )}
       {children}
     </InputGroup>
   );
