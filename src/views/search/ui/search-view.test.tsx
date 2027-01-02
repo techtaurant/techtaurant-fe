@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type * as React from 'react';
 
 import { removeCachedPost } from '@/entities/post-list';
+import { createRoom } from '@/entities/room/testing/create-room';
 import { createSearchLink } from '@/entities/search/testing/create-search-link';
 import { createSearchOrganization } from '@/entities/search/testing/create-search-organization';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
@@ -193,11 +194,22 @@ const getChipNames = () =>
 const getResultRow = async () => within(await screen.findByRole('link'));
 
 describe('검색 화면', () => {
+  const rooms = ['MCP', '웹', '성능', '서버'].map((name, i) => createRoom({ id: String(i), name, memberCount: 1284 }));
+  const roomRequests: string[] = [];
+  let roomResponse: Response;
+
   beforeEach(() => {
     jest.useFakeTimers();
     mockPush.mockReset();
     fetchMock.mockReset().mockImplementation(respondWithMatchingPost);
-    global.fetch = fetchMock;
+    roomRequests.length = 0;
+    roomResponse = createPage([]);
+    global.fetch = async (url, options) => {
+      if (getPath(url) !== '/open-api/rooms') return fetchMock(url, options);
+      const { pathname, search } = new URL(String(url), 'https://api.example.com');
+      roomRequests.push(pathname + search);
+      return roomResponse;
+    };
     mockScrollTo.mockReset();
     window.scrollTo = mockScrollTo;
   });
@@ -205,6 +217,65 @@ describe('검색 화면', () => {
   afterEach(() => {
     jest.useRealTimers();
     global.fetch = originalFetch;
+  });
+
+  it('대화 중인 사람이 없으면 참여자가 많은 방을 받은 순서대로 보여 준다', async () => {
+    roomResponse = createPage(rooms);
+    await openSearch('/search');
+
+    const group = within(await screen.findByRole('region', { name: '참여자가 많은 방' }));
+    expect(group.getAllByRole('link').map((tile) => tile.getAttribute('href'))).toEqual(
+      rooms.map(({ id }) => `/rooms/${id}`),
+    );
+    expect(group.getAllByRole('link')[0]).toHaveTextContent('#MCP참여 1,284명');
+    expect(roomRequests).toEqual(['/open-api/rooms?size=4']);
+  });
+
+  it('방 목록을 다시 읽지 못해도 보이던 타일로 방에 갈 수 있다', async () => {
+    const client = createSearchQueryClient();
+    roomResponse = createPage(rooms);
+    await openSearch('/search', client);
+    expect(await screen.findByRole('link', { name: /#MCP/ })).toBeVisible();
+
+    roomResponse = createResponse({}, 500);
+    await act(async () => client.refetchQueries());
+    await passTime(1);
+
+    expect(roomRequests).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /#MCP/ })).toHaveAttribute('href', '/rooms/0');
+  });
+
+  it('글 탭에서 결과가 없어 추천한 방 이름을 누르면 즉시 전체 탭에서 찾는다', async () => {
+    roomResponse = createPage(rooms);
+    respondWithResults();
+    await openSearch('/search?query=none&tab=posts');
+    const suggestions = within(await screen.findByRole('list', { name: '추천 검색어' }));
+    await setupUser().click(suggestions.getByRole('button', { name: 'MCP' }));
+
+    expect(getSearchInput()).toHaveValue('MCP');
+    expect(getAddress()).toBe('/search?query=MCP');
+    await announceAddress();
+    expect(getChip('전체')).toHaveAttribute('aria-pressed', 'true');
+    expect(getSearchedKeywords()).toContain('MCP');
+  });
+
+  it('방 목록을 받지 못해도 타일과 추천만 숨기고 계속 검색할 수 있다', async () => {
+    roomResponse = createResponse({}, 500);
+    await openSearch('/search');
+    await passTime(1);
+    expect(roomRequests).toHaveLength(1);
+    expect(screen.queryByTestId('active-room-tiles')).not.toBeInTheDocument();
+    respondWithResults();
+    await changeAddressFromOutside('/search?query=none');
+    expect(await screen.findByText(/맞는 결과가 없어요/)).toBeVisible();
+    expect(screen.queryByRole('list', { name: '추천 검색어' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+
+    fetchMock.mockImplementation(respondWithMatchingPost);
+    await setupUser().type(getSearchInput(), 'db');
+    await passTime(SEARCH_DELAY_MS);
+    await announceAddress();
+    expect(await findResult('nonedb 입문')).toBeVisible();
   });
 
   it('검색어를 이어서 쓰는 동안에는 찾지 않고, 멈춘 지 300ms 뒤에 방문 기록을 늘리지 않고 한 번만 찾는다', async () => {

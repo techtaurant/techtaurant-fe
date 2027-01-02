@@ -19,6 +19,12 @@ const getSearchInput = (page: Page) => page.getByRole('textbox', { name: '검색
 const getChip = (page: Page, label: string) =>
   page.getByRole('group', { name: '검색 결과 종류' }).getByRole('button', { name: new RegExp(`^${label}`) });
 
+async function prepareRooms(context: BrowserContext) {
+  for (const label of ['성능', 'MCP', '백엔드', '프론트엔드']) {
+    await createRoom(context, createUniqueName(label));
+  }
+}
+
 async function prepareSearch(context: BrowserContext) {
   const keyword = createUniqueName('pg');
   await loginAsMember(context, createUniqueName('김디비'));
@@ -30,6 +36,67 @@ async function prepareSearch(context: BrowserContext) {
 for (const { name, width, height, chipHeight, clearButtonHeight } of viewports) {
   test.describe(`검색 화면 (${name})`, () => {
     test.use({ viewport: { width, height } });
+
+    test('검색어가 없으면 지금 활발한 방을 hue 타일 격자로 보이고, 타일을 누르면 그 방으로 간다', async ({
+      page,
+      context,
+    }) => {
+      await loginAsMember(context, createUniqueName('방탐색'));
+      await prepareRooms(context);
+      await page.goto('/search');
+
+      const roomTiles = page.getByTestId('active-room-tiles').getByRole('link');
+      await expect(roomTiles).toHaveCount(4);
+      const tileBoxes = await Promise.all([0, 1, 2, 3].map((tileIndex) => roomTiles.nth(tileIndex).boundingBox()));
+      const tileRowTops = new Set(tileBoxes.map((tileBox) => Math.round(tileBox?.y ?? -1)));
+      expect(tileRowTops.size).toBe(width >= 768 ? 1 : 2);
+      for (const tileBox of tileBoxes) {
+        expect(tileBox?.height ?? 0).toBeGreaterThanOrEqual(112);
+      }
+      await expect(roomTiles.first().locator('[data-slot="card"]')).toBeVisible();
+
+      const greenFillCount = await page.getByTestId('app-shell-content').evaluate((content, brandGreen) => {
+        return [...content.querySelectorAll('*')].filter(
+          (element) => getComputedStyle(element).backgroundColor === brandGreen,
+        ).length;
+      }, BRAND_GREEN);
+      expect(greenFillCount).toBe(0);
+      const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(hasHorizontalScroll).toBe(false);
+
+      const firstRoom = await roomTiles.first().getAttribute('href');
+      expect(firstRoom).toMatch(/^\/rooms\//);
+      await roomTiles.first().click();
+      await expect(page).toHaveURL(firstRoom!);
+    });
+
+    test('결과가 없으면 다른 종류나 다른 검색어를 권하고, 권한 대로 누르면 결과가 보인다', async ({
+      context,
+      page,
+    }) => {
+      const name = createUniqueName('김디비');
+      await loginAsMember(context, name);
+      await prepareRooms(context);
+      await page.goto(`/search?query=${encodeURIComponent(name)}&tab=rooms`);
+      await expect(page.getByRole('list', { name: '추천 검색어' })).toHaveCount(0);
+      const suggestedTabButton = page.getByRole('button', { name: '사람 결과 1개 보기' });
+      await expect(suggestedTabButton).toBeVisible();
+      expect((await suggestedTabButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(width < 768 ? 44 : 40);
+      await suggestedTabButton.click();
+      await expect(page).toHaveURL(`/search?query=${encodeURIComponent(name)}&tab=people`);
+      await expect(page.getByTestId('search-results-people').getByRole('link', { name })).toBeVisible();
+
+      await getSearchInput(page).fill(createUniqueName('없는낱말'));
+      const buttons = page.getByRole('list', { name: '추천 검색어' }).getByRole('button');
+      await expect(buttons).toHaveCount(4);
+      const roomName = await buttons.first().innerText();
+      await buttons.first().click();
+      await expect(getSearchInput(page)).toHaveValue(roomName);
+      await expect(getChip(page, '전체')).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        page.getByTestId('search-results-rooms').getByRole('link').filter({ hasText: roomName }).first(),
+      ).toBeVisible();
+    });
 
     test('입력과 칩 선택이 주소의 q와 tab에 남는다', async ({ context, page }) => {
       const { keyword } = await prepareSearch(context);
