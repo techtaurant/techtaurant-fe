@@ -259,6 +259,24 @@ describe('검색 화면', () => {
     expect(getSearchedKeywords()).toContain('MCP');
   });
 
+  it.each(['', '&tab=posts'])('추천 검색어를 키보드로 선택하면 전체 탭의 칩에 초점이 간다(%s)', async (tab) => {
+    const user = setupUser();
+    roomResponse = createPage(rooms);
+    respondWithResults();
+    await openSearch(`/search?query=none${tab}`);
+    const suggestion = await screen.findByRole('button', { name: 'MCP' });
+    fetchMock.mockImplementation(respondWithMatchingPost);
+
+    suggestion.focus();
+    await user.keyboard('{Enter}');
+    await announceAddress();
+
+    expect(await findResult('MCP 입문')).toBeVisible();
+    expect(suggestion).not.toBeInTheDocument();
+    expect(getChip('전체')).toHaveAttribute('aria-pressed', 'true');
+    expect(getChip('전체')).toHaveFocus();
+  });
+
   it('방 목록을 받지 못해도 타일과 추천만 숨기고 계속 검색할 수 있다', async () => {
     roomResponse = createResponse({}, 500);
     await openSearch('/search');
