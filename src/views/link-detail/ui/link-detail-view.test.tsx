@@ -80,3 +80,24 @@ it('서버 오류면 다시 시도할 수 있고 다시 읽어 없는 링크로 
   expect(screen.queryByText('링크를 불러오지 못했어요.')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
 });
+
+it('미리보기 재조회가 한 번 실패해도 원문을 열 수 있고 다음 조회에서 완성된 내용을 보여 준다', async () => {
+  const completed = createLinkDetail();
+  fetchLink
+    .mockResolvedValueOnce(response())
+    .mockResolvedValueOnce(response(undefined, 500))
+    .mockResolvedValue(response(completed));
+  openDetail();
+
+  await passTime(2002);
+  expect(fetchLink).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('heading', { name: pending.title })).toBeVisible();
+  expect(screen.getByRole('link', { name: /원문 열기/ })).toHaveAttribute('href', pending.url);
+  expect(screen.queryByText('링크를 불러오지 못했어요.')).not.toBeInTheDocument();
+
+  await passTime(2000);
+  expect(screen.getByRole('heading', { name: completed.title })).toBeVisible();
+  expect(screen.getByText(completed.summary)).toBeVisible();
+  await passTime(36000);
+  expect(fetchLink).toHaveBeenCalledTimes(3);
+});

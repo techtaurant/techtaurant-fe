@@ -45,7 +45,14 @@ test.describe('링크 화면 (데스크톱 1440px, 다크)', () => {
     const url = `https://${domain}/docs/release-18.html`;
     const { linkId, messageId } = await registerLink(context, { url, roomIds: [roomId] });
     expect(messageId).toBeTruthy();
-    await page.goto(`/links/${linkId}`);
+    const response = await page.goto(`/links/${linkId}`);
+    expect(response?.status()).toBe(200);
+    const serverTitle = await page.evaluate(
+      (html) =>
+        new DOMParser().parseFromString(html, 'text/html').querySelector('[data-testid="link-hero"] h1')?.textContent,
+      await response!.text(),
+    );
+    expect(serverTitle).toBe('release-18.html');
 
     const hero = getHero(page);
     const title = hero.getByRole('heading', { level: 1, name: 'release-18.html' });
@@ -65,6 +72,12 @@ test.describe('링크 화면 (데스크톱 1440px, 다크)', () => {
     await expect(openOriginalLink).toHaveAttribute('target', '_blank');
     await expect(openOriginalLink).not.toHaveCSS('background-color', BRAND_GREEN);
     expect(await countVisibleGreenControls(getContent(page))).toBe(0);
+  });
+
+  test('등록되지 않은 UUID로 상세 주소를 열면 서버가 404로 응답한다', async ({ page }) => {
+    const response = await page.goto('/links/00000000-0000-4000-8000-000000000001');
+    expect(response?.status()).toBe(404);
+    await expect(getContent(page).getByRole('heading', { name: NOT_FOUND_TITLE })).toBeVisible();
   });
 
   test('없는 링크 id면 찾을 수 없다는 안내와 링크 검색 버튼 하나를 보인다', { tag: '@no-api' }, async ({ page }) => {
