@@ -1,0 +1,97 @@
+/* 새 디자인으로 바뀌기 전 화면만 쓰는 토큰이다. 새 화면에서는 쓰지 않는다. */
+@theme inline {
+  --color-post-write-preview-surface: var(--post-write-preview-surface);
+  --color-button-primary: var(--button-primary);
+  --color-button-primary-hover: var(--button-primary-hover);
+  --color-button-primary-surface: var(--button-primary-surface);
+  --color-button-primary-surface-hover: var(--button-primary-surface-hover);
+  --color-button-neutral-surface: var(--button-neutral-surface);
+  --color-button-neutral-surface-hover: var(--button-neutral-surface-hover);
+  --color-button-danger-surface: var(--button-danger-surface);
+  --color-button-danger-surface-hover: var(--button-danger-surface-hover);
+  --color-save-button: var(--save-button);
+  --color-save-button-hover: var(--save-button-hover);
+  --color-form-error-border: var(--form-error-border);
+  --color-form-error-foreground: var(--form-error-foreground);
+  --color-suggestion-active-foreground: var(--suggestion-active-foreground);
+  --color-comment-submit-button: var(--comment-submit-button);
+  --color-comment-submit-button-hover: var(--comment-submit-button-hover);
+  --color-comment-input-hover: var(--comment-input-hover);
+  --color-comment-sort-button: var(--comment-sort-button);
+  --color-comment-sort-button-hover: var(--comment-sort-button-hover);
+  --color-comment-sort-button-foreground: var(--comment-sort-button-foreground);
+  --color-comment-cancel-button-foreground: var(--comment-cancel-button-foreground);
+  --color-comment-author-badge-background: var(--comment-author-badge-background);
+  --color-comment-author-badge-foreground: var(--comment-author-badge-foreground);
+  --shadow-floating-sm: var(--floating-shadow-sm);
+  --shadow-floating-lg: var(--floating-shadow-lg);
+  --shadow-floating-top: var(--floating-shadow-top);
+  --color-modal-surface: var(--modal-surface);
+}
+
+:root {
+  --button-primary: #111827;
+  --button-primary-hover: #1f2937;
+  --button-primary-surface: rgb(43, 124, 235);
+  --button-primary-surface-hover: rgb(56, 139, 252);
+  --button-neutral-surface: #e6e8ea;
+  --button-neutral-surface-hover: #dcdfe3;
+  --post-write-preview-surface: #e9efe9;
+  --button-danger-surface: #f04452;
+  --button-danger-surface-hover: #d92d3a;
+  --save-button: #2879f0;
+  --suggestion-active-foreground: #2879f0;
+  --save-button-hover: #2273eb;
+  --form-error-border: #ef4444;
+  --form-error-foreground: #dc2626;
+  --comment-submit-button: #3182f6;
+  --comment-submit-button-hover: #2676ee;
+  --comment-input-hover: #f3f4f6;
+  --comment-sort-button: #edeff1;
+  --comment-sort-button-hover: #e6e8ea;
+  --comment-sort-button-foreground: var(--muted-foreground);
+  --comment-cancel-button-foreground: #5f6368;
+  --comment-author-badge-background: #e8f2ff;
+  --comment-author-badge-foreground: #1b64db;
+  --floating-shadow-sm: 0 16px 36px rgb(15 23 42 / 0.12);
+  --floating-shadow-lg: 0 24px 70px rgb(15 23 42 / 0.16);
+  --floating-shadow-top: 0 -6px 20px rgb(15 23 42 / 0.14);
+  --modal-surface: var(--background);
+}
+
+.dark {
+  --post-write-preview-surface: #1e1e1e;
+  --button-primary: #f2f2f2;
+  --button-primary-hover: #dfdfdf;
+  --button-neutral-surface: #454545;
+  --button-neutral-surface-hover: #4f4f4f;
+  --save-button: #3585fa;
+  --suggestion-active-foreground: #61b0ff;
+  --save-button-hover: #3b8ffd;
+  --form-error-border: #f87171;
+  --form-error-foreground: #f87171;
+  --comment-submit-button: #3585fa;
+  --comment-submit-button-hover: #3e92fe;
+  --comment-input-hover: #3c3c3c;
+  --comment-sort-button: #2c2c36;
+  --comment-sort-button-hover: #3d3c47;
+  --comment-sort-button-foreground: #cfcfcf;
+  --comment-cancel-button-foreground: #cfcfcf;
+  --comment-author-badge-background: #1e2d49;
+  --comment-author-badge-foreground: #61b0ff;
+  --floating-shadow-sm: 0 16px 36px rgb(0 0 0 / 0.24);
+  --floating-shadow-lg: 0 24px 70px rgb(0 0 0 / 0.28);
+  --floating-shadow-top: 0 -6px 20px rgb(0 0 0 / 0.36);
+  --modal-surface: #2c2c35;
+}
+
+@layer utilities {
+  .scrollbar-hidden {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}

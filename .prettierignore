@@ -2,3 +2,4 @@ node_modules
 .next
 .open-next
 pnpm-lock.yaml
+eslint-suppressions.json

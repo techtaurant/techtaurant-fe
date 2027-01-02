@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 
 import { getSearchParamValue } from '@/shared/lib/search-params';
 
-export const DRAFT_ID_SEARCH_PARAM_KEY = 'draftId';
+const DRAFT_ID_SEARCH_PARAM_KEY = 'draftId';
 
 export const useDraftIdSearchParam = () => {
   const pathname = usePathname();

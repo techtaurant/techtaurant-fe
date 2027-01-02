@@ -3,8 +3,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { getCommentsQueryKey } from '@/entities/comment';
-import { getPostListQueryKey } from '@/entities/post-list';
-import { getMyBannedUsersQueryKey, getUserFollowingsQueryKey, useBanUser, useGetMe } from '@/entities/user';
+import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
+import {
+  getMyBannedUsersQueryKey,
+  getUserFollowingsQueryKey,
+  getUserProfileQueryKey,
+  useBanUser,
+  useGetMe,
+} from '@/entities/user';
+import { refreshCachedBlockFilteredLists } from '@/shared/api/refresh-cached-lists';
 
 type BlockCommentAuthorParams = {
   targetUserId: string;
@@ -16,13 +24,18 @@ export const useCommentAuthorBlock = () => {
   const queryClient = useQueryClient();
   const { data: me } = useGetMe();
   const currentUserId = me?.id;
-  const banUserMutation = useBanUser();
+  const banUserMutation = useBanUser({
+    mutation: { onSuccess: () => refreshCachedNotifications(queryClient) },
+  });
 
-  const invalidateCommentAuthorBlockQueries = async () => {
+  const invalidateCommentAuthorBlockQueries = async (blockedUserId: string) => {
+    // 메시지가 많으면 다시 읽기가 오래 걸린다. 차단 알림과 창 닫기가 이를 기다리지 않게 한다.
+    void refreshCachedMessages(queryClient, blockedUserId);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getMyBannedUsersQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCommentsQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
+      refreshCachedBlockFilteredLists(queryClient),
+      queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(blockedUserId) }),
       ...(currentUserId ? [queryClient.invalidateQueries({ queryKey: getUserFollowingsQueryKey(currentUserId) })] : []),
     ]);
   };
@@ -37,7 +50,7 @@ export const useCommentAuthorBlock = () => {
           onError?.();
         },
         onSuccess: async () => {
-          await invalidateCommentAuthorBlockQueries();
+          await invalidateCommentAuthorBlockQueries(targetUserId);
           onSuccess?.();
         },
       },

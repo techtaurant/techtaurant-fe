@@ -4,6 +4,7 @@ export {
   getPostDetailQueryKey,
   useGetPostDetail,
 } from '@/entities/post-detail/api/use-get-post-detail';
+export { getPostLinesQueryKey, useGetPostLines } from '@/entities/post-detail/api/use-get-post-lines';
 export { useRecordPostView } from '@/entities/post-detail/api/use-record-post-view';
 export { useUpdatePost } from '@/entities/post-detail/api/use-update-post';
 export type { PostLikeStatus } from '@/entities/post-detail/api/use-update-post-like-status';

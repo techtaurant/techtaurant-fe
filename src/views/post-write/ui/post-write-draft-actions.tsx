@@ -2,7 +2,7 @@
 
 import { useGetDraftList } from '@/entities/post-write';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 import { PostWriteLastSavedLabel } from '@/views/post-write/ui/post-write-last-saved-label';
 
 type Props = {

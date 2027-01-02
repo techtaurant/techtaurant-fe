@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   title: string;

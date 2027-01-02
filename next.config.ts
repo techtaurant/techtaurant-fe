@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@mdit/helper',
     '@mdit/plugin-tex',
+    '@shadcn/react',
     'dom-serializer',
     'domelementtype',
     'domhandler',

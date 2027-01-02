@@ -1,43 +1,59 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
-import type { UserProfileImageResponse } from '@/entities/user';
-import { useGetUserFollowCounts, UserProfileInfo } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
-import { UserBlockButton } from '@/features/user-block';
-import { UserFollowButton } from '@/features/user-follow';
-import { useOpenUserFollowModal } from '@/views/user-detail/lib/use-open-user-follow-modal';
+import type { UserProfileResponse } from '@/shared/api/generated';
+import { UserFollowDialog } from '@/views/user-detail/ui/user-follow-dialog';
+import { UserOrganizationList } from '@/views/user-detail/ui/user-organization-list';
+import { UserProfileActions } from '@/views/user-detail/ui/user-profile-actions';
+import { UserProfileMoreMenu } from '@/views/user-detail/ui/user-profile-more-menu';
+import { OwnerHeader } from '@/widgets/owner-page';
 
 type Props = {
-  userId: string;
-  profile: UserProfileImageResponse;
+  profile: UserProfileResponse;
 };
 
-export function UserProfileHeader({ userId, profile }: Props) {
-  const router = useRouter();
-  const { data: counts } = useGetUserFollowCounts(userId);
-  const openUserFollowModal = useOpenUserFollowModal(userId);
+export function UserProfileHeader({ profile }: Props) {
+  const { id, name, handle, bio, profileImageUrl, followerCount, isBanned } = profile;
+  const [isFollowDialogOpen, setIsFollowDialogOpen] = useState(false);
 
   return (
-    <div className="mb-6 flex flex-col gap-4 px-1 md:flex-row md:items-center md:justify-between">
-      <UserProfileInfo
-        name={profile.authorName}
-        profileImageUrl={profile.profileImageUrl}
-        followerCount={counts?.followerCount ?? 0}
-        followingCount={counts?.followingCount ?? 0}
-        onFollowersClick={() => openUserFollowModal('followers')}
-        onFollowingsClick={() => openUserFollowModal('followings')}
-      />
-      <div className="flex items-center gap-3 md:shrink-0">
-        <UserFollowButton userId={userId} onRequireLogin={startGoogleLogin} />
-        <UserBlockButton
-          userId={userId}
-          userName={profile.authorName}
-          onRequireLogin={startGoogleLogin}
-          onSuccess={() => router.replace('/posts')}
+    <OwnerHeader name={name} caption={`@${handle}`} avatar={{ id, name, imageUrl: profileImageUrl ?? null }}>
+      {bio && <p className="text-base wrap-break-word whitespace-pre-wrap">{bio}</p>}
+      <div className="flex items-center">
+        <FollowerCountButton
+          userName={name}
+          followerCount={followerCount}
+          onClick={() => setIsFollowDialogOpen(true)}
         />
+        {!isBanned && <UserProfileMoreMenu userId={id} userName={name} />}
       </div>
-    </div>
+      <UserFollowDialog userId={id} open={isFollowDialogOpen} onOpenChange={setIsFollowDialogOpen} />
+      <UserOrganizationList userId={id} />
+      <UserProfileActions userId={id} userName={name} isBanned={isBanned} />
+    </OwnerHeader>
+  );
+}
+
+type FollowerCountButtonProps = {
+  userName: string;
+  followerCount: number;
+  onClick: () => void;
+};
+
+function FollowerCountButton({ userName, followerCount, onClick }: FollowerCountButtonProps) {
+  const formattedFollowerCount = followerCount.toLocaleString('ko-KR');
+
+  return (
+    // 줄 간격을 벌리지 않고 누르는 높이만 44px로 넓힌다.
+    <button
+      type="button"
+      data-testid="profile-follower-count"
+      aria-label={`${userName} 님의 팔로워 ${formattedFollowerCount}명 보기`}
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative rounded-md text-sm transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-3 focus-visible:ring-3"
+      onClick={onClick}
+    >
+      팔로워 <span className="text-foreground font-bold tabular-nums">{formattedFollowerCount}</span>명
+    </button>
   );
 }

@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { getCommentsQueryKey, useDeleteComment } from '@/entities/comment';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey } from '@/entities/post-detail';
 import { getPostListQueryKey } from '@/entities/post-list';
 
@@ -18,7 +19,7 @@ type DeleteCommentParams = {
 
 export const useDeleteCommentMutation = ({ postId }: Params) => {
   const queryClient = useQueryClient();
-  const deleteCommentMutation = useDeleteComment();
+  const deleteCommentMutation = useDeleteComment(() => refreshCachedNotifications(queryClient));
 
   const invalidateCommentDeleteQueries = async () => {
     await Promise.all([

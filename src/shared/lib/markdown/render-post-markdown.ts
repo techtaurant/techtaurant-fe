@@ -6,6 +6,7 @@ import sanitizeHtml from 'sanitize-html';
 
 import type { PostDetailAttachmentPresignedUrlResponse } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
+import { markSourceLines } from '@/shared/lib/markdown/mark-source-lines';
 
 export type PostHeading = {
   id: string;
@@ -131,6 +132,10 @@ const ALLOWED_ATTRIBUTES = [
   'type',
 ];
 
+// 렌더러가 코드 강조와 수식에 붙이는 값만 둔다. 렌더러가 새 class를 붙이면 여기에도 더해야 화면에 남는다.
+const ALLOWED_CLASSES = ['language-*', 'hljs', 'hljs-*', 'math-inline', 'math-block'];
+
+const SOURCE_LINE_ATTRIBUTE = 'data-source-line';
 const IMAGE_TOKEN_TYPE = 'image';
 const HEADING_TAGS = ['h1', 'h2', 'h3'];
 
@@ -160,7 +165,7 @@ const readHeadingTexts = (html: string) => {
   return texts;
 };
 
-const sanitizePostHtml = (renderedHtml: string, headingPrefix = '') => {
+const sanitizePostHtml = (renderedHtml: string, headingPrefix = '', lineAttribute?: string) => {
   const headingTexts = readHeadingTexts(renderedHtml);
   const headings: PostHeading[] = [];
   const usedIds = new Set<string>();
@@ -183,9 +188,19 @@ const sanitizePostHtml = (renderedHtml: string, headingPrefix = '') => {
     return { tagName, attribs: { ...attributes, id } };
   };
 
+  const keepRenderedSourceLine = (tagName: string, attribs: sanitizeHtml.Attributes) => {
+    const attributes = { ...attribs };
+    delete attributes[SOURCE_LINE_ATTRIBUTE];
+
+    if (lineAttribute && attribs[lineAttribute]) attributes[SOURCE_LINE_ATTRIBUTE] = attribs[lineAttribute];
+
+    return { tagName, attribs: attributes };
+  };
+
   const html = sanitizeHtml(renderedHtml, {
-    allowedAttributes: { '*': ALLOWED_ATTRIBUTES, h1: ['id'], h2: ['id'], h3: ['id'] },
-    transformTags: { h1: addHeadingId, h2: addHeadingId, h3: addHeadingId },
+    allowedAttributes: { '*': [...ALLOWED_ATTRIBUTES, SOURCE_LINE_ATTRIBUTE], h1: ['id'], h2: ['id'], h3: ['id'] },
+    allowedClasses: { '*': ALLOWED_CLASSES },
+    transformTags: { h1: addHeadingId, h2: addHeadingId, h3: addHeadingId, '*': keepRenderedSourceLine },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedTags: ALLOWED_TAGS,
     allowProtocolRelative: false,
@@ -205,6 +220,33 @@ export function renderPostMarkdown(
   commentId?: string,
 ) {
   const markdownRenderer = commentId ? commentMarkdown : markdown;
+  const { tokens, env } = parsePostMarkdown(markdownRenderer, markdownSource, attachmentPresignedUrls);
+  const renderedHtml = markdownRenderer.renderer.render(tokens, { ...markdownRenderer.options, highlight }, env);
+  const headingPrefix = commentId ? `${commentId}-` : '';
+
+  return sanitizePostHtml(renderedHtml, headingPrefix);
+}
+
+/**
+ * 게시물 마크다운을 `renderPostMarkdown`처럼 변환하고, 줄마다 원문의 줄 번호를 `data-source-line`으로 남깁니다.
+ */
+export function renderPostMarkdownWithSourceLines(
+  markdownSource: string,
+  attachmentPresignedUrls: PostDetailAttachmentPresignedUrlResponse[],
+  highlight?: Options['highlight'],
+): { html: string; headings: PostHeading[] } {
+  const { tokens, env } = parsePostMarkdown(markdown, markdownSource, attachmentPresignedUrls);
+  const options = { ...markdown.options, highlight };
+  const lineAttribute = markSourceLines(markdown, tokens, options, env);
+
+  return sanitizePostHtml(markdown.renderer.render(tokens, options, env), '', lineAttribute);
+}
+
+const parsePostMarkdown = (
+  markdownRenderer: MarkdownIt,
+  markdownSource: string,
+  attachmentPresignedUrls: PostDetailAttachmentPresignedUrlResponse[],
+) => {
   const presignedUrlByAttachmentId = new Map(
     attachmentPresignedUrls.map(({ attachmentId, presignedUrl }) => [attachmentId, presignedUrl]),
   );
@@ -215,22 +257,13 @@ export function renderPostMarkdown(
 
   replaceAttachmentImageSources(tokens, presignedUrlByAttachmentId);
 
-  const renderedHtml = markdownRenderer.renderer.render(tokens, { ...markdownRenderer.options, highlight }, env);
-  const headingPrefix = commentId ? `${commentId}-` : '';
-
-  return sanitizePostHtml(renderedHtml, headingPrefix);
-}
+  return { tokens, env };
+};
 
 // 본문은 이미지를 `![alt](attachmentId)`로 참조한다. attachmentId는 URI 형태가 아니라
 // ALLOWED_URI를 통과하지 못해 sanitize 단계에서 지워지므로, 그 전에 토큰의 src를 바꾼다.
 const replaceAttachmentImageSources = (tokens: Token[], presignedUrlByAttachmentId: Map<string, string>) => {
-  for (const token of tokens) {
-    if (token.children) {
-      replaceAttachmentImageSources(token.children, presignedUrlByAttachmentId);
-    }
-
-    if (token.type !== IMAGE_TOKEN_TYPE) continue;
-
+  for (const token of getImageTokens(tokens)) {
     const attachmentId = token.attrGet('src');
     const presignedUrl = attachmentId && presignedUrlByAttachmentId.get(attachmentId);
 
@@ -240,4 +273,18 @@ const replaceAttachmentImageSources = (tokens: Token[], presignedUrlByAttachment
       token.attrSet('src', '');
     }
   }
+};
+
+// 이미지의 설명 안에 적은 이미지는 글자로만 남으므로 찾지 않는다.
+const getImageTokens = (tokens: Token[]): Token[] => {
+  return tokens.flatMap((token) => (token.type === IMAGE_TOKEN_TYPE ? [token] : getImageTokens(token.children ?? [])));
+};
+
+/**
+ * 게시물 마크다운에서 이미지로 그려지는 첨부의 ID를 나온 순서대로 돌려줍니다.
+ */
+export const getPostImageAttachmentIds = (markdownSource: string) => {
+  const imageSources = getImageTokens(markdown.parse(markdownSource, {})).map((token) => token.attrGet('src') ?? '');
+
+  return [...new Set(imageSources.filter(isUuid))];
 };

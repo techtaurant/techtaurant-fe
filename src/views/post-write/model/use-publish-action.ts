@@ -3,8 +3,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey, useSaveDraft } from '@/entities/post-write';
+import { getUserProfileQueryKey, useGetMe } from '@/entities/user';
+import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
+import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
 import { buildCreatePostRequest } from '@/views/post-write/lib/build-create-post-request';
 import type { PostDraft } from '@/views/post-write/model/post-draft';
@@ -18,22 +20,27 @@ export const usePublishAction = () => {
   const queryClient = useQueryClient();
 
   const { draftId } = useDraftIdSearchParam();
+  const { data: me } = useGetMe();
   const publishMutation = useSaveDraft();
 
   const isPublishing = publishMutation.isPending;
 
   const applyPublishResult = async (publishedPostId?: string) => {
-    const invalidateQueries = [queryClient.invalidateQueries({ queryKey: getPostListQueryKey() })];
+    const invalidateQueries = [refreshCachedPostLists(queryClient)];
 
     if (publishedPostId) {
       invalidateQueries.push(queryClient.invalidateQueries({ queryKey: getDraftDetailQueryKey(publishedPostId) }));
+    }
+
+    if (me) {
+      invalidateQueries.push(queryClient.invalidateQueries({ queryKey: getUserProfileQueryKey(me.id) }));
     }
 
     await Promise.all(invalidateQueries);
 
     if (!publishedPostId) return;
 
-    router.push(`/posts/${publishedPostId}`);
+    router.push(getPostPath(publishedPostId));
   };
 
   const publish = (draft: PostDraft, status: PostVisibility, { onSuccess }: { onSuccess?: () => void } = {}) => {

@@ -1,5 +1,10 @@
-const ATTACHMENT_ID_PATTERN = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
+import { getPostImageAttachmentIds } from '@/shared/lib/markdown/render-post-markdown';
+
+const IMAGE_SYNTAX_START = '![';
 
 export const extractAttachmentIds = (content: string) => {
-  return [...new Set(content.match(ATTACHMENT_ID_PATTERN) ?? [])];
+  // 입력할 때마다 부르므로, 이미지가 없는 긴 글은 해석하지 않는다.
+  if (!content.includes(IMAGE_SYNTAX_START)) return [];
+
+  return getPostImageAttachmentIds(content);
 };

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { usePostDetailReadToggleFeedback } from '@/features/post-detail-interactions/model/use-post-detail-read-toggle-feedback';
 import readCheckAnimation from '@/shared/assets/read-check-success.json';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 const READ_TOGGLE_GUIDE_TEXT = '해당 아이콘을 눌러 읽음 상태를 바꿔보세요!';
 
@@ -72,7 +72,7 @@ export function PostDetailReadToggleButton({ isRead, onRequireLogin, postId }: P
   return (
     <div className="relative">
       {isReadGuideVisible && (
-        <p className="border-border bg-background text-foreground absolute -top-8 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1 text-[11px] whitespace-nowrap shadow-sm">
+        <p className="border-border bg-background text-foreground absolute -top-8 right-0 z-10 rounded-full border px-3 py-1 text-[11px] whitespace-nowrap shadow-sm md:right-auto md:left-1/2 md:-translate-x-1/2">
           {READ_TOGGLE_GUIDE_TEXT}
         </p>
       )}

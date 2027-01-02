@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
+import { LoginRequired } from '@/features/auth';
 import { PostWriteDraftListView } from '@/views/post-write';
-import { Header } from '@/widgets/header';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,9 +12,8 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <>
-      <Header />
+    <LoginRequired>
       <PostWriteDraftListView />
-    </>
+    </LoginRequired>
   );
 }

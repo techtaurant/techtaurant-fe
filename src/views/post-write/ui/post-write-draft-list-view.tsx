@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 
 import { useGetDraftList } from '@/entities/post-write';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 import { Observer } from '@/shared/ui/intersection-observer';
+import { Button } from '@/shared/ui/legacy-button';
 import { PostWriteDraftListItem } from '@/views/post-write/ui/post-write-draft-list-item';
 
 const DRAFT_LIST_TITLE = '내 임시저장 목록';
@@ -66,7 +66,8 @@ export function PostWriteDraftListView() {
         ))}
       </ul>
 
-      {hasNextPage && <Observer onEnter={handleObserverEnter} />}
+      {/* key에 다시 읽는 상태까지 넣으면, 끝이 보일 때 시작한 다시 읽기를 다음 쪽 읽기가 취소한다. */}
+      {hasNextPage && <Observer key={drafts.length} onEnter={handleObserverEnter} />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { useId } from 'react';
 import { ATTACHMENT_ACCEPTED_MIME_TYPES } from '@/entities/attachment';
 import { PostThumbnail } from '@/entities/post-list';
 import { cn } from '@/shared/lib/cn';
-import { buttonVariants } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/legacy-button';
 import { usePostAttachmentUpload } from '@/views/post-write/model/use-post-attachment-upload';
 
 type Props = {

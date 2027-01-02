@@ -1,23 +1,9 @@
-import type { QueryClient } from '@tanstack/react-query';
-
 import type { CustomFetchInit } from '@/shared/api/custom-fetch';
-import {
-  getGetUserProfileImagesApiQueryKey,
-  getUserProfileImagesApi,
-  useGetUserProfileImagesApi,
-} from '@/shared/api/generated';
+import { getGetUserProfileImagesApiQueryKey, useGetUserProfileImagesApi } from '@/shared/api/generated';
 
 type Params = {
   options?: CustomFetchInit;
   userId?: string;
-};
-
-export const fetchUserProfileImage = async (queryClient: QueryClient, { userId, options }: Params) => {
-  const response = await queryClient.fetchQuery({
-    queryKey: getUserProfileImageQueryKey(userId),
-    queryFn: () => getUserProfileImagesApi(toUserProfileImageParams(userId), options),
-  });
-  return response.data?.[0];
 };
 
 const toUserProfileImageParams = (userId?: string) => {

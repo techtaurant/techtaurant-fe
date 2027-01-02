@@ -2,21 +2,22 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 
+import { refreshCachedMessages } from '@/entities/message';
+import { refreshCachedNotifications } from '@/entities/notification';
 import { getPostDetailQueryKey, useUpdatePost } from '@/entities/post-detail';
-import { getPostListQueryKey } from '@/entities/post-list';
 import { getDraftDetailQueryKey } from '@/entities/post-write';
-import { CreatePostRequestStatus } from '@/shared/api/generated';
+import { refreshCachedPostLists } from '@/shared/api/refresh-cached-lists';
+import { getPostPath } from '@/shared/config/navigation';
 import { toast } from '@/shared/ui/toast';
-import { buildCreatePostRequest } from '@/views/post-write/lib/build-create-post-request';
+import { buildUpdatePostRequest } from '@/views/post-write/lib/build-create-post-request';
 import type { PostDraft } from '@/views/post-write/model/post-draft';
 
-const POST_DETAIL_PATH = '/posts';
 const POST_EDIT_FAILED_MESSAGE = '수정하지 못했어요. 잠시 후 다시 시도해주세요.';
 
 type EditPostParams = {
   draft: PostDraft;
-  isPrivate: boolean;
   postId: string;
 };
 
@@ -24,25 +25,36 @@ export const usePostEditAction = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const updatePostMutation = useUpdatePost();
+  const submittedPostId = useRef<string>(undefined);
+  const updatePostMutation = useUpdatePost({ mutation: { onSuccess: () => refreshCachedNotifications(queryClient) } });
+
+  // 이동 중에 캐시를 지우면 아직 열린 편집기가 원문을 다시 요청한다.
+  useEffect(() => {
+    return () => {
+      const postId = submittedPostId.current;
+      if (postId) queryClient.removeQueries({ queryKey: getDraftDetailQueryKey(postId), exact: true });
+    };
+  }, [queryClient]);
 
   const isPostEditing = updatePostMutation.isPending;
 
-  const editPost = ({ draft, isPrivate, postId }: EditPostParams) => {
-    const visibility = isPrivate ? CreatePostRequestStatus.PRIVATE : CreatePostRequestStatus.PUBLISHED;
-
+  const editPost = ({ draft, postId }: EditPostParams) => {
+    submittedPostId.current = postId;
     updatePostMutation.mutate(
-      { postId, data: buildCreatePostRequest(draft, visibility) },
+      { postId, data: buildUpdatePostRequest(draft) },
       {
         onSuccess: async () => {
+          await refreshCachedMessages(queryClient);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: getPostDetailQueryKey(postId) }),
-            queryClient.invalidateQueries({ queryKey: getPostListQueryKey() }),
-            queryClient.invalidateQueries({ queryKey: getDraftDetailQueryKey(postId) }),
+            refreshCachedPostLists(queryClient),
           ]);
-          router.replace(`${POST_DETAIL_PATH}/${postId}`);
+          router.replace(getPostPath(postId));
         },
-        onError: () => toast.error(POST_EDIT_FAILED_MESSAGE),
+        onError: () => {
+          submittedPostId.current = undefined;
+          toast.error(POST_EDIT_FAILED_MESSAGE);
+        },
       },
     );
   };

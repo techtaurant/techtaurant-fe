@@ -1,14 +1,22 @@
-import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
+import { dehydrate, QueryClient } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
-import { parsePostListFilters, prefetchGetPostList, toPostListApiParams } from '@/entities/post-list';
-import { fetchUserProfileImage, prefetchUserFollowCounts } from '@/entities/user';
-import type { CustomFetchInit } from '@/shared/api/custom-fetch';
-import { getUserProfileImagesApi } from '@/shared/api/generated';
+import { CATEGORY_SEARCH_PARAM, prefetchSearchCategories } from '@/entities/category';
+import { prefetchUserOrganizations } from '@/entities/organization';
+import { parsePostListFilters, prefetchGetUserPostList } from '@/entities/post-list';
+import { fetchUserProfile } from '@/entities/user';
+import { ApiError } from '@/shared/api/api-error';
+import { getMeApi, getUserProfileApi, searchCategoriesApi } from '@/shared/api/generated';
 import { isUuid } from '@/shared/lib/is-uuid';
-import { buildUserDetailMetadata, UserDetailView } from '@/views/user-detail';
+import { getSearchParamValue } from '@/shared/lib/search-params';
+import {
+  buildUserDetailMetadata,
+  getCategoryIdRedirectPath,
+  UserDetailView,
+  UserHydrationBoundary,
+} from '@/views/user-detail';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,15 +27,16 @@ type Props = {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { userId } = await params;
-  const filters = parsePostListFilters(await searchParams);
-  const options: CustomFetchInit = { cache: 'no-store', cookieHeader: (await cookies()).toString() };
+  if (!isUuid(userId)) notFound();
+
+  const userSearchParams = await searchParams;
 
   try {
-    const response = await getUserProfileImagesApi({ userIds: [userId] }, options);
+    const response = await getUserProfileApi(userId, { cache: 'no-store' });
 
-    return buildUserDetailMetadata(response.data?.[0], filters);
+    return buildUserDetailMetadata(response.data, userSearchParams);
   } catch {
-    return buildUserDetailMetadata(undefined, filters);
+    return buildUserDetailMetadata(undefined, userSearchParams);
   }
 }
 
@@ -35,30 +44,44 @@ export default async function Page({ params, searchParams }: Props) {
   const queryClient = new QueryClient();
 
   const { userId } = await params;
-  // 프로필 API의 userIds는 UUID 형식만 허용합니다.
   if (!isUuid(userId)) notFound();
 
-  const filters = parsePostListFilters(await searchParams);
+  const query = await searchParams;
+  const { categoryId } = parsePostListFilters(query);
+  if (categoryId) {
+    // 만료된 쿠키를 넘기면 경로를 찾기도 전에 인증 오류가 난다.
+    const categories = await searchCategoriesApi(userId, { path: '' }, { cache: 'no-store' })
+      .then(({ data }) => data ?? [])
+      .catch(() => []);
+    redirect(getCategoryIdRedirectPath(userId, categories, categoryId));
+  }
+
+  const category = getSearchParamValue(query, CATEGORY_SEARCH_PARAM);
   const options = { cache: 'no-store', cookieHeader: (await cookies()).toString() } as const;
 
-  const [profile] = await Promise.all([
-    fetchUserProfileImage(queryClient, { userId, options }),
-    prefetchUserFollowCounts(queryClient, userId, options),
+  const [profileResponse, serverViewerId] = await Promise.all([
+    fetchUserProfile(queryClient, { userId, options }),
+    getMeApi(options)
+      .then(({ data }) => data?.id)
+      .catch((error: unknown) => (error instanceof ApiError && error.httpStatus === 401 ? null : undefined)),
+    prefetchUserOrganizations(queryClient, { userId, options }),
   ]);
 
-  // 조회 결과에 사용자가 없는 경우 404 처리
-  if (!profile) notFound();
+  const profile = profileResponse?.data;
+  const hasPosts = !!profile && profile.personalPostCount + profile.organizationPostCount > 0;
 
-  if (!filters.categoryId) {
-    await prefetchGetPostList(queryClient, {
-      params: { ...toPostListApiParams(filters), authorId: userId },
-      options,
-    });
+  // 차단한 사람의 빈 목록을 담아 보내면, 차단을 풀어도 글이 없는 것으로 보인다.
+  if (hasPosts && !profile.isBanned) {
+    const publishTarget = profile.personalPostCount > 0 ? 'PERSONAL' : 'ORGANIZATION';
+    await Promise.all([
+      profile.personalPostCount > 0 && prefetchSearchCategories(queryClient, userId, options),
+      !category && prefetchGetUserPostList(queryClient, { userId, params: { publishTarget }, options }),
+    ]);
   }
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <UserHydrationBoundary serverViewerId={serverViewerId} state={dehydrate(queryClient)}>
       <UserDetailView userId={userId} />
-    </HydrationBoundary>
+    </UserHydrationBoundary>
   );
 }

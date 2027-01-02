@@ -53,6 +53,50 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getRoomMessages: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
+          getRooms: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getSearchPosts: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getSearchLinks: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getSearchRooms: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
+          getSearchOrganizations: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getSearchUsers: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getPostsByUserId: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getOrganizationPosts: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
           getTags: {
             query: {
               useInfinite: true,
@@ -71,6 +115,13 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getMessageReplies: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: 'cursor',
+            },
+          },
+          getMyNotifications: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
           getMyDrafts: {
             query: {
               useInfinite: true,

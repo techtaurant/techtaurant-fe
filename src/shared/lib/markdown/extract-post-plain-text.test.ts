@@ -67,4 +67,10 @@ describe('게시물 목록과 임시저장 목록의 본문 요약', () => {
     expect(extractPostPlainText(source)).toBe('요약 자동저장은 count++를 보존합니다.');
     expect(mockedRenderPostMarkdown).toHaveBeenCalledWith(source, []);
   });
+
+  it('꺾쇠와 &를 쓴 글자 그대로 보인다', () => {
+    const source = '`List<String>`과 `a && b`를 쓴다. `&lt;`는 &lt; 기호이고 R&D도 있다.';
+
+    expect(extractPostPlainText(source)).toBe('List<String>과 a && b를 쓴다. &lt;는 < 기호이고 R&D도 있다.');
+  });
 });

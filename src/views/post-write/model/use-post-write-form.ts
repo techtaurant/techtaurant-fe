@@ -3,7 +3,6 @@
 import type { RefObject } from 'react';
 import { useEffect, useState } from 'react';
 
-import { PostDetailResponseStatus } from '@/shared/api/generated';
 import { toast } from '@/shared/ui/toast';
 import {
   CATEGORY_REQUIRED_MESSAGE,
@@ -19,7 +18,7 @@ import { useOpenPostWritePublishConfirmModal } from '@/views/post-write/model/us
 import { usePostEditAction } from '@/views/post-write/model/use-post-edit-action';
 import { usePostWriteAutoSave } from '@/views/post-write/model/use-post-write-auto-save';
 import { useSaveDraftAction } from '@/views/post-write/model/use-save-draft-action';
-import { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
+import type { useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { useUnsavedChangesWarning } from '@/views/post-write/model/use-unsaved-changes-warning';
 
 type PostWriteFormRefs = {
@@ -28,12 +27,15 @@ type PostWriteFormRefs = {
   titleRef: RefObject<HTMLInputElement | null>;
 };
 
-export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWriteFormRefs) => {
+export const usePostWriteForm = (
+  { categoryRef, contentRef, titleRef }: PostWriteFormRefs,
+  source: ReturnType<typeof useSavedDraft>,
+) => {
   const [editedDraft, setEditedDraft] = useState<PostDraft | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const { clearDraftId } = useDraftIdSearchParam();
-  const { editPostId, savedDraft, shouldResetToNewPost } = useSavedDraft();
+  const { editPostId, isEditMode, savedDraft, shouldResetToNewPost } = source;
   const { isDraftSaving, saveDraft, saveDraftSilentlyOrThrow } = useSaveDraftAction();
   const openPostWritePublishConfirmModal = useOpenPostWritePublishConfirmModal();
   const { editPost, isPostEditing } = usePostEditAction();
@@ -44,7 +46,6 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
     title: { message: TITLE_REQUIRED_MESSAGE, ref: titleRef },
   };
 
-  const isEditMode = !!editPostId;
   const restoredDraft = savedDraft && {
     categoryPath: savedDraft.category?.path ?? '',
     content: savedDraft.content,
@@ -53,7 +54,6 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
     title: savedDraft.title,
   };
   const lastSavedAt = savedDraft?.updatedAt;
-  const isPrivate = savedDraft?.status === PostDetailResponseStatus.PRIVATE;
   const draft = editedDraft ?? restoredDraft ?? EMPTY_DRAFT;
   const { categoryPath, content, tags, thumbnailAttachmentId, title } = draft;
 
@@ -119,9 +119,9 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
   };
 
   const handlePostEditClick = () => {
-    if (!editPostId || focusInvalidField()) return;
+    if (!editPostId || !savedDraft || focusInvalidField()) return;
 
-    editPost({ draft: { categoryPath, content, tags, thumbnailAttachmentId, title }, isPrivate, postId: editPostId });
+    editPost({ draft, postId: editPostId });
   };
 
   useEffect(() => {
@@ -141,6 +141,7 @@ export const usePostWriteForm = ({ categoryRef, contentRef, titleRef }: PostWrit
     handleTagsChange,
     handleThumbnailChange,
     handleTitleChange,
+    hasUnsavedChanges,
     isDraftSaving,
     isEditMode,
     isPostEditing,

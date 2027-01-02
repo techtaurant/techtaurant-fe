@@ -2,7 +2,7 @@
 
 import type { UserResponse } from '@/entities/user';
 import { UserAvatar } from '@/entities/user';
-import { Button } from '@/shared/ui/button';
+import { Button } from '@/shared/ui/legacy-button';
 
 type Props = {
   onUserSelect: (user: UserResponse) => void;

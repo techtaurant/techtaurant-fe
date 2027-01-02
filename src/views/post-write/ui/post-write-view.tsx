@@ -1,17 +1,31 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useRef, useState } from 'react';
 
-import { useGetMe } from '@/entities/user';
-import { startGoogleLogin } from '@/features/auth';
+import { getPostPath, HOME_PATH } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { highlightCode } from '@/shared/lib/markdown/highlight-code';
 import { renderPostMarkdown } from '@/shared/lib/markdown/render-post-markdown';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import { buttonVariants } from '@/shared/ui/button';
+import { Empty, EmptyTitle } from '@/shared/ui/empty';
+import { LoadErrorState } from '@/shared/ui/load-error-state';
 import { PostContent } from '@/shared/ui/post-content';
+import { Spinner } from '@/shared/ui/spinner';
 import { usePostAttachmentPreviews } from '@/views/post-write/model/use-post-attachment-previews';
 import { usePostImageUpload } from '@/views/post-write/model/use-post-image-upload';
 import { usePostWriteForm } from '@/views/post-write/model/use-post-write-form';
+import { useEditPostId, useSavedDraft } from '@/views/post-write/model/use-saved-draft';
 import { PostWriteCategoryField } from '@/views/post-write/ui/post-write-category-field';
 import { PostWriteCreateActions } from '@/views/post-write/ui/post-write-create-actions';
 import { PostWriteEditActions } from '@/views/post-write/ui/post-write-edit-actions';
@@ -22,12 +36,52 @@ import { PostWriteThumbnailField } from '@/views/post-write/ui/post-write-thumbn
 const TITLE_MAX_LENGTH = 200;
 
 export function PostWriteView() {
+  const editPostId = useEditPostId();
+  return <PostWriteEditor key={editPostId} editPostId={editPostId} />;
+}
+
+function EditLeaveLink({ postId, hasUnsavedChanges }: { postId?: string; hasUnsavedChanges: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const href = postId ? getPostPath(postId) : HOME_PATH;
+
+  return (
+    <>
+      <Link
+        href={href}
+        className={buttonVariants()}
+        onNavigate={(event) => {
+          if (!hasUnsavedChanges) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        {postId ? '글로 돌아가기' : '홈으로 가기'}
+      </Link>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>저장하지 않은 내용을 버리고 나갈까요?</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>계속 머무르기</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => router.push(href)}>
+              나가기
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function PostWriteEditor({ editPostId }: { editPostId?: string }) {
+  const source = useSavedDraft(editPostId);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const { data: me, isPending: isAuthPending } = useGetMe();
   const {
     categoryPath,
     content,
@@ -39,6 +93,7 @@ export function PostWriteView() {
     handleTagsChange,
     handleThumbnailChange,
     handleTitleChange,
+    hasUnsavedChanges,
     isDraftSaving,
     isEditMode,
     isPostEditing,
@@ -47,16 +102,36 @@ export function PostWriteView() {
     tags,
     thumbnailAttachmentId,
     title,
-  } = usePostWriteForm({ categoryRef, contentRef, titleRef });
+  } = usePostWriteForm({ categoryRef, contentRef, titleRef }, source);
 
-  const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({ content, thumbnailAttachmentId });
+  const { editBlock, refetch, isFetching } = source;
+  const { attachmentPreviewUrls, thumbnailUrl } = usePostAttachmentPreviews({
+    content: editBlock ? '' : content,
+    thumbnailAttachmentId: editBlock ? '' : thumbnailAttachmentId,
+    savedAttachmentUrls: source.savedDraft?.attachmentPresignedUrls,
+  });
   const { handleImageSelect, isUploading } = usePostImageUpload({
     content,
     contentRef,
     onContentChange: handleContentChange,
   });
 
-  const isLoggedIn = !!me;
+  if (editBlock) {
+    const returnPostId = editBlock === 'forbidden' ? editPostId : undefined;
+    return (
+      <Empty>
+        {editBlock === 'loading' && <Spinner aria-label="글을 불러오는 중" />}
+        {editBlock === 'failed' && (
+          <div>
+            <LoadErrorState title="글을 불러오지 못했어요." onRetry={refetch} retryDisabled={isFetching} />
+          </div>
+        )}
+        {editBlock === 'forbidden' && <EmptyTitle>이 글을 고칠 수 없어요</EmptyTitle>}
+        {editBlock === 'missing' && <EmptyTitle>고칠 글을 찾을 수 없어요</EmptyTitle>}
+        <EditLeaveLink key={returnPostId} postId={returnPostId} hasUnsavedChanges={hasUnsavedChanges} />
+      </Empty>
+    );
+  }
 
   const handleExitClick = () => {
     if (isEditMode) {
@@ -64,18 +139,8 @@ export function PostWriteView() {
       return;
     }
 
-    window.location.replace('/');
+    window.location.replace(HOME_PATH);
   };
-
-  useEffect(() => {
-    if (isAuthPending || isLoggedIn) return;
-
-    startGoogleLogin();
-  }, [isAuthPending, isLoggedIn]);
-
-  if (!isLoggedIn) {
-    return null;
-  }
 
   const { html } = renderPostMarkdown(content, attachmentPreviewUrls, highlightCode);
 

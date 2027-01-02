@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import type { CategoryResponse, CategoryTreeNode } from '@/entities/category';
 import { cn } from '@/shared/lib/cn';
-import { Badge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/legacy-badge';
 
 type Props = {
   category: CategoryTreeNode;

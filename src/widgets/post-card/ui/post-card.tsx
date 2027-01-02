@@ -6,7 +6,7 @@ import type { PostListItemResponse } from '@/shared/api/generated';
 import { PostListItemResponseStatus } from '@/shared/api/generated';
 import { cn } from '@/shared/lib/cn';
 import { formatDisplayTime } from '@/shared/lib/format-date';
-import { Badge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/legacy-badge';
 
 type Props = {
   post: PostListItemResponse;
@@ -35,7 +35,7 @@ export function PostCard({ post }: Props) {
               <span className="text-sm font-medium">{post.authorName}</span>
             </Link>
             <span>·</span>
-            <time className="text-muted-foreground text-xs" dateTime={post.createdAt}>
+            <time className="text-muted-foreground text-xs" dateTime={post.createdAt} suppressHydrationWarning>
               {formatDisplayTime(post.createdAt)}
             </time>
             {isPrivate && <Badge>{PRIVATE_BADGE_LABEL}</Badge>}

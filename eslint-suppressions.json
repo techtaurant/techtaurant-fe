@@ -1,0 +1,187 @@
+{
+  "src/entities/post-list/ui/post-preview.tsx": {
+    "design-system/type-scale": {
+      "count": 1
+    }
+  },
+  "src/features/post-comments/ui/post-detail-comment-actions.tsx": {
+    "shadcn/no-restyle": {
+      "count": 10
+    }
+  },
+  "src/features/post-comments/ui/post-detail-comment-editor.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 2
+    }
+  },
+  "src/features/post-comments/ui/post-detail-comment-item.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 5
+    }
+  },
+  "src/features/post-comments/ui/post-detail-reply-composer.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 2
+    }
+  },
+  "src/features/post-detail-interactions/ui/post-detail-read-toggle-button.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 4
+    },
+    "shadcn/no-restyle": {
+      "count": 3
+    }
+  },
+  "src/features/post-list-filter/ui/post-category-filter-item.tsx": {
+    "shadcn/no-restyle": {
+      "count": 5
+    }
+  },
+  "src/features/post-list-filter/ui/post-period-filter.tsx": {
+    "shadcn/no-restyle": {
+      "count": 9
+    }
+  },
+  "src/features/post-list-filter/ui/post-user-search-filter.tsx": {
+    "shadcn/no-restyle": {
+      "count": 6
+    }
+  },
+  "src/features/post-list-filter/ui/tag-filter-list.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 8
+    }
+  },
+  "src/features/post-list-filter/ui/user-search-result-list.tsx": {
+    "shadcn/no-restyle": {
+      "count": 6
+    }
+  },
+  "src/shared/ui/legacy-badge/legacy-badge.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "src/shared/ui/modal/components/confirm-modal.tsx": {
+    "shadcn/no-restyle": {
+      "count": 14
+    }
+  },
+  "src/shared/ui/modal/components/modal-header.tsx": {
+    "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
+  "src/shared/ui/modal/components/modal.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "src/shared/ui/sidebar-drawer/components/sidebar-drawer.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 1
+    }
+  },
+  "src/views/post-detail/ui/post-detail-toc-list.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "src/views/post-detail/ui/post-detail-toc-modal.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 1
+    }
+  },
+  "src/views/post-detail/ui/post-detail-toc.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 5
+    }
+  },
+  "src/views/post-list/ui/post-list-view.tsx": {
+    "design-system/page-layout": {
+      "count": 5
+    }
+  },
+  "src/views/post-write/ui/post-write-category-field.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "src/views/post-write/ui/post-write-create-actions.tsx": {
+    "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
+  "src/views/post-write/ui/post-write-draft-actions.tsx": {
+    "shadcn/no-restyle": {
+      "count": 7
+    }
+  },
+  "src/views/post-write/ui/post-write-draft-list-item.tsx": {
+    "shadcn/no-restyle": {
+      "count": 4
+    }
+  },
+  "src/views/post-write/ui/post-write-draft-list-view.tsx": {
+    "design-system/page-layout": {
+      "count": 7
+    },
+    "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
+  "src/views/post-write/ui/post-write-edit-actions.tsx": {
+    "shadcn/no-restyle": {
+      "count": 2
+    }
+  },
+  "src/views/post-write/ui/post-write-publish-confirm-modal.tsx": {
+    "design-system/type-scale": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 14
+    }
+  },
+  "src/views/post-write/ui/post-write-suggestion-list.tsx": {
+    "shadcn/no-restyle": {
+      "count": 8
+    }
+  },
+  "src/views/post-write/ui/post-write-tag-field.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    },
+    "shadcn/no-restyle": {
+      "count": 4
+    }
+  },
+  "src/views/post-write/ui/post-write-view.tsx": {
+    "design-system/page-layout": {
+      "count": 12
+    },
+    "shadcn/no-arbitrary-values": {
+      "count": 2
+    }
+  },
+  "src/widgets/post-list-sidebar/ui/post-list-sidebar.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 3
+    }
+  }
+}
