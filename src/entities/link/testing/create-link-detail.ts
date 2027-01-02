@@ -1,7 +1,10 @@
 import type { LinkContentDetailResponse, UserSummaryResponse } from '@/shared/api/generated';
 
 // 등록자가 없는 실제 응답은 null이지만 생성 타입에는 선택 필드로만 나와 있다.
-type Example = Omit<LinkContentDetailResponse, 'registrant'> & { registrant?: UserSummaryResponse | null };
+type Example = Omit<LinkContentDetailResponse, 'registrant'> & {
+  registrant?: UserSummaryResponse | null;
+  conversationCount: number;
+};
 
 export const createLinkDetail = (overrides: Partial<Example> = {}): LinkContentDetailResponse => {
   const link: Example = {
@@ -19,6 +22,7 @@ export const createLinkDetail = (overrides: Partial<Example> = {}): LinkContentD
     viewCount: 0,
     likeCount: 0,
     saveCount: 0,
+    conversationCount: 0,
     ...overrides,
   };
   return link as LinkContentDetailResponse;
