@@ -4,8 +4,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useGetRoomDetail, useGetRooms } from '@/entities/room';
 import { createRoom } from '@/entities/room/testing/create-room';
 import { createRoomViewerState } from '@/entities/room/testing/create-room-viewer-state';
+import { getSearchSummaryQueryKey, getSearchUserListQueryKey } from '@/entities/search';
 import { startGoogleLogin } from '@/entities/user';
 import { RoomMembershipActions } from '@/features/room-membership/ui/room-membership-actions';
+import { getGetSearchRoomsApiInfiniteQueryKey } from '@/shared/api/generated';
 import { stubViewportWidth } from '@/shared/lib/stub-viewport-width';
 import { toast, Toaster } from '@/shared/ui/toast';
 
@@ -119,6 +121,36 @@ describe('방의 참여와 알림 끄기 버튼', () => {
     toast.dismiss();
     global.fetch = originalFetch;
   });
+
+  it.each([
+    { button: '참여하기', isJoined: false, countChanged: true },
+    { button: '참여 중', isJoined: true, countChanged: true },
+    { button: '알림 끄기', isJoined: true, countChanged: false },
+  ])(
+    '"$button" 성공 뒤 멤버 수가 바뀐 경우에만 전체 검색과 방 탭을 다시 읽게 한다',
+    async ({ button, isJoined, countChanged }) => {
+      viewerState = createRoomViewerState({ isJoined });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+      const params = { keyword: ROOM.name, size: 20 };
+      const summary = getSearchSummaryQueryKey(ROOM.name);
+      const rooms = getGetSearchRoomsApiInfiniteQueryKey(params);
+      const users = getSearchUserListQueryKey(params);
+      // 검색에서 방으로 이동한 뒤라 검색 결과는 캐시에만 남아 있다.
+      for (const key of [summary, rooms, users]) client.setQueryData(key, {});
+
+      render(
+        <QueryClientProvider client={client}>
+          <RoomMembershipActions roomId={ROOM.id} />
+        </QueryClientProvider>,
+      );
+      fireEvent.click(await findButton(button));
+      await waitFor(() => expect(readViewerState).toHaveBeenCalledTimes(2));
+
+      expect(client.getQueryState(summary)?.isInvalidated).toBe(countChanged);
+      expect(client.getQueryState(rooms)?.isInvalidated).toBe(countChanged);
+      expect(client.getQueryState(users)?.isInvalidated).toBe(false);
+    },
+  );
 
   it('참여 중인 방에서 누르면 나가고 다시 누르면 참여하며, 성공하면 방 목록을 다시 읽는다', async () => {
     renderScreen(<RoomWithMemberCount />);
