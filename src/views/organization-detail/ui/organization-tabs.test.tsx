@@ -174,6 +174,22 @@ describe('가입 요청 탭', () => {
     expect(getSelectedTabNames()).toEqual(['글']);
   });
 
+  it('가입 요청 주소로 열면 확인 중에 글 탭을 선택하거나 글과 카테고리 목록을 요청하지 않는다', async () => {
+    const { client, identity, pending, open } = setup();
+    client.removeQueries({ queryKey: getMeQueryKey() });
+    const requests = jest.spyOn(global, 'fetch');
+    open();
+    const selected = getSelectedTabNames();
+    expect(pending).not.toHaveBeenCalled();
+    identity.resolve(Object.assign(reply(200), { json: async () => ({ data: { id: 'me' } }) }));
+    await screen.findByText(empty);
+    const paths = requests.mock.calls.map(([url]) => new URL(String(url)).pathname);
+    const content = paths.filter((path) => path.endsWith('/posts') || path.endsWith('/categories'));
+    expect({ selected, content }).toEqual({ selected: [], content: [] });
+    expect(getSelectedTabNames()).toEqual(['가입 요청']);
+    expect(pending).toHaveBeenCalledTimes(1);
+  });
+
   it('조직에 ADMIN이 남아 있어도 로그인 확인이 끝나기 전에는 관리자 탭과 조회를 열지 않는다', async () => {
     const { client, pending, identity, open } = setup();
     client.removeQueries({ queryKey: getMeQueryKey() });
