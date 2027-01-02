@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -56,18 +56,20 @@ function openPage({ loggedIn = true, twice = false, initial = list(createInvite(
     if (init?.method === 'POST') return respond(path);
     return fallback(url, init);
   };
-  render(
-    <QueryClientProvider client={client}>
-      <OrganizationDetailView organizationId={organization.id} />
-      {twice && <OrganizationDetailView organizationId={organization.id} />}
-      <input aria-label="검색" />
-      <Toaster />
-    </QueryClientProvider>,
-  );
-  return { client, read, invites, members, respond };
+  const mount = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <OrganizationDetailView organizationId={organization.id} />
+        {twice && <OrganizationDetailView organizationId={organization.id} />}
+        <input aria-label="검색" />
+        <Toaster />
+      </QueryClientProvider>,
+    );
+  return { client, read, invites, members, respond, mount, view: mount() };
 }
 
 afterEach(() => {
+  focusManager.setFocused(undefined);
   jest.restoreAllMocks();
   global.fetch = originalFetch;
   toast.dismiss();
@@ -115,7 +117,8 @@ it.each([
 
   fireEvent.click(answer);
 
-  expect(await screen.findByText(message)).toBeVisible();
+  const notice = await screen.findByText(message);
+  await waitFor(() => expect(notice).toBeVisible());
   expect(respond).toHaveBeenCalledWith(`/api/organization-invites/${createInvite().inviteId}/${path}`);
   if (status === 500) {
     expect(banner()).toBeVisible();
@@ -125,6 +128,10 @@ it.each([
   await waitFor(() => expect(invites).toHaveBeenCalled());
   if (accepted || status === 404) await waitFor(() => expect(read).toHaveBeenCalled());
   if (accepted) await waitFor(() => expect(members).toHaveBeenCalled());
+  if (status === 404) {
+    expect(await button('초대로만 가입')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '나가기' })).toBeNull();
+  }
 });
 
 it.each(['계정 전환', '로그아웃', '내 정보 401'])('%s 뒤 이전 사람의 초대를 숨긴다', async (change) => {
@@ -207,4 +214,21 @@ it.each(['빈 곳', '검색창', '다른 탭', '그대로'])('거절 응답 전 
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   }
   expect(scroll).not.toHaveBeenCalled();
+});
+
+it.each(['재진입', '탭 복귀'])('%s 때 다른 사람이 취소한 초대를 다시 읽어 지운다', async (event) => {
+  const { invites, view, mount } = openPage();
+  expect(await button('수락')).toBeVisible();
+  invites.mockClear().mockResolvedValue(list());
+  if (event === '재진입') {
+    view.unmount();
+    mount();
+  } else {
+    focusManager.setFocused(false);
+    expect(invites).not.toHaveBeenCalled();
+    await act(async () => focusManager.setFocused(true));
+  }
+  await waitFor(() => expect(invites).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(banner()).toBeNull());
+  expect(await button('초대로만 가입')).toBeDisabled();
 });

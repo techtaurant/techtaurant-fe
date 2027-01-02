@@ -6,7 +6,6 @@ import { useGetInviteCandidates, useGetOrganizationInvites } from '@/entities/or
 import { useGetMe } from '@/entities/user';
 import { useSendOrganizationInvite } from '@/features/organization-invite/model/use-send-organization-invite';
 import { SentInviteList } from '@/features/organization-invite/ui/sent-invite-list';
-import { ApiError } from '@/shared/api/api-error';
 import type { OrganizationResponse, UserSummaryResponse } from '@/shared/api/generated';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
 import { Button } from '@/shared/ui/button';
@@ -33,8 +32,7 @@ const FAILURE = '사람을 찾지 못했어요. 잠시 후 다시 시도해 주�
 
 export function OrganizationMemberInvite({ organization }: { organization: OrganizationResponse }) {
   const { data: me, error } = useGetMe();
-  if (!me || organization.viewerRole !== 'ADMIN' || (error instanceof ApiError && error.httpStatus === 401))
-    return null;
+  if (!me || error || organization.viewerRole !== 'ADMIN') return null;
 
   return <InviteField key={organization.id + ':' + me.id} organizationId={organization.id} viewerId={me.id} />;
 }
@@ -132,7 +130,7 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
           <Skeleton className="h-12" />
         </div>
       ) : sent.data ? (
-        <SentInviteList invites={sent.data} />
+        <SentInviteList organizationId={organizationId} viewerId={viewerId} invites={sent.data} />
       ) : (
         <LoadErrorState title={SENT_FAILURE} onRetry={sent.refetch} retryDisabled={sent.isFetching} />
       )}

@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
   getInviteCandidatesQueryKey,
+  getOrganizationInvitesQueryKey,
   getOrganizationQueryKey,
   useGetOrganization,
   useGetOrganizationMembers,
@@ -53,9 +54,13 @@ function setup(initial = reply([])) {
   const read = jest.fn(async () => reply(createOrganization({ viewerRole: 'MEMBER' })));
   const sent = jest.fn(async () => initial);
   const members = jest.fn(async () => reply([]));
+  const cancel = jest.fn<Promise<Response>, [string]>().mockResolvedValue(reply(null, 204));
+  const me = jest.fn(async () => reply({ id: 'me' }));
   const post = jest.fn<Promise<Response>, [unknown]>();
   global.fetch = async (url, init) => {
     const { pathname, searchParams } = new URL(String(url));
+    if (init?.method === 'GET' && pathname === '/api/users/me') return me();
+    if (init?.method === 'DELETE') return cancel(pathname);
     if (pathname === '/api/organizations/' + admin.id + '/invites') {
       if (init?.method === 'GET') return sent();
       if (init?.method === 'POST') return post(JSON.parse(String(init.body)));
@@ -74,7 +79,7 @@ function setup(initial = reply([])) {
         <Toaster />
       </QueryClientProvider>,
     );
-  return { client, search, sent, members, post, read, open, view: open() };
+  return { client, search, sent, members, post, read, cancel, me, open, view: open() };
 }
 
 beforeEach(() => stubViewportWidth(390));
@@ -358,3 +363,123 @@ it.each(['조회', '전송'])('보낸 초대 %s 중 403/9003이면 조직을 다
   await waitFor(() => expect(read).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
 });
+
+const cancelButton = (name = '하나') => screen.findByRole('button', { name: name + ' 님 초대 취소' });
+const cancelled = '하나 님에게 보낸 초대를 취소했어요';
+const handled = '이미 처리된 초대예요';
+const failed = '초대를 취소하지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+it.each([
+  [204, 204, cancelled],
+  [404, 9006, handled],
+] as const)('초대 취소 %i이면 보낸 목록과 후보를 다시 읽고 앞선 조회를 무시한다', async (status, code, message) => {
+  const { client, sent, search, members, cancel } = setup(reply([invite]));
+  search.mockResolvedValue(reply([]));
+  await userEvent.type(input(), '하');
+  await screen.findByText(empty);
+  await userEvent.keyboard('{Escape}');
+  const button = await cancelButton();
+  expect(button).toHaveTextContent('취소');
+  const old = Promise.withResolvers<Response>();
+  sent.mockReturnValueOnce(old.promise).mockResolvedValue(reply([]));
+  const before = client.refetchQueries({ queryKey: getOrganizationInvitesQueryKey(admin.id) });
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+  sent.mockClear();
+  members.mockClear();
+  search.mockClear().mockResolvedValue(reply([first]));
+  cancel.mockResolvedValue(reply(null, status, code));
+  await userEvent.click(button);
+  expect(cancel.mock.calls).toEqual([['/api/organizations/' + admin.id + '/invites/i']]);
+  expect(await screen.findByText(message)).toBeVisible();
+  await waitFor(() => expect(pending()).toBeNull());
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(search.mock.calls).toEqual([['하']]);
+  expect(members).toHaveBeenCalledTimes(status === 404 ? 1 : 0);
+  await act(async () => {
+    old.resolve(reply([invite]));
+    await before;
+  });
+  expect(pending()).toBeNull();
+  await userEvent.click(input());
+  await userEvent.keyboard('{ArrowDown}');
+  expect(await screen.findByRole('option')).toHaveTextContent('하나');
+});
+
+it('취소 중에는 같은 초대만 막고 실패하면 그 자리에서 다시 취소한다', async () => {
+  const other = { ...invite, inviteId: 'j', invitee: candidate('두리').user };
+  const { cancel, sent } = setup(reply([invite, other]));
+  const response = Promise.withResolvers<Response>();
+  cancel.mockReturnValueOnce(response.promise);
+  const button = await cancelButton('두리');
+  await userEvent.click(button);
+  await waitFor(() => expect(button.matches(':disabled, [aria-disabled="true"]')).toBe(true));
+  expect(await cancelButton()).toBeEnabled();
+  expect(await cancelButton()).not.toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(button);
+  expect(cancel.mock.calls).toEqual([['/api/organizations/' + admin.id + '/invites/j']]);
+  response.resolve(reply(null, 500));
+  expect(await screen.findByText(failed)).toBeVisible();
+  sent.mockResolvedValue(reply([invite]));
+  await userEvent.click(button);
+  expect(await screen.findByText('두리 님에게 보낸 초대를 취소했어요')).toBeVisible();
+  await waitFor(() => expect(pending()).not.toHaveTextContent('두리'));
+  expect(pending()).toHaveTextContent('하나');
+  expect(cancel).toHaveBeenCalledTimes(2);
+});
+
+it('취소가 403/9003이면 권한을 다시 확인하는 동안에도 도구를 숨긴다', async () => {
+  const { read, cancel } = setup(reply([invite]));
+  const next = Promise.withResolvers<Response>();
+  read.mockReturnValue(next.promise);
+  cancel.mockResolvedValue(reply(null, 403, 9003));
+  await userEvent.click(await cancelButton());
+  expect(await screen.findByText('조직 관리자만 할 수 있어요')).toBeVisible();
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  await waitFor(() => expect(pending()).toBeNull());
+  expect(screen.queryByRole('combobox')).toBeNull();
+  await act(async () => next.resolve(reply(createOrganization({ viewerRole: 'MEMBER' }))));
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+it('취소가 401이면 내 정보를 다시 확인하고 보낸 초대를 숨긴다', async () => {
+  const { me, cancel } = setup(reply([invite]));
+  const denied = reply(null, 401);
+  denied.clone = () => denied;
+  cancel.mockResolvedValue(denied);
+  me.mockResolvedValue(denied);
+  await userEvent.click(await cancelButton());
+  await waitFor(() => expect(me).toHaveBeenCalled());
+  await waitFor(() => expect(pending()).toBeNull());
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+it.each(['계정 전환', '로그아웃', 401, 500])(
+  '%s 뒤에는 이전 관리자의 취소 응답이 뒤늦게 도착해도 알리지 않는다',
+  async (event) => {
+    const { client, sent, cancel } = setup(reply([invite]));
+    const late = Promise.withResolvers<Response>();
+    cancel.mockReturnValue(late.promise);
+    await userEvent.click(await cancelButton());
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    const queryKey = getMeQueryKey();
+    const other = { ...invite, inviteId: 'j', invitee: candidate('두리').user };
+    sent.mockResolvedValue(reply([other]));
+    if (typeof event === 'number') {
+      await client.prefetchQuery({
+        queryKey,
+        staleTime: 0,
+        queryFn: () => Promise.reject(new ApiError({ httpStatus: event })),
+      });
+      expect(client.getQueryData(queryKey)).toMatchObject({ data: { id: 'me' } });
+    } else client.setQueryData(queryKey, { data: event === '로그아웃' ? null : { id: 'next' } });
+    if (event === '계정 전환') expect(await cancelButton('두리')).toBeEnabled();
+    else await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
+    expect(screen.queryByRole('button', { name: '하나 님 초대 취소' })).toBeNull();
+    late.resolve(reply(null, event === 500 ? 500 : 204));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.queryByText(cancelled)).toBeNull();
+    expect(screen.queryByText(failed)).toBeNull();
+    if (event === '계정 전환') expect(await cancelButton('두리')).toBeEnabled();
+    else expect(pending()).toBeNull();
+  },
+);
