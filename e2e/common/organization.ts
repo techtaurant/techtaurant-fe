@@ -44,3 +44,7 @@ export async function addOrganizationMember(
   const inviteId = await inviteOrganizationMember(adminContext, memberContext, organizationId);
   await requestApi(memberContext, 'POST', `/api/organization-invites/${inviteId}/accept`);
 }
+
+export async function requestToJoinOrganization(context: BrowserContext, organizationId: string, message?: string) {
+  await requestApi(context, 'POST', `/api/organizations/${organizationId}/join-requests`, { message });
+}

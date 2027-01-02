@@ -13,6 +13,10 @@ export const getOrganizationQueryKey = (organizationId: string) => {
   return getGetOrganizationApiQueryKey(organizationId);
 };
 
+// 글쓰기에서 돌아와도 조직 캐시에 남은 역할이 어느 계정의 것인지 구분한다.
+export const getOrganizationViewerQueryKey = (organizationId: string) =>
+  [...getOrganizationQueryKey(organizationId), 'viewer'] as const;
+
 export const useGetOrganization = (organizationId: string) => {
   return useGetOrganizationApi(organizationId, {
     query: {
