@@ -35,7 +35,7 @@ it('제목과 아이디가 달라도 같은 도메인은 같은 색과 첫 글�
   expect(tile()).toHaveTextContent(/^E$/);
   expect(tile()).toHaveAttribute('aria-hidden', 'true');
 
-  rerender(<LinkHero link={{ ...link, title: '다른 글', id: 'other' }} />);
+  rerender(<LinkHero link={{ ...link, title: '다른 글', id: 'other', canonicalUrl: 'https://example.com/b' }} />);
 
   expect(tile().className.match(/bg-hue-[1-8]/)?.[0]).toBe(color);
   expect(tile()).toHaveTextContent(/^E$/);

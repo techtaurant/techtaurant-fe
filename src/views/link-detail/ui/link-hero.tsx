@@ -73,7 +73,12 @@ export function LinkHero({ link }: { link: LinkContentDetailResponse }) {
           </div>
           {description && <p className="text-base wrap-anywhere break-keep">{description}</p>}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-            <a href={url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline' })}>
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
               {OPEN_ORIGINAL} <span className="sr-only">{NEW_TAB}</span>
               <ExternalLink aria-hidden data-icon="inline-end" />
             </a>
