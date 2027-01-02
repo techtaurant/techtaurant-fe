@@ -52,7 +52,7 @@ export function OrganizationTabs({ organizationId, isOrganizationPending, adminO
       <TabsContent value={MEMBERS_TAB.value}>
         <div className="flex flex-col gap-6 p-4">
           {adminOrganization && <OrganizationMemberInvite organization={adminOrganization} />}
-          <OrganizationMemberList organizationId={organizationId} showCount={!!adminOrganization} />
+          <OrganizationMemberList organizationId={organizationId} isAdmin={!!adminOrganization} />
         </div>
       </TabsContent>
       {adminOrganization && (
