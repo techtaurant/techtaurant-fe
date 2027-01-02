@@ -6,7 +6,8 @@ import { useRef } from 'react';
 import { PageColumn } from '@/shared/ui/page-column';
 import { MAX_KEYWORD_LENGTH } from '@/views/search/config/constants';
 import { RESULT_TYPE_LABELS, type ResultTabId } from '@/views/search/model/search-tabs';
-import { useSearchState } from '@/views/search/model/use-search-state';
+import { SearchSuggestedTermContext, useSearchState } from '@/views/search/model/use-search-state';
+import { SuggestedRooms } from '@/views/search/ui/active-room-tiles';
 import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
 import { SearchForm } from '@/views/search/ui/search-form';
 import { SearchLinkResults } from '@/views/search/ui/search-link-results';
@@ -31,7 +32,7 @@ const TAB_RESULTS = {
 };
 
 export function SearchView() {
-  const { keyword, activeTab, inputValue, changeInput, openTab, clear } = useSearchState();
+  const { keyword, activeTab, inputValue, changeInput, openTab, clear, searchSuggestedTerm } = useSearchState();
   const TabResults = TAB_RESULTS[activeTab];
   const isKeywordTooLong = keyword.length > MAX_KEYWORD_LENGTH;
   const tabChipsRef = useRef<HTMLDivElement>(null);
@@ -48,13 +49,18 @@ export function SearchView() {
         <h1 className="sr-only">검색</h1>
         <SearchForm inputValue={inputValue} onInputChange={changeInput} onClear={clear} />
         {!keyword && (
-          <SearchEmptyState icon={Search} title={EMPTY_KEYWORD_TITLE} description={EMPTY_KEYWORD_DESCRIPTION} />
+          <>
+            <SearchEmptyState icon={Search} title={EMPTY_KEYWORD_TITLE} description={EMPTY_KEYWORD_DESCRIPTION} />
+            <SuggestedRooms />
+          </>
         )}
         {isKeywordTooLong && <p className="text-muted-foreground text-center text-sm">{LONG_KEYWORD_MESSAGE}</p>}
         {keyword && !isKeywordTooLong && (
           <>
             <SearchTabChips ref={tabChipsRef} keyword={keyword} activeTab={activeTab} onOpenTab={openTab} />
-            <TabResults keyword={keyword} onOpenTab={openTabFromResults} />
+            <SearchSuggestedTermContext value={searchSuggestedTerm}>
+              <TabResults keyword={keyword} onOpenTab={openTabFromResults} />
+            </SearchSuggestedTermContext>
           </>
         )}
       </div>
