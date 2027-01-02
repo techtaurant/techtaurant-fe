@@ -1,7 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
+import { registerLink } from './common/link';
 import { getMyUserId, loginAsMember } from './common/member';
 import { publishPost } from './common/post';
+import { createRoom } from './common/room';
 import { createUniqueName } from './common/unique-name';
 
 const BRAND_GREEN = 'rgb(30, 215, 96)';
@@ -17,9 +19,48 @@ const getSearchInput = (page: Page) => page.getByRole('textbox', { name: '검색
 const getChip = (page: Page, label: string) =>
   page.getByRole('group', { name: '검색 결과 종류' }).getByRole('button', { name: new RegExp(`^${label}`) });
 
+async function prepareSearch(context: BrowserContext) {
+  const keyword = createUniqueName('pg');
+  await loginAsMember(context, createUniqueName('김디비'));
+  const roomId = await createRoom(context, keyword);
+  await registerLink(context, { url: `https://${keyword}.example/docs/release.html`, roomIds: [roomId] });
+  return { keyword, roomId };
+}
+
 for (const { name, width, height, chipHeight, clearButtonHeight } of viewports) {
   test.describe(`검색 화면 (${name})`, () => {
     test.use({ viewport: { width, height } });
+
+    test('입력과 칩 선택이 주소의 q와 tab에 남는다', async ({ context, page }) => {
+      const { keyword } = await prepareSearch(context);
+      await page.goto('/search');
+
+      await getSearchInput(page).fill(keyword);
+      await expect(page).toHaveURL(`/search?query=${keyword}`);
+      await expect(getChip(page, '링크')).toHaveAccessibleName('링크, 결과 1개');
+
+      await getChip(page, '방').click();
+      await expect(page).toHaveURL(`/search?query=${keyword}&tab=rooms`);
+      await expect(page.getByTestId('search-results-rooms').getByRole('link')).toHaveCount(1);
+
+      await page.reload();
+      await expect(getSearchInput(page)).toHaveValue(keyword);
+      await expect(getChip(page, '방')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('전체 탭의 첫 결과는 가장 잘 맞는 결과로 크게 보이고 그 화면으로 간다', async ({ context, page }) => {
+      const { keyword, roomId } = await prepareSearch(context);
+      await page.goto(`/search?query=${keyword}`);
+
+      const content = page.getByTestId('app-shell-content');
+      const bestResult = content.getByRole('region', { name: '가장 잘 맞는 결과' }).getByRole('link');
+      await expect(bestResult).toContainText(keyword);
+      await expect(bestResult.getByText(keyword, { exact: true })).toHaveCSS('font-size', '32px');
+      await expect(content.getByRole('heading', { level: 2 })).toHaveText(['가장 잘 맞는 결과', '글', '링크', '방']);
+
+      await bestResult.click();
+      await expect(page).toHaveURL(`/rooms/${roomId}`);
+    });
 
     test('주소로 바로 열면 같은 검색어와 탭이 선택되고, 새로고침해도 그대로다', async ({ context, page }) => {
       const memberName = createUniqueName('김디비');

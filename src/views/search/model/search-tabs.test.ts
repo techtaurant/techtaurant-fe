@@ -20,14 +20,15 @@ describe('countSearchResults', () => {
       links: { totalCount: 7, content: [] },
     };
 
-    expect(countSearchResults(summary)).toEqual({ all: 6, posts: 5, orgs: 1, people: 0 });
+    expect(countSearchResults(summary)).toEqual({ all: 13, posts: 5, links: 7, rooms: 0, orgs: 1, people: 0 });
   });
 });
 
 describe('findTabWithMostResults', () => {
   it('결과가 가장 많은 종류이고, 수가 같으면 칩 순서에서 앞선 종류이며, 모두 0이면 없다', () => {
-    expect(findTabWithMostResults({ all: 4, posts: 2, orgs: 0, people: 2 })?.id).toBe('posts');
-    expect(findTabWithMostResults({ all: 3, posts: 1, orgs: 0, people: 2 })?.id).toBe('people');
-    expect(findTabWithMostResults({ all: 0, posts: 0, orgs: 0, people: 0 })).toBeUndefined();
+    const more = { links: 0, rooms: 0 };
+    expect(findTabWithMostResults({ ...more, all: 4, posts: 2, orgs: 0, people: 2 })?.id).toBe('posts');
+    expect(findTabWithMostResults({ ...more, all: 3, posts: 1, orgs: 0, people: 2 })?.id).toBe('people');
+    expect(findTabWithMostResults({ ...more, all: 0, posts: 0, orgs: 0, people: 0 })).toBeUndefined();
   });
 });
