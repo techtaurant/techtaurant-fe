@@ -5,7 +5,7 @@ import { useRef } from 'react';
 
 import { PageColumn } from '@/shared/ui/page-column';
 import { MAX_KEYWORD_LENGTH } from '@/views/search/config/constants';
-import { RESULT_TYPE_LABELS, type ResultTabId } from '@/views/search/model/search-tabs';
+import { ALL_TAB, RESULT_TYPE_LABELS, type ResultTabId, type SearchTabId } from '@/views/search/model/search-tabs';
 import { SearchSuggestedTermContext, useSearchState } from '@/views/search/model/use-search-state';
 import { SuggestedRooms } from '@/views/search/ui/active-room-tiles';
 import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
@@ -38,9 +38,18 @@ export function SearchView() {
   const tabChipsRef = useRef<HTMLDivElement>(null);
 
   // 결과에서 누른 버튼은 화면이 바뀌며 사라진다. 열린 탭의 칩으로 포커스를 옮겨 자리를 잃지 않게 한다.
+  const focusTab = (tab: SearchTabId) => {
+    tabChipsRef.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
+  };
+
   const openTabFromResults = (tab: ResultTabId) => {
     openTab(tab);
-    tabChipsRef.current?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
+    focusTab(tab);
+  };
+
+  const openSuggestedTerm = (term: string) => {
+    searchSuggestedTerm(term);
+    focusTab(ALL_TAB);
   };
 
   return (
@@ -58,7 +67,7 @@ export function SearchView() {
         {keyword && !isKeywordTooLong && (
           <>
             <SearchTabChips ref={tabChipsRef} keyword={keyword} activeTab={activeTab} onOpenTab={openTab} />
-            <SearchSuggestedTermContext value={searchSuggestedTerm}>
+            <SearchSuggestedTermContext value={openSuggestedTerm}>
               <TabResults keyword={keyword} onOpenTab={openTabFromResults} />
             </SearchSuggestedTermContext>
           </>
