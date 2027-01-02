@@ -9,9 +9,11 @@ import { RESULT_TYPE_LABELS, type ResultTabId } from '@/views/search/model/searc
 import { useSearchState } from '@/views/search/model/use-search-state';
 import { SearchEmptyState } from '@/views/search/ui/search-empty-state';
 import { SearchForm } from '@/views/search/ui/search-form';
+import { SearchLinkResults } from '@/views/search/ui/search-link-results';
 import { SearchOrganizationResults } from '@/views/search/ui/search-organization-results';
 import { SearchOverview } from '@/views/search/ui/search-overview';
 import { SearchPostResults } from '@/views/search/ui/search-post-results';
+import { SearchRoomResults } from '@/views/search/ui/search-room-results';
 import { SearchTabChips } from '@/views/search/ui/search-tab-chips';
 import { SearchUserResults } from '@/views/search/ui/search-user-results';
 
@@ -22,6 +24,8 @@ const LONG_KEYWORD_MESSAGE = `검색어는 ${MAX_KEYWORD_LENGTH}자까지 쓸 �
 const TAB_RESULTS = {
   all: SearchOverview,
   posts: SearchPostResults,
+  links: SearchLinkResults,
+  rooms: SearchRoomResults,
   orgs: SearchOrganizationResults,
   people: SearchUserResults,
 };

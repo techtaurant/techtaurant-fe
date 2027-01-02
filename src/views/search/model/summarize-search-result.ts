@@ -2,14 +2,17 @@ import { FileText, type LucideIcon } from 'lucide-react';
 
 import type {
   SearchExcerptResponse,
+  SearchLinkResponse,
   SearchOrganizationResponse,
   SearchPostResponse,
+  SearchRoomResponse,
   SearchSummaryResponse,
   SearchUserResponse,
 } from '@/shared/api/generated';
-import { getOrganizationPath, getPostPath, getProfilePath } from '@/shared/config/navigation';
+import { getLinkPath, getOrganizationPath, getPostPath, getProfilePath, getRoomPath } from '@/shared/config/navigation';
 import { getNameInitial } from '@/shared/lib/get-name-initial';
 import { getHueNumber, type HueNumber } from '@/shared/lib/hue';
+import { getLinkDomain } from '@/shared/lib/link-domain';
 import { RESULT_TABS, type ResultTabId, type SearchResultTab } from '@/views/search/model/search-tabs';
 
 export type SearchResultMark =
@@ -39,6 +42,27 @@ export const summarizePostResult = (post: SearchPostResponse): SearchResultSumma
     mark: { icon: FileText },
   };
 };
+
+export const summarizeLinkResult = ({ id, title, canonicalUrl, excerpt }: SearchLinkResponse): SearchResultSummary => {
+  const domain = getLinkDomain(canonicalUrl);
+  return {
+    id,
+    href: getLinkPath(id),
+    title,
+    excerpt: excerpt ?? null,
+    metaText: canonicalUrl.replace(/^https?:\/\//, ''),
+    mark: { shape: 'square', imageUrl: null, text: getNameInitial(domain), hueNumber: getHueNumber(domain) },
+  };
+};
+
+export const summarizeRoomResult = (room: SearchRoomResponse): SearchResultSummary => ({
+  id: room.id,
+  href: getRoomPath(room.id),
+  title: room.name,
+  excerpt: room.excerpt ?? null,
+  metaText: `멤버 ${formatCount(room.memberCount)}명`,
+  mark: { shape: 'square', imageUrl: null, text: '#', hueNumber: getHueNumber(room.id) },
+});
 
 export const summarizeOrganizationResult = (organization: SearchOrganizationResponse): SearchResultSummary => {
   const { id, name, excerpt, logoUrl, memberCount, followerCount } = organization;
@@ -73,6 +97,8 @@ export const summarizeUserResult = ({ user, excerpt, followerCount }: SearchUser
 
 export const summarizeSearchGroups = (summary: SearchSummaryResponse): Record<ResultTabId, SearchResultSummary[]> => ({
   posts: summary.posts.content.map(summarizePostResult),
+  links: summary.links.content.map(summarizeLinkResult),
+  rooms: summary.rooms.content.map(summarizeRoomResult),
   orgs: summary.organizations.content.map(summarizeOrganizationResult),
   people: summary.users.content.map(summarizeUserResult),
 });

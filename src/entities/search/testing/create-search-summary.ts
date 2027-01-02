@@ -1,6 +1,9 @@
 import type { SearchSummaryResponse } from '@/shared/api/generated';
 
-type ResultGroups = Pick<SearchSummaryResponse, 'posts' | 'organizations' | 'users'>;
+type ResultGroups = Pick<
+  SearchSummaryResponse,
+  'posts' | 'links' | 'rooms' | 'bestMatchType' | 'organizations' | 'users'
+>;
 
 const EMPTY_GROUP = { totalCount: 0, content: [] };
 

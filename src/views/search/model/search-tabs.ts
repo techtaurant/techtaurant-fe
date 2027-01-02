@@ -6,13 +6,14 @@ export const ALL_TAB = 'all';
 // resultType은 서버가 가장 잘 맞는 종류를 알리는 값이다.
 export const RESULT_TABS = [
   { id: 'posts', label: '글', summaryField: 'posts', resultType: 'POST' },
+  { id: 'links', label: '링크', summaryField: 'links', resultType: 'LINK' },
+  { id: 'rooms', label: '방', summaryField: 'rooms', resultType: 'ROOM' },
   { id: 'orgs', label: '조직', summaryField: 'organizations', resultType: 'ORGANIZATION' },
   { id: 'people', label: '사람', summaryField: 'users', resultType: 'USER' },
 ] as const;
 
 export const SEARCH_TABS = [{ id: ALL_TAB, label: '전체' }, ...RESULT_TABS] as const;
 
-// 예: "글, 조직, 사람"
 export const RESULT_TYPE_LABELS = RESULT_TABS.map(({ label }) => label).join(', ');
 
 export type SearchResultTab = (typeof RESULT_TABS)[number];

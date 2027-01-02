@@ -16,7 +16,7 @@ export function SearchResultRow({ result: { href, title, excerpt, metaText, mark
       <ItemMedia>
         <SearchResultMark mark={mark} />
       </ItemMedia>
-      <ItemContent>
+      <ItemContent className="min-w-0">
         <ItemTitle>
           <SearchHighlightedText text={title} keyword={keyword} />
         </ItemTitle>
@@ -27,7 +27,7 @@ export function SearchResultRow({ result: { href, title, excerpt, metaText, mark
             {excerpt.isCutAtEnd && ' …'}
           </ItemDescription>
         )}
-        <p className="text-meta text-muted-foreground">{metaText}</p>
+        <p className="text-meta text-muted-foreground truncate">{metaText}</p>
       </ItemContent>
     </Item>
   );

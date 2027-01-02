@@ -5,8 +5,10 @@ import Link from 'next/link';
 import type * as React from 'react';
 
 import { removeCachedPost } from '@/entities/post-list';
+import { createSearchLink } from '@/entities/search/testing/create-search-link';
 import { createSearchOrganization } from '@/entities/search/testing/create-search-organization';
 import { createSearchPost } from '@/entities/search/testing/create-search-post';
+import { createSearchRoom } from '@/entities/search/testing/create-search-room';
 import { createSearchSummary } from '@/entities/search/testing/create-search-summary';
 import { createSearchUser } from '@/entities/search/testing/create-search-user';
 import { SearchView } from '@/views/search/ui/search-view';
@@ -462,7 +464,14 @@ describe('검색 화면', () => {
       holdResponses();
       await changeAddressFromOutside(`/search?query=kotlin${tab}`);
       expect(queryResult('postgresql 입문')).toBeVisible();
-      expect(getChipNames()).toEqual(['전체, 결과 1개', '글, 결과 1개', '조직, 결과 0개', '사람, 결과 0개']);
+      expect(getChipNames()).toEqual([
+        '전체, 결과 1개',
+        '글, 결과 1개',
+        '링크, 결과 0개',
+        '방, 결과 0개',
+        '조직, 결과 0개',
+        '사람, 결과 0개',
+      ]);
       expect(screen.getByTestId('search-results-posts')).toHaveClass('opacity-60');
     },
   );
@@ -604,8 +613,72 @@ describe('검색 화면', () => {
     expect(getRequestedCursors()).toEqual([null, '2']);
   });
 
+  it('링크 줄은 도메인의 첫 글자와 정규 주소를 보이고 링크 화면으로 간다', async () => {
+    const link = createSearchLink();
+    respondWithResults(link);
+    await openSearch('/search?query=pg&tab=links');
+
+    const row = await screen.findByRole('link');
+    expect(row).toHaveAttribute('href', `/links/${link.id}`);
+    expect(within(row).getByText('P')).toBeVisible();
+    expect(within(row).getByText('postgresql.org/docs/18/release-18.html')).toBeVisible();
+    expect(getRequestedPaths()).toContain('/open-api/search/links');
+  });
+
+  it('방 줄은 표지에만 #을 붙이고 멤버 수를 보이며 방으로 간다', async () => {
+    const room = createSearchRoom();
+    respondWithResults(room);
+    await openSearch('/search?query=db&tab=rooms');
+
+    const row = await screen.findByRole('link');
+    expect(row).toHaveAttribute('href', `/rooms/${room.id}`);
+    expect(within(row).getByText('#')).toBeVisible();
+    expect(within(row).getByText(room.name)).toBeVisible();
+    expect(within(row).getByText('멤버 1,284명')).toBeVisible();
+    expect(getRequestedPaths()).toContain('/open-api/search/rooms');
+  });
+
+  it('전체는 다섯 종류를 순서대로 세고 가장 잘 맞는 방을 맨 위에 보인다', async () => {
+    const room = createSearchRoom();
+    respondWithSummary({
+      bestMatchType: 'ROOM',
+      posts: { totalCount: 1, content: [FIRST_POST] },
+      links: { totalCount: 1, content: [createSearchLink()] },
+      rooms: { totalCount: 1, content: [room] },
+      organizations: { totalCount: 1, content: [createSearchOrganization()] },
+      users: { totalCount: 1, content: [createSearchUser()] },
+    });
+    await openSearch('/search?query=db');
+
+    const best = await screen.findByRole('region', { name: '가장 잘 맞는 결과' });
+    expect(within(best).getByRole('link')).toHaveAttribute('href', `/rooms/${room.id}`);
+    expect(getChipNames()).toEqual([
+      '전체, 결과 5개',
+      '글, 결과 1개',
+      '링크, 결과 1개',
+      '방, 결과 1개',
+      '조직, 결과 1개',
+      '사람, 결과 1개',
+    ]);
+  });
+
+  it('링크 검색으로 들어와 검색어를 쓰면 링크 탭에서 찾는다', async () => {
+    respondWithResults(createSearchLink());
+    await openSearch('/search?tab=links');
+    expect(getSearchInput()).toHaveValue('');
+    expect(getSearchInput()).toHaveAttribute('placeholder', '글, 링크, 방, 조직, 사람 검색');
+
+    await setupUser().type(getSearchInput(), 'pg');
+    await passTime(SEARCH_DELAY_MS);
+    await announceAddress();
+
+    expect(getChip('링크')).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByTestId('search-results-links')).toBeVisible();
+    expect(getAddress()).toBe('/search?query=pg&tab=links');
+  });
+
   it('모르는 탭의 주소로 열면 전체 탭을 보인다', async () => {
-    await openSearch('/search?query=db&tab=links');
+    await openSearch('/search?query=db&tab=unknown');
 
     expect(await findResult('db 입문')).toBeVisible();
     expect(getChip('전체')).toHaveAttribute('aria-pressed', 'true');
@@ -623,8 +696,8 @@ describe('검색 화면', () => {
     };
     await openSearch('/search?tab=orgs');
     expect(screen.getByText(EMPTY_STATE_TITLE)).toBeVisible();
-    expect(screen.getByText('글, 조직, 사람을 한 번에 찾아요.')).toBeVisible();
-    expect(getSearchInput()).toHaveAttribute('placeholder', '글, 조직, 사람 검색');
+    expect(screen.getByText('글, 링크, 방, 조직, 사람을 한 번에 찾아요.')).toBeVisible();
+    expect(getSearchInput()).toHaveAttribute('placeholder', '글, 링크, 방, 조직, 사람 검색');
     expect(screen.queryByRole('button', { name: /^전체/ })).not.toBeInTheDocument();
 
     expect(await typeAndSearch('db')).toBe('/search?query=db&tab=orgs');
@@ -661,7 +734,14 @@ describe('검색 화면', () => {
     await openSearch('/search?query=db');
 
     const posts = within(await screen.findByRole('region', { name: '글' }));
-    expect(getChipNames()).toEqual(['전체, 결과 6개', '글, 결과 5개', '조직, 결과 1개', '사람, 결과 0개']);
+    expect(getChipNames()).toEqual([
+      '전체, 결과 6개',
+      '글, 결과 5개',
+      '링크, 결과 0개',
+      '방, 결과 0개',
+      '조직, 결과 1개',
+      '사람, 결과 0개',
+    ]);
     expect(posts.getAllByRole('link')).toHaveLength(3);
     expect(posts.getByRole('button', { name: '글 5개 모두 보기' })).toBeVisible();
     const organizations = within(screen.getByRole('region', { name: '조직' }));
@@ -758,7 +838,7 @@ describe('검색 화면', () => {
     await openSearch('/search?query=db');
     expect(await screen.findByText(LOAD_ERROR_TITLE)).toBeVisible();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeVisible();
-    expect(getChipNames()).toEqual(['전체', '글', '조직', '사람']);
+    expect(getChipNames()).toEqual(['전체', '글', '링크', '방', '조직', '사람']);
 
     await user.click(getChip('글'));
     await announceAddress();

@@ -72,6 +72,7 @@ export default defineConfig({
               useInfiniteQueryParam: 'cursor',
             },
           },
+          getSearchRooms: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
           getSearchOrganizations: {
             query: {
               useInfinite: true,
