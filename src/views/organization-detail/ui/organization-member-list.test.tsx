@@ -128,6 +128,14 @@ it('관리자가 둘이면 내 역할과 다른 관리자의 역할을 모두 �
     await user.click(await screen.findByRole('button', { name: name + ' 님 관리' }));
     await screen.findByRole('menuitem', { name: '멤버로 바꾸기' });
     if (name === '하나') expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    else expect(screen.getByRole('menuitem', { name: '내보내기' })).toBeVisible();
     await user.keyboard('{Escape}');
   }
+});
+
+it('일반 멤버의 메뉴에는 승격과 내보내기가 있다', async () => {
+  detail('ADMIN');
+  await userEvent.click(await screen.findByRole('button', { name: 'zoo 님 관리' }));
+  expect(await screen.findByRole('menuitem', { name: '관리자로 바꾸기' })).toBeVisible();
+  expect(screen.getByRole('menuitem', { name: '내보내기' })).toBeVisible();
 });
