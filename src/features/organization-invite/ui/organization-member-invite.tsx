@@ -55,6 +55,7 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
   const { send, busy } = useSendOrganizationInvite(organizationId, viewerId);
   if (data === null || sent.data === null) return null;
   const failed = !!keyword && isFetched && !data;
+  const canOpen = !!keyword && !failed;
 
   async function retry() {
     setOpen(false);
@@ -73,10 +74,10 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
       </label>
       <div className="flex flex-col gap-2 md:flex-row">
         <Combobox
-          disabled={busy}
+          readOnly={busy}
           items={data ?? []}
           filter={null}
-          open={open && !!keyword && !failed}
+          open={open && canOpen}
           onOpenChange={setOpen}
           inputValue={field.text}
           value={field.selected ?? null}
@@ -93,6 +94,7 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
           <ComboboxInput
             ref={input}
             id={inputId}
+            showTrigger={canOpen}
             aria-label={LABEL}
             placeholder={PLACEHOLDER}
             aria-describedby={guideId}
@@ -116,7 +118,11 @@ function InviteField({ organizationId, viewerId }: { organizationId: string; vie
           variant="secondary"
           disabled={!field.selected || busy}
           aria-describedby={field.selected && !busy ? undefined : guideId}
-          onClick={() => field.selected && send(field.selected, () => setField({ text: '' }))}
+          onClick={(event) => {
+            if (!field.selected) return;
+            if (document.activeElement === event.currentTarget) input.current?.focus({ preventScroll: true });
+            send(field.selected, () => setField({ text: '' }));
+          }}
         >
           {SEND}
         </Button>

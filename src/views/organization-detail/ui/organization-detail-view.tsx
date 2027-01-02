@@ -33,7 +33,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
     queryFn: skipToken,
   });
   const viewerChanged = previousViewer !== undefined && viewerId !== undefined && previousViewer !== viewerId;
-  const checkingViewer = isCheckingLogin && organization?.viewerRole === 'ADMIN';
+  const checkingViewer = (!hasCheckedLogin || isCheckingLogin) && organization?.viewerRole === 'ADMIN';
   const canManage = !isViewerUnknown && !checkingViewer && viewerId && organization?.viewerRole === 'ADMIN';
 
   const invites = useGetMyOrganizationInvites(viewerId ?? null);
@@ -90,6 +90,7 @@ export function OrganizationDetailView({ organizationId }: Props) {
           <OrganizationTabs
             organizationId={organizationId}
             isOrganizationPending={!organization}
+            isCheckingAdmin={checkingViewer}
             adminOrganization={canManage ? organization : undefined}
           />
         )}

@@ -10,7 +10,7 @@ import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { OrganizationMemberList } from '@/views/organization-detail/ui/organization-member-list';
 import { OrganizationPostList } from '@/views/organization-detail/ui/organization-post-list';
 import { OrganizationSeriesList } from '@/views/organization-detail/ui/organization-series-list';
-import { OwnerTabList } from '@/widgets/owner-page';
+import { OwnerTabList, OwnerTabListSkeleton } from '@/widgets/owner-page';
 
 const TAB_LIST_LABEL = '조직 화면';
 const POSTS_TAB = { value: 'posts', label: '글' };
@@ -23,12 +23,17 @@ const ADMIN_TABS = [...PUBLIC_TABS, REQUESTS_TAB];
 type Props = {
   organizationId: string;
   isOrganizationPending?: boolean;
+  isCheckingAdmin?: boolean;
   adminOrganization?: OrganizationResponse;
 };
 
-export function OrganizationTabs({ organizationId, isOrganizationPending, adminOrganization }: Props) {
+export function OrganizationTabs({ organizationId, isOrganizationPending, isCheckingAdmin, adminOrganization }: Props) {
   const router = useRouter();
   const requestedTabValue = useSearchParams().get('tab');
+  if (requestedTabValue === REQUESTS_TAB.value) {
+    if (isOrganizationPending) return null;
+    if (isCheckingAdmin) return <OwnerTabListSkeleton />;
+  }
   const tabs = adminOrganization ? ADMIN_TABS : PUBLIC_TABS;
   const selectedTab = tabs.find((tab) => tab.value === requestedTabValue) ?? POSTS_TAB;
 

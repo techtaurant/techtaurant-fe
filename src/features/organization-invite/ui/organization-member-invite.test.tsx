@@ -483,3 +483,71 @@ it.each(['계정 전환', '로그아웃', 401, 500])(
     else expect(pending()).toBeNull();
   },
 );
+
+const trigger = () => screen.queryByRole('button', { name: '목록 열기' });
+
+it('초대 검색어가 없을 때는 목록 열기 버튼이 없다', async () => {
+  const { search } = setup();
+  expect(trigger()).toBeNull();
+  await userEvent.type(input(), '  ');
+  expect(trigger()).toBeNull();
+  expect(search).not.toHaveBeenCalled();
+});
+
+it('검색 중에는 닫은 후보 목록을 다시 열 수 있고 사람을 고르면 열기 버튼이 사라진다', async () => {
+  const user = userEvent.setup();
+  setup();
+  await user.type(input(), 'solo');
+  await screen.findByRole('option');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  await user.click(screen.getByRole('button', { name: '목록 열기' }));
+  await user.click(await screen.findByRole('option'));
+  expect(input()).toHaveValue('하나');
+  expect(trigger()).toBeNull();
+});
+
+it('검색에 실패하면 열 수 없는 목록 대신 다시 시도 버튼을 제공한다', async () => {
+  const { search } = setup();
+  search.mockResolvedValue(reply(null, 500));
+  await userEvent.type(input(), 'solo');
+  expect(await screen.findByRole('button', { name: '다시 시도' })).toBeEnabled();
+  expect(trigger()).toBeNull();
+});
+
+it.each([201, 500])('키보드로 초대를 보내면 전송 중과 %s 응답 뒤에 검색 칸에 초점이 있다', async (status) => {
+  const { post } = setup();
+  const user = userEvent.setup();
+  const response = Promise.withResolvers<Response>();
+  post.mockReturnValue(response.promise);
+  await user.type(input(), 'solo');
+  await screen.findByRole('option');
+  await user.keyboard('{ArrowDown}{Enter}');
+  await user.tab();
+  if (document.activeElement !== send()) await user.tab();
+  expect(send()).toHaveFocus();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  expect(input()).toHaveFocus();
+  expect(send()).toBeDisabled();
+  await user.keyboard('x');
+  expect(input()).toHaveValue('하나');
+  response.resolve(reply([{ inviteeUserId: first.user.id, result: 'INVITED' }], status));
+  if (status === 201) await waitFor(() => expect(input()).toHaveValue(''));
+  else await waitFor(() => expect(send()).toBeEnabled());
+  expect(input()).toHaveFocus();
+});
+
+it('전송 중 다른 곳으로 옮긴 초점은 응답 뒤에 가져오지 않는다', async () => {
+  const { post } = setup(reply([invite]));
+  const response = Promise.withResolvers<Response>();
+  post.mockReturnValue(response.promise);
+  await selectPerson();
+  send().focus();
+  await userEvent.keyboard('{Enter}');
+  const cancel = await cancelButton();
+  cancel.focus();
+  response.resolve(reply([{ inviteeUserId: first.user.id, result: 'INVITED' }], 201));
+  await waitFor(() => expect(input()).toHaveValue(''));
+  expect(cancel).toHaveFocus();
+});
