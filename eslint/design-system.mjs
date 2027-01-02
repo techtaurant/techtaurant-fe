@@ -65,6 +65,11 @@ export const designSystemConfigs = [
     files: ['src/entities/message/ui/day-divider.tsx'],
     rules: { 'design-system/page-layout': ['error', { allow: ['pt-4'] }] },
   },
+  {
+    // 링크 머리의 그라데이션은 본문 패널 끝까지 닿고 위 여백은 다른 화면보다 넓다.
+    files: ['src/views/link-detail/ui/link-hero.tsx', 'src/views/link-detail/ui/link-detail-skeleton.tsx'],
+    rules: { 'design-system/page-layout': ['error', { allow: ['pt-8', 'md:pt-16'] }] },
+  },
   // 아래는 같은 파일 안에서 페이지 틀이 아닌 안쪽 요소가 쓰는 값이다. 적지 않은 값은 그대로 오류다.
   {
     files: [
