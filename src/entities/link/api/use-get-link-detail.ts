@@ -1,27 +1,37 @@
-import type { QueryClient } from '@tanstack/react-query';
+'use client';
 
+import { useEffect, useEffectEvent } from 'react';
+
+import { getLinkDetailQueryKey } from '@/entities/link/api/link-detail-query';
 import type { ApiError } from '@/shared/api/api-error';
-import type { CustomFetchInit } from '@/shared/api/custom-fetch';
-import {
-  getGetLinkContentDetailApiQueryKey,
-  getLinkContentDetailApi,
-  type LinkContentDetailResponse,
-  useGetLinkContentDetailApi,
-} from '@/shared/api/generated';
-import { prefetchDetailQuery } from '@/shared/api/prefetch-detail-query';
+import { type LinkContentDetailResponse, useGetLinkContentDetailApi } from '@/shared/api/generated';
 
-export const getLinkDetailQueryKey = (linkId: string) => getGetLinkContentDetailApiQueryKey(linkId);
+const PREVIEW_INTERVAL_MS = 2_000;
+const PREVIEW_LIMIT_MS = 30_000;
 
-export const useGetLinkDetail = (linkId: string) =>
-  useGetLinkContentDetailApi<LinkContentDetailResponse | undefined, ApiError>(linkId, {
+export const useGetLinkDetail = (linkId: string) => {
+  const detail = useGetLinkContentDetailApi<LinkContentDetailResponse | undefined, ApiError>(linkId, {
     query: {
       queryKey: getLinkDetailQueryKey(linkId),
       select: (response) => response.data,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   });
 
-export const fetchLinkDetail = (queryClient: QueryClient, linkId: string, options: CustomFetchInit) =>
-  prefetchDetailQuery(queryClient, {
-    queryKey: getLinkDetailQueryKey(linkId),
-    queryFn: () => getLinkContentDetailApi(linkId, { ...options, cache: 'no-store' }),
+  const refreshPreview = useEffectEvent(() => {
+    if (detail.isFetching || detail.isError) return;
+    if (detail.data?.previewStatus !== 'PENDING') return false;
+    void detail.refetch({ cancelRefetch: false });
   });
+
+  useEffect(() => {
+    const deadline = Date.now() + PREVIEW_LIMIT_MS;
+    const timer = setInterval(() => {
+      if (Date.now() >= deadline || refreshPreview() === false) clearInterval(timer);
+    }, PREVIEW_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [linkId]);
+
+  return detail;
+};
